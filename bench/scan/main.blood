@@ -1,0 +1,33 @@
+namespace scan
+
+@overflow(wrap)
+priv fn count_byte(data: [u8], needle: u8) -> u64 {
+    let count: u64 = 0
+    let i: u64 = 0
+    while i < data.len() {
+        if data[i] == needle {
+            count += 1
+        }
+        i += 1
+    }
+    count
+}
+
+@overflow(wrap)
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let n = std.num.parse_u64(std.sys.Env.arg(0) ?? "0") ?? 0
+    let data = Vec.filled<u8>(n, 0)
+    let i: u64 = 0
+    while i < n {
+        data[i] = ((i * 37 + (i >> 7) + n) & 255).to_u8()
+        i += 1
+    }
+    let checksum: u64 = 0
+    let q: u64 = 0
+    while q < 64 {
+        let count = count_byte(data, ((n + q * 37) & 255).to_u8())
+        checksum = (checksum * 31 + count) & 2147483647
+        q += 1
+    }
+    std.sys.Stdio.write_out("$checksum\n")?
+}

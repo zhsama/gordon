@@ -1,0 +1,30 @@
+namespace sieve
+
+@overflow(wrap)
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let n = std.num.parse_u64(std.sys.Env.arg(0) ?? "0") ?? 0
+    let composite = Vec.filled<u8>(n + 1, 0)
+    let p: u64 = 2
+    while p * p <= n {
+        if composite[p] == 0 {
+            let k = p * p
+            while k <= n {
+                composite[k] = 1
+                k += p
+            }
+        }
+        p += 1
+    }
+    let count: u64 = 0
+    let sum: u64 = 0
+    let i: u64 = 2
+    while i <= n {
+        if composite[i] == 0 {
+            count += 1
+            sum += i
+        }
+        i += 1
+    }
+    std.sys.Stdio.write_out("$count\n")?
+    std.sys.Stdio.write_out("$sum\n")?
+}

@@ -1,0 +1,13 @@
+namespace mix
+
+@overflow(wrap)
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let n = std.num.parse_i64(std.sys.Env.arg(0) ?? "0") ?? 0
+    let x = n
+    let i: i64 = 0
+    while i < n {
+        x = ((x ^ (x >> 11)) * 1103515245 + i) & 2147483647
+        i += 1
+    }
+    std.sys.Stdio.write_out("$x\n")?
+}

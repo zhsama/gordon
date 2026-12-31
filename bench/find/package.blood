@@ -1,0 +1,5 @@
+Package {
+    name: "find"
+    version: "0.1.0"
+    entry: "find.main"
+}

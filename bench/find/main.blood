@@ -1,0 +1,63 @@
+namespace find
+
+@overflow(wrap)
+priv fn match_at(data: [u8], needle: [u8], start: u64) -> bool {
+    if needle.len() > data.len() - start {
+        return false
+    }
+    let j: u64 = 0
+    while j < needle.len() {
+        if data[start + j] != needle[j] {
+            return false
+        }
+        j += 1
+    }
+    true
+}
+
+@overflow(wrap)
+priv fn find_bytes(data: [u8], needle: [u8], start: u64) -> i64 {
+    if needle.len() == 0 {
+        return start.to_i64()
+    }
+    if needle.len() > data.len() {
+        return -1
+    }
+    let first = needle[0]
+    let last = needle.len() - 1
+    let final_byte = needle[last]
+    let limit = data.len() - needle.len() + 1
+    let i = start
+    while i < limit {
+        if data[i] == first && data[i + last] == final_byte && match_at(data, needle, i) {
+            return i.to_i64()
+        }
+        i += 1
+    }
+    -1
+}
+
+@overflow(wrap)
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let path = std.sys.Env.arg(0) ?? ""
+    let data = std.sys.Fs.read(path)?
+    let packet = std.sys.Fs.read("${path}.queries")?
+    let queries = packet.view_of()
+    let p: u64 = 0
+    while p < queries.len() {
+        let begin = p + 1
+        let end = begin + queries[p].to_u64()
+        let needle = queries[begin..end]
+        let start: u64 = 0
+        while start <= data.len() {
+            let hit = find_bytes(data, needle, start)
+            if hit < 0 {
+                break
+            }
+            std.sys.Stdio.write_out("$hit\n")?
+            start = hit.to_u64() + 1
+        }
+        std.sys.Stdio.write_out("-1\n")?
+        p = end
+    }
+}

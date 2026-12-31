@@ -1,0 +1,24 @@
+namespace streams
+
+@overflow(wrap)
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let data = std.sys.Fs.read(std.sys.Env.arg(0) ?? "")?
+    let lines: u64 = 0
+    let words: u64 = 0
+    let was_space = true
+    let i: u64 = 0
+    while i < data.len() {
+        let b = data[i]
+        if b == 10 {
+            lines += 1
+        }
+        let space = b == 32 || (b >= 9 && b <= 13)
+        if was_space && !space {
+            words += 1
+        }
+        was_space = space
+        i += 1
+    }
+    let n = data.len()
+    std.sys.Stdio.write_out("$lines $words $n\n")?
+}

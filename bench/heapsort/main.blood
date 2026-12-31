@@ -1,0 +1,52 @@
+namespace heapsort
+
+@overflow(wrap)
+priv fn sift(mut a: [i64], start: u64, end: u64) {
+    let value = a[start]
+    let root = start
+    while root * 2 + 1 < end {
+        let child = root * 2 + 1
+        if child + 1 < end && a[child + 1] > a[child] {
+            child += 1
+        }
+        if value >= a[child] {
+            break
+        }
+        a[root] = a[child]
+        root = child
+    }
+    a[root] = value
+}
+
+@overflow(wrap)
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let n = std.num.parse_u64(std.sys.Env.arg(0) ?? "0") ?? 0
+    let a = Vec.filled<i64>(n, 0)
+    let state = n.to_i64()
+    let i: u64 = 0
+    while i < n {
+        state = (state * 1664525 + 1013904223) & 2147483647
+        a[i] = state >> 12
+        i += 1
+    }
+    i = n / 2
+    while i > 0 {
+        i -= 1
+        sift(mut a, i, n)
+    }
+    let end = n
+    while end > 1 {
+        end -= 1
+        let top = a[0]
+        a[0] = a[end]
+        a[end] = top
+        sift(mut a, 0, end)
+    }
+    let hash: i64 = 0
+    i = 0
+    while i < n {
+        hash = (hash * 65599 + a[i]) & 2147483647
+        i += 1
+    }
+    std.sys.Stdio.write_out("$hash\n")?
+}

@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gordan 0.1 性能对照</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --ink: var(--foreground,light-dark(#162232,#e7edf5));
+  --dim: var(--muted-foreground,light-dark(#546377,#acb7c5));
+  --line: var(--border,light-dark(#d5dce5,#3d4a59));
+  --hit: var(--success,light-dark(#007767,#4ed6b5));
+  --bar: var(--chart-1,light-dark(#426aa5,#88aaf0));
+  --ref: var(--muted-foreground,light-dark(#64748b,#94a3b8));
+  --pill: var(--secondary,light-dark(#e9eef5,#293440));
+  --warn: var(--warning,light-dark(#9a3412,#fdba74));
+  --left: 148px;
+  --right: 98px;
+}
+html,body {margin:0;color:var(--ink);font:14px/1.5 var(--font-sans,system-ui,sans-serif)}
+main {max-width:920px;margin:auto;font-variant-numeric:tabular-nums}
+nav, .summary, .choice {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+nav {justify-content:space-between;padding-block:6px 12px}
+button,select {font:inherit;color:inherit;cursor:pointer;border-radius:var(--radius,7px);padding:6px 10px}
+button {border:1px solid transparent;background:transparent;color:var(--dim)}
+button[aria-pressed=true] {color:var(--ink);background:var(--pill);font-weight:650}
+button:hover, select {border:1px solid var(--line)}
+button[hidden] {display:none}
+select {background:var(--background,Canvas);max-width:100%}
+button:focus-visible,select:focus-visible {outline:2px solid var(--ring,currentColor);outline-offset:2px}
+.summary {gap:6px;font-size:14px;margin-bottom:16px}
+#total {font-size:21px;line-height:1.3;font-weight:700;letter-spacing:-.03em}
+#unit {margin-left:auto;color:var(--dim);font-size:12px}
+.badge {display:inline-block;padding:2px 7px;border-radius:4px;font-size:11.5px;font-weight:650;color:var(--warn);border:1px solid currentColor}
+.badge[hidden] {display:none}
+.grid {display:grid;grid-template-columns:var(--left) minmax(0,1fr) var(--right);align-items:center}
+.scale {height:22px;color:var(--dim);font-size:12px}
+.axis,.plot {position:relative}
+.axis span {position:absolute;transform:translate(-50%,-50%);white-space:nowrap}
+.goal {color:var(--hit);font-weight:650}
+.row {min-height:52px;border-top:1px solid var(--line)}
+.label {font-weight:550;font-size:13px}
+.note {display:block;font-size:11.5px;font-weight:400;line-height:1.4;color:var(--dim)}
+.plot {display:flex;align-items:center;align-self:stretch;isolation:isolate}
+.plot i {position:absolute;top:0;bottom:0;width:1px;background:var(--line);z-index:-1}
+.plot i.goal {background:transparent;border-left:1px dashed currentColor}
+.fill {height:13px;background:var(--bar);border-radius:0 3px 3px 0;min-width:1px}
+.pass .fill {background:var(--hit)}
+.ref .fill {background:var(--ref);opacity:.72}
+.number {text-align:right;font-size:14px;font-weight:650}
+.pass .number {color:var(--hit)}
+.ref .number {color:var(--dim)}
+.warn-text {color:var(--warn)}
+.section-head {font-size:12px;font-weight:650;color:var(--dim);padding:10px 0 4px;border-top:1px solid var(--line);margin-top:4px}
+.section-head:first-child {border-top:0;margin-top:0;padding-top:2px}
+.notice {font-size:12px;line-height:1.5;color:var(--warn);border:1px solid currentColor;border-radius:var(--radius,6px);padding:6px 10px;margin:6px 0 8px}
+.info {font-size:12px;line-height:1.5;color:var(--dim);border:1px solid var(--line);border-radius:var(--radius,6px);padding:6px 10px;margin:6px 0 8px}
+footer {font-size:12px;color:var(--dim);margin-top:12px;line-height:1.65;overflow-wrap:anywhere}
+footer p {margin:5px 0}
+@media (max-width:535px) {
+ :root {--left:92px;--right:79px}
+ nav {gap:10px} .choice {gap:2px}
+ .summary {margin-bottom:10px} #unit {margin:0;width:100%}
+ button,select {font-size:13px;padding:5px 7px}
+ .label,.number {font-size:12px}
+ .note {font-size:11px}
+ .row {min-height:50px} .scale {font-size:11px}
+}
+</style>
+</head>
+<body>
+<main>
+  <nav aria-label="选择对比项">
+    <div role="group" class="choice" aria-label="性能指标">
+      <button data-key="run_ns" aria-pressed="true">运行耗时</button>
+      <button data-key="build_ns" aria-pressed="false">编译耗时</button>
+      <button data-key="stripped_bytes" aria-pressed="false">ELF 体积</button>
+      <button data-key="kernel_ns" aria-pressed="false">矩阵内核</button>
+      <button data-key="edit_ns" aria-pressed="false">编辑距离</button>
+      <button data-key="find_ns" aria-pressed="false">子串查找</button>
+      <button data-key="backend" aria-pressed="false">后端</button>
+      <button data-key="supplemental" aria-pressed="false" hidden>补充编译</button>
+    </div>
+    <select aria-label="对照配置" id="against"></select>
+  </nav>
+  <div class="summary" aria-live="polite">
+    <span id="total"></span><span id="score">项达到 10 倍目标</span><span id="smoke-badge" class="badge" hidden>SMOKE 试通样例，非正式结论</span><span id="unit"></span>
+  </div>
+  <div class="grid scale"><span id="subject">Gordan</span><div class="axis"></div><span id="ratio" style="text-align:right">对照 ÷ Gordan</span></div>
+  <div id="rows" aria-label="各任务的中位数及比值"></div>
+  <footer><p id="method"></p><p id="env"></p><p id="legend"></p></footer>
+</main>
+<script>
+const data = /* BENCHMARKS */;
+const meta = /* META */;
+const supplemental = /* SUPPLEMENTAL */;
+const labels = {blood:"Blood",rattle:"Rattle",rust:"Rust","rust-s":"Rust s","rust-z":"Rust z",
+  "rust-nostd":"Rust no_std","blood-dev":"Blood dev","rattle-dev":"Rattle dev","rust-debug":"Rust debug",
+  "gordan-scalar":"Gordan 标量","gordan-debug":"Gordan -g","gordan-debug-scalar":"Gordan -g 标量",
+  "blood-release-default":"Blood 默认 --release","blood-dev-symbols":"Blood dev --symbols",
+  "blood-release-symbols":"Blood release --symbols","rattle-release-o3":"Rattle -O3",
+  "rust-dev-nodebug":"Rust -O0 debuginfo=0","rust-dev-lines":"Rust -O0 line-tables",
+  "rust-release-lines":"Rust -O3 line-tables",llvm:"LLVM",c:"C"};
+const shared = {best:"Blood 和 Rattle 中较快者",blood:"Blood（单对照）",rattle:"Rattle（单对照）",rust:"Rust（参考）"};
+const configs = {
+  run_ns: {...shared,"gordan-scalar":"Gordan 标量（整组消融）"},
+  find_ns: {...shared,"gordan-scalar":"Gordan 标量（整组消融）"},
+  backend: {"llvm:run_ns":"LLVM 运行耗时","c:run_ns":"C 运行耗时",
+    "llvm:build_ns":"LLVM 构建耗时","c:build_ns":"C 构建耗时","llvm:bytes":"LLVM 体积","c:bytes":"C 体积"},
+  kernel_ns: {...shared,"gordan-scalar":"Gordan 标量（整组消融）"},
+  edit_ns: {...shared,"gordan-scalar":"Gordan 标量（整组消融）"},
+  build_ns: {
+    best:"旧重优化：Blood(full LTO)/Rattle(WP) 较快者",
+    blood:"旧重优化：Blood（--lto full，单对照）",
+    rattle:"旧重优化：Rattle（--whole-program，单对照）",
+    rust:"旧重优化：Rust（-O3 无 LTO，参考）",
+    dev:"旧开发对照：Blood/Rattle dev（Gordan 无 DWARF）",
+    "rust-debug":"Rust debug（-O0 debuginfo=2，参考）",
+    "gordan-scalar":"Gordan 标量（整组消融，非 dev）"
+  },
+  stripped_bytes: {rust:"Rust 常规发布",small:"Rust s 和 z 中较小者","rust-nostd":"Rust no_std 静态版",blood:"Blood（参考）",rattle:"Rattle（参考）"},
+  supplemental: {}
+};
+const modes = {best:["blood","rattle"],dev:["blood-dev","rattle-dev"],small:["rust-s","rust-z"]};
+const suppSpecs = {};
+if (supplemental["scaling-8cpu"]) {
+  const s8 = supplemental["scaling-8cpu"];
+  const has8 = t => s8.tools.includes(t);
+  if (has8("gordan") && (has8("blood") || has8("rattle") || has8("rust"))) {
+    const dual = ["blood","rattle"].filter(has8);
+    const refs = ["rust"].filter(has8);
+    configs.supplemental["scaling-8cpu:best"] = "8 CPU · new-output · 旧重优化（Blood full LTO / Rattle WP；Rust 参考）";
+    suppSpecs["scaling-8cpu:best"] = {
+      key:"scaling-8cpu", base:"gordan", ablation:has8("gordan-scalar")?"gordan-scalar":null,
+      goal:["blood","rattle"], dual, refs, unsupportedKey:null,
+      note:"纯 new-output 旧重优化参数全核独立轨（与 overwrite 严格分轨，不与单核 7 套混算，不与 Blood 默认 --release 混轨；Rust 仅作参考，不计入双目标）"
+    };
+  }
+  if (has8("gordan") && (has8("blood-dev") || has8("rattle-dev") || has8("rust-debug"))) {
+    const dual = ["blood-dev","rattle-dev"].filter(has8);
+    const refs = ["rust-debug"].filter(has8);
+    configs.supplemental["scaling-8cpu:dev"] = "8 CPU · new-output · 旧开发对照（Gordan 无 DWARF vs 对方 dev；Rust 参考）";
+    suppSpecs["scaling-8cpu:dev"] = {
+      key:"scaling-8cpu", base:"gordan", ablation:has8("gordan-scalar")?"gordan-scalar":null,
+      goal:["blood-dev","rattle-dev"], dual, refs, unsupportedKey:null,
+      note:"纯 new-output 旧开发参数全核独立轨（Gordan 无 DWARF，与 overwrite 严格分轨，不与单核混算；Rust 仅作参考，不计入双目标）"
+    };
+  }
+}
+for (const [k, trackLabel] of [
+  ["fair-scaling-1cpu","1 CPU · new-output"],
+  ["fair-scaling-8cpu","8 CPU · new-output"],
+  ["fair-scaling-1cpu-overwrite","1 CPU · overwrite"],
+  ["fair-scaling-8cpu-overwrite","8 CPU · overwrite"],
+]) {
+  const s = supplemental[k];
+  if (!s) continue;
+  const has = t => s.tools.includes(t);
+  const modeNote = s.output_mode === "overwrite"
+    ? "overwrite 原地覆盖已有输出文件（独立分轨，不与 new-output 混用）"
+    : "new-output 全新空目录新建输出（独立分轨，不与 overwrite 混用）";
+  if (has("gordan") && (has("blood-release-default") || has("rattle-release-o3") || has("rust"))) {
+    const dual = ["blood-release-default","rattle-release-o3"].filter(has);
+    const refs = ["rust"].filter(has);
+    configs.supplemental[k+":ga"] = trackLabel+" · 组 A 常用默认发布（Blood 默认 --release / Rattle -O3；Rust 参考）";
+    suppSpecs[k+":ga"] = {
+      key:k, base:"gordan", ablation:has("gordan-scalar")?"gordan-scalar":null,
+      goal:["blood-release-default","rattle-release-o3"], dual, refs, unsupportedKey:null,
+      note:"组 A 常用默认发布（无强制 full LTO / whole-program；Rust 另列参考，不计入双目标；单文件同构对照不含依赖解析与 gordan build --locked 的 CPython 工程冷启动成本，不可外推至多文件工程），"+modeNote
+    };
+  }
+  if (has("gordan") && (has("blood-dev") || has("rattle-dev") || has("rust-dev-nodebug"))) {
+    const dual = ["blood-dev","rattle-dev"].filter(has);
+    const refs = ["rust-dev-nodebug"].filter(has);
+    configs.supplemental[k+":gb"] = trackLabel+" · 组 B 无用户 DWARF 开发（Non-DWARF Dev；Rust 参考）";
+    suppSpecs[k+":gb"] = {
+      key:k, base:"gordan", ablation:has("gordan-scalar")?"gordan-scalar":null,
+      goal:["blood-dev","rattle-dev"], dual, refs, unsupportedKey:null,
+      note:"组 B 无用户 DWARF 开发对照（Gordan 无独立 dev 档；Rust 另列参考且仅含预编译标准库调试节、无用户 main.rs DWARF；单文件同构对照不含依赖解析与 gordan build --locked 的 CPython 工程冷启动成本），"+modeNote
+    };
+  }
+  if (has("gordan-debug") && (has("blood-dev-symbols") || has("blood-release-symbols") || has("rust-dev-lines") || has("rust-release-lines") || has("rust-debug"))) {
+    const singleTargets = ["blood-dev-symbols","blood-release-symbols"].filter(has);
+    const refs = ["rust-dev-lines","rust-release-lines","rust-debug"].filter(has);
+    const hasUnsup = s.unsupported?.["rattle-debug"]?.status === "unsupported";
+    configs.supplemental[k+":gc"] = trackLabel+" · 组 C 真实 DWARF 调试（gordan build -g"+(hasUnsup?"；Rattle 不支持":"")+"）";
+    const secMap = s.debug_sections || {};
+    const fmtSec = (t) => secMap[t]?.secs?.length ? (t+": "+secMap[t].secs.join(", ")) : "";
+    const secSamples = ["gordan-debug","blood-dev-symbols","rust-dev-lines","rust-debug"].map(fmtSec).filter(Boolean);
+    const secNote = secSamples.length ? ("；实测调试节："+secSamples.join("；")) : "";
+    const inputPart = s.max_input_note ? ("，"+s.max_input_note) : "";
+    suppSpecs[k+":gc"] = {
+      key:k, base:"gordan-debug", ablation:has("gordan-debug-scalar")?"gordan-debug-scalar":null,
+      goal:null, dual:[], singleTargets, refs, unsupportedKey:hasUnsup?"rattle-debug":null,
+      note:"组 C 真实 DWARF（真实 gordan build -g 仅含 DWARF 4 行表+CU/函数名+.symtab，无变量类型/.debug_loc；blood --symbols 与 rust-debug 为全量 DWARF；仅 rust line-tables-only 粒度最接近；Linux x86-64 常规先 -o 后接连续 .gd 文件与旧源文件前置路径均直通 gordanc，免 Python 且不受 512 文件上限与暂存快照内存预算约束；至多 512 个连续 .gd 文件及编译器+全部源文件合并输入 <= min(RAM/16, RLIMIT_AS/4, 16 MiB) 且空闲 FD 充足仅适用于 -g/选定目标/显式原生后端/--emit-* 等暂存快照快路径"+inputPart+"，项目构建（如 gordan build --locked）及其他未覆盖情形回退 Python"+secNote+"），"+modeNote
+    };
+  }
+}
+const suppBtn = document.querySelector('button[data-key="supplemental"]');
+if (Object.keys(configs.supplemental).length > 0) suppBtn.hidden = false;
+
+const list = document.querySelector("#rows");
+const select = document.querySelector("#against");
+const buttons = document.querySelectorAll("button");
+const axis = document.querySelector(".axis");
+const smokeBadge = document.querySelector("#smoke-badge");
+let metric;
+function element(tag, parent, text="", cls="") {
+  const e=document.createElement(tag); e.className=cls; e.textContent=text; parent.append(e); return e;
+}
+function choose(key) {
+  metric=key;
+  for(const b of buttons) b.setAttribute("aria-pressed", b.dataset.key===key);
+  select.replaceChildren();
+  for(const [value,label] of Object.entries(configs[key])) select.add(new Option(label,value));
+  draw();
+}
+function isMainRef(value) {
+  if (metric === "stripped_bytes") return value === "blood" || value === "rattle";
+  if (metric === "backend") return false;
+  return value === "rust" || value === "rust-debug" || value === "blood" || value === "rattle";
+}
+function suppPassCount(activeSupp, base, goal) {
+  if (!activeSupp || !goal || !goal.length || !activeSupp.tools.includes(base) || !goal.every(t => activeSupp.tools.includes(t))) {
+    return null;
+  }
+  const ok = activeSupp.sizes.filter(s => {
+    const w = activeSupp.workloads[s];
+    const a = w?.[base]?.build_ns;
+    return a > 0 && goal.every(t => (w?.[t]?.build_ns || 0) >= 10 * a);
+  }).length;
+  return {ok, total: activeSupp.sizes.length};
+}
+function formatOutlierNote(items) {
+  if (!items || !items.length) return "";
+  const fmtMs = v => v.toLocaleString("en-US", {minimumFractionDigits: 1, maximumFractionDigits: 1});
+  const shown = items.slice(0, 4).map(o =>
+    o.suite+"/"+o.workload+"/"+o.tool+" "+(o.metric==="build"?"构建":"运行")+"峰值 "+fmtMs(o.max_ms)+" ms（中位数 "+fmtMs(o.median_ms)+" ms，极值比 (max/min) "+o.ratio.toFixed(1)+"×）"
+  );
+  return " 原始样本保留全部单轮尖峰（成因未做追踪定因，不剔除离群值）："+shown.join("；")+(items.length>4?" 等":"")+"。";
+}
+function formatStreamsRotationNote(sr) {
+  if (!sr || !sr.gordan) return "";
+  const fmtSplit = (item) => {
+    const segs = [];
+    if (item.first_n > 0 && item.first_ms != null) segs.push("首位 " + item.first_n + "/" + sr.runs + " 轮 " + item.first_ms.toFixed(3) + " ms");
+    if (item.after_pred_n > 0 && item.after_pred_ms != null) segs.push("紧随 " + item.pred + " " + item.after_pred_n + "/" + sr.runs + " 轮 " + item.after_pred_ms.toFixed(3) + " ms");
+    return item.tool + "（" + segs.join("，") + "）";
+  };
+  const parts = [fmtSplit(sr.gordan)];
+  if (sr.gordan_avx2) parts.push(fmtSplit(sr.gordan_avx2));
+  return " 文件计数按固定 " + sr.n_tools + " 工具循环左移轮转，前序负载可能影响相邻读数（仅记录轮次拆分，不作因果定论；" + parts.join("；") + "）；保留全部 " + sr.runs + " 轮不剔除。";
+}
+function scoreLabel(value, size, restricted, suppState) {
+  if (metric === "supplemental") {
+    if (suppState === "unsupported") return "（Rattle 无 DWARF 选项，无法计入双目标；不与 7 套混算）";
+    if (suppState === "missing_pair") return "（本轨缺少完整双对照，不计入双目标通过率）";
+    return "项规模同时快于 Blood 与 Rattle 至少 10 倍（独立分轨，Rust 仅作参考，不与 7 套混算）";
+  }
+  if (metric === "backend") return "项原生后端" + (size ? "体积更小或相等" : "更快或持平");
+  if (value === "gordan-scalar") return metric === "build_ns" ? "项默认配置构建更快或持平（仅整组消融，非 dev）" : "项默认配置运行更快或持平（仅整组消融）";
+  if (metric === "stripped_bytes") {
+    if (value === "rust") return "项不超过常规 Rust 发布版的 1/10";
+    if (value === "small") return "项不超过 Rust s/z 较小者的 1/10";
+    if (value === "rust-nostd") return "项不超过 Rust no_std 静态版的 1/10";
+    return "项相对该参考对照不超过 1/10（非体积主目标）";
+  }
+  if (value === "best") {
+    if (metric === "kernel_ns") return "项同时比 Blood 和 Rattle 快至少 10 倍（前两档非等价基线）";
+    if (metric === "build_ns") return "项在旧重优化口径下快至少 10 倍" + (restricted ? "（当前亲和核数下）" : "");
+    return "项同时比 Blood 和 Rattle 快至少 10 倍";
+  }
+  if (value === "dev") {
+    return "项在旧开发口径（Gordan 无 DWARF）下快至少 10 倍" + (restricted ? "（当前亲和核数下）" : "");
+  }
+  if (value === "blood" || value === "rattle") return "项相对该单对照快至少 10 倍（须同时领先 Blood 和 Rattle）";
+  return "项相对该参考对照快至少 10 倍（非速度主目标）";
+}
+function draw() {
+  const isSupp = metric === "supplemental";
+  const internal = metric === "backend";
+  const [value,suffix] = select.value.split(":");
+  const scalar = value === "gordan-scalar";
+  const threshold = (internal || scalar) ? 1 : 10;
+  const key = internal ? "backend_" + suffix : metric;
+  let base = internal ? "native" : "gordan";
+  let subject = internal ? "原生" : "Gordan";
+  const size = !isSupp && key.endsWith("_bytes");
+  const unit = size ? "字节" : "毫秒";
+  const fmt = n => size ? n.toLocaleString("en-US") : (n/1e6).toFixed(3);
+  const sections = [];
+  let activeSupp = null;
+  let suppState = null;
+  let unsupBanner = null;
+  let reuseBanner = null;
+  let trackReuseMethod = "";
+
+  if (isSupp) {
+    const sp = suppSpecs[select.value];
+    activeSupp = supplemental[sp.key];
+    base = sp.base;
+    subject = base === "gordan-debug" ? "Gordan -g" : "Gordan";
+    smokeBadge.hidden = !activeSupp.smoke;
+    const dualStat = suppPassCount(activeSupp, base, sp.goal);
+    if (sp.unsupportedKey && activeSupp.unsupported?.[sp.unsupportedKey]) {
+      suppState = "unsupported";
+      const ui = activeSupp.unsupported[sp.unsupportedKey];
+      unsupBanner = sp.unsupportedKey + " = " + ui.status + "（" + ui.reason + "）——本组无法计算同时领先 Blood 与 Rattle 的 10× 达标率，亦不得标作达标。";
+    } else if (dualStat) {
+      suppState = "dual";
+    } else {
+      suppState = "missing_pair";
+    }
+
+    const viewReused = new Set(), viewMeasured = new Set(), viewSources = new Set();
+    let hasCrossWindow = false;
+    const makeSuppRow = (s, w, t, opts) => {
+      const a = w?.[base]?.build_ns, b = w?.[t]?.build_ns;
+      const baseReused = w?.[base]?.origin === "reused", targetReused = w?.[t]?.origin === "reused";
+      const baseFrom = baseReused ? (w?.[base]?.reused_from || "") : "";
+      const targetFrom = targetReused ? (w?.[t]?.reused_from || "") : "";
+      const crossWindow = (baseReused !== targetReused) || (baseReused && targetReused && baseFrom && targetFrom && baseFrom !== targetFrom);
+      (baseReused ? viewReused : viewMeasured).add(base);
+      (targetReused ? viewReused : viewMeasured).add(t);
+      if (baseFrom) viewSources.add(baseFrom);
+      if (targetFrom) viewSources.add(targetFrom);
+      if (crossWindow) hasCrossWindow = true;
+      const tags = [opts.isRefLabel && "参考", targetReused ? "复用" : (baseReused && "基线复用"), opts.extraTag].filter(Boolean);
+      return {
+        label: Number(s).toLocaleString("en-US") + " 函数 · " + (labels[t] || t) + (tags.length ? "（" + tags.join("，") + "）" : ""),
+        a, b, r: b/a, source: labels[t] || t, ref: opts.ref, passOverride: opts.passOverride,
+        baseReused, targetReused, baseFrom, targetFrom, crossWindow
+      };
+    };
+
+    if (sp.goal) {
+      const dualRows = [];
+      for (const s of activeSupp.sizes) {
+        const w = activeSupp.workloads[s];
+        const a = w?.[base]?.build_ns;
+        if (!a) continue;
+        const sizePassesDual = Boolean(dualStat && sp.goal.every(t => (w?.[t]?.build_ns || 0) >= 10 * a));
+        for (const t of sp.dual) {
+          const b = w?.[t]?.build_ns;
+          if (!b) continue;
+          const singleOk = b >= 10 * a;
+          const extraTag = (!sizePassesDual && dualStat && singleOk) ? "本规模另一对照未达 10×" : "";
+          dualRows.push(makeSuppRow(s, w, t, {isRefLabel: false, extraTag, ref: !dualStat, passOverride: sizePassesDual}));
+        }
+      }
+      if (dualRows.length) {
+        sections.push({
+          title: dualStat
+            ? "双对照目标（Blood 与 Rattle，同规模两者同时 ≥ 10× 方标绿达标）"
+            : "双对照目标（缺少完整双对照，不标达标）",
+          rows: dualRows
+        });
+      }
+    } else if (sp.singleTargets?.length) {
+      const singleRows = [];
+      for (const s of activeSupp.sizes) {
+        const w = activeSupp.workloads[s];
+        const a = w?.[base]?.build_ns;
+        if (!a) continue;
+        for (const t of sp.singleTargets) {
+          const b = w?.[t]?.build_ns;
+          if (!b) continue;
+          singleRows.push(makeSuppRow(s, w, t, {isRefLabel: false, extraTag: "", ref: true, passOverride: false}));
+        }
+      }
+      if (singleRows.length) {
+        sections.push({
+          title: "单方对照：Blood 全量 DWARF（粒度高于 gordan -g 行表，且缺少 Rattle，不标达标）",
+          rows: singleRows
+        });
+      }
+    }
+
+    if (sp.refs?.length) {
+      const refRows = [];
+      for (const s of activeSupp.sizes) {
+        const w = activeSupp.workloads[s];
+        const a = w?.[base]?.build_ns;
+        if (!a) continue;
+        for (const t of sp.refs) {
+          const b = w?.[t]?.build_ns;
+          if (!b) continue;
+          refRows.push(makeSuppRow(s, w, t, {isRefLabel: true, extraTag: "", ref: true, passOverride: false}));
+        }
+      }
+      if (refRows.length) {
+        sections.push({
+          title: sp.goal
+            ? "参考对照：Rust（独立显示，不计入双目标达标率）"
+            : "参考对照：Rust（line-tables-only 粒度最接近 gordan -g；rust-debug 为全量 DWARF）",
+          rows: refRows
+        });
+      }
+    }
+
+    let trackReused = 0, trackTotal = 0;
+    const trackSources = new Set();
+    for (const s of activeSupp.sizes) for (const t of activeSupp.tools) {
+      const cell = activeSupp.workloads[s]?.[t];
+      if (!cell) continue;
+      trackTotal++;
+      if (cell.origin === "reused") { trackReused++; if (cell.reused_from) trackSources.add(cell.reused_from); }
+    }
+    const ablReused = Boolean(sp.ablation && sp.goal && activeSupp.sizes.some(s => activeSupp.workloads[s]?.[sp.ablation]?.origin === "reused"));
+    const trackSrc = trackSources.size ? [...trackSources].join("、") : "既有同参数记录";
+    const modeSep = activeSupp.output_mode === "overwrite" ? "overwrite 与 new-output 严格分轨" : "new-output 与 overwrite 严格分轨";
+    if (viewReused.size) {
+      const srcText = viewSources.size ? [...viewSources].join("、") : trackSrc;
+      const mixed = [...viewReused].filter(t => viewMeasured.has(t));
+      const rTools = [...[...viewReused].filter(t => !viewMeasured.has(t)), ...mixed.map(t => t + "（部分规模）")].join("、");
+      const mTools = [...[...viewMeasured].filter(t => !viewReused.has(t)), ...mixed.map(t => t + "（其余规模）")].join("、");
+      const winClause = (hasCrossWindow || viewSources.size > 1)
+        ? (viewMeasured.size ? "复用旧计时与本轨新测配置" : "来自不同来源的复用记录") + "分属不同计时窗口、未同轮交错，跨窗口比值为不同窗口中位数之比；"
+        : "复用行取自既有同参数记录（未在本轨重复采集）；";
+      reuseBanner = "复用来源：" + srcText + "（本视图复用配置：" + rTools + (mTools ? "；本轨新测：" + mTools : "") + "）。" + winClause + modeSep + "。";
+      const rem = trackTotal - trackReused;
+      trackReuseMethod = rem > 0
+        ? "；按真实 origin 统计，本轨 " + trackReused + "/" + trackTotal + " 行复用自 " + trackSrc + "，其余 " + rem + "/" + trackTotal + " 行为本轨新测（分属不同计时窗口、未同轮交错）"
+        : "；按真实 origin 统计，本轨全部 " + trackReused + "/" + trackTotal + " 行均复用自 " + trackSrc + (trackSources.size > 1 ? "（来自不同来源、分属不同计时窗口）" : "（未在本轨重复采集）");
+    } else if (!trackReused) {
+      trackReuseMethod = "；本轨全量新测（" + trackTotal + "/" + trackTotal + " 行，零复用），各配置同轮交错计时" + (activeSupp.output_mode === "overwrite" ? "，不复用 new-output 轨旧计时" : "");
+    } else {
+      trackReuseMethod = "；本视图主表配置均为本轨新测、零复用（" + (ablReused ? "下方 --scalar 整组消融含复用行；" : "") + "全轨另有 " + trackReused + "/" + trackTotal + " 行复用自 " + trackSrc + "）";
+    }
+  } else {
+    smokeBadge.hidden = true;
+    const targets = modes[value] || [value];
+    const refMode = isMainRef(value);
+    const mainRows = [];
+    for (const item of Object.values(data)) {
+      const a = item.rows[base]?.[key];
+      if (!a || (metric === "stripped_bytes" && !item.rows.gordan.run_ns)) continue;
+      if (!targets.every(t => item.rows[t]?.[key] > 0)) continue;
+      const winner = targets.reduce((x,y) => item.rows[x][key] <= item.rows[y][key] ? x : y);
+      const b = item.rows[winner][key];
+      mainRows.push({label: item.label, a, b, r: b/a, source: labels[winner] || winner, ref: refMode, passOverride: null});
+    }
+    sections.push({title: null, rows: mainRows});
+  }
+
+  const allRows = sections.flatMap(sec => sec.rows);
+  axis.replaceChildren(); list.replaceChildren();
+  if (unsupBanner) element("div", list, unsupBanner, "notice");
+  if (reuseBanner) element("div", list, reuseBanner, "info");
+  if (allRows.length) {
+    const lo = Math.min(-0.16, Math.log10(Math.min(...allRows.map(x=>x.r))) - 0.1);
+    const hi = Math.max(1.25, Math.log10(Math.max(...allRows.map(x=>x.r))) + 0.1);
+    const x = v => 100 * (Math.log10(v) - lo) / (hi - lo) + "%";
+    const ticks = [0.01,0.1,1,10,100,1000,10000].filter(v => Math.log10(v) < hi - .07 && Math.log10(v) > lo + .07);
+    for (const v of ticks) element("span",axis,(v>=1000?v/1000+"k":v)+"×",v===threshold?"goal":"").style.left=x(v);
+    for (const sec of sections) {
+      if (sec.title) element("div", list, sec.title, "section-head");
+      for (const {label,a,b,r,source,ref,passOverride,baseReused,targetReused,baseFrom,targetFrom,crossWindow} of sec.rows) {
+        const rawPass = b >= threshold * a;
+        const pass = !ref && (passOverride === null ? rawPass : passOverride);
+        const cls = "grid row" + (pass ? " pass" : (ref ? " ref" : ""));
+        const row = element("div",list,"",cls);
+        const name = element("div",row,label,"label"); element("span",name,fmt(a)+(baseReused?"（复用）":""),"note");
+        const plot = element("div",row,"","plot"); plot.setAttribute("aria-hidden","true");
+        for (const v of ticks) element("i",plot,"",v===threshold?"goal":"").style.left=x(v);
+        element("div",plot,"","fill").style.width=x(r);
+        const text = (r>=100?r.toFixed(1):r.toFixed(r>=9.99 && !rawPass?3:2))+"×";
+        const num = element("div",row,text,"number"); element("span",num,fmt(b)+(targetReused?"（复用）":""),"note");
+        const bTag = baseReused ? ("（复用" + (baseFrom ? "自 " + baseFrom : "") + "）") : (isSupp ? "（本轨新测）" : "");
+        const tTag = targetReused ? ("（复用" + (targetFrom ? "自 " + targetFrom : "") + "）") : (isSupp ? "（本轨新测）" : "");
+        const wTag = crossWindow ? "（跨窗口非同轮交错）" : "";
+        const note = label+" · "+subject+" "+fmt(a)+" "+unit+bTag+" · "+source+" "+fmt(b)+" "+unit+tTag+" · "+text+wTag;
+        row.title=note; row.setAttribute("aria-label",note);
+      }
+    }
+  }
+  const restricted = meta.affinity.length < meta.logical_cpus;
+  const totalEl = document.getElementById("total");
+  totalEl.classList.remove("warn-text");
+  if (isSupp && activeSupp) {
+    const sp = suppSpecs[select.value];
+    const dualStat = suppPassCount(activeSupp, sp.base, sp.goal);
+    if (suppState === "unsupported") {
+      totalEl.textContent = "Rattle 不支持";
+      totalEl.classList.add("warn-text");
+    } else if (dualStat) {
+      totalEl.textContent = dualStat.ok + " / " + dualStat.total;
+    } else {
+      totalEl.textContent = "缺双对照";
+      totalEl.classList.add("warn-text");
+    }
+  } else {
+    totalEl.textContent = allRows.filter(x=>x.b>=threshold*x.a).length + " / " + allRows.length;
+  }
+  document.getElementById("subject").textContent = subject;
+  document.getElementById("ratio").textContent = "对照 ÷ " + subject;
+  document.getElementById("score").textContent = scoreLabel(value, size, restricted, suppState);
+  document.getElementById("unit").textContent = "左侧为 " + subject + "，右侧为对照 · " + unit;
+  const outliers = meta.outliers || [];
+  if (isSupp && activeSupp) {
+    const sp = suppSpecs[select.value];
+    const ablStat = sp.ablation && sp.goal ? suppPassCount(activeSupp, sp.ablation, sp.goal) : null;
+    const ablNote = ablStat ? ("；--scalar 整组消融双目标 " + ablStat.ok + " / " + ablStat.total + "（关闭多项可选优化，不可将全部变化归因于单项 reroll）") : "";
+    const suppOutliers = outliers.filter(o => o.suite === sp.key || (o.reused_in && o.reused_in.includes(sp.key)));
+    document.getElementById("method").textContent = sp.note + trackReuseMethod + ablNote + "；" + activeSupp.builds + " 轮中位数（含包装与链接）。" + formatOutlierNote(suppOutliers);
+    document.getElementById("env").textContent = "补充轨环境（" + activeSupp.output_mode + "）：进程亲和 [" + activeSupp.affinity.join(",") + "] / 在线逻辑 CPU " + activeSupp.logical_cpus + " / cpuset=" + activeSupp.cpuset + " / cpu.max=" + activeSupp.quota + " / 虚拟化=" + activeSupp.hypervisor + "（允许调度的逻辑 CPU 不等于硬件独占物理核心，亦不等于全工具满线程）。";
+  } else {
+    document.getElementById("env").textContent = (restricted
+      ? ("采集环境（仅 Linux x86-64 本机）：" + meta.cpu + "，系统可见 " + meta.logical_cpus + " 个在线逻辑 CPU，本次亲和性限定 " + meta.affinity.length + " 个（[" + meta.affinity.join(",") + "]），可能限制多线程编译器并行度（进程亲和、cpuset 与 cgroup cpu.max 须分别核对，逻辑 CPU 不等于硬件独占物理核心）；跨目标模拟/格式检查边界见 docs/targets.md。")
+      : ("采集环境（仅 Linux x86-64 本机）：" + meta.cpu + "，系统可见 " + meta.logical_cpus + " 个在线逻辑 CPU（全核可用；允许调度的逻辑 CPU 不等于硬件独占物理核心，且并非所有工具均使用满额线程）；跨目标边界见 docs/targets.md。"));
+    const mmOverflow = meta.matmul_overflow_checks ? "显式启用 overflow-checks=yes" : "使用默认溢出设置";
+    const edOverflow = meta.edit_overflow_checks ? "显式启用 overflow-checks=yes" : "使用默认溢出设置";
+    const edOpt = meta.edit_strip3
+      ? "Gordan 位并行档按上游 SPEC.md 采用 3 块（3×64 行）条带展开 Myers/Hyyrö（对照为单块循环）"
+      : "位并行档均用 64 位分块算法";
+    const findOpt = meta.find_adaptive ? "含自适应探针重选与失配前缀跳过" : "按样本选择第二个筛选字节";
+    const runOutliers = outliers.filter(o => o.metric === "run" && (o.suite === "linux-x86_64" || o.suite === "streams"));
+    const buildOutliers = outliers.filter(o => o.metric === "build" && (o.suite === "linux-x86_64" || o.suite === "streams" || o.suite === "scaling"));
+    const findOutliers = outliers.filter(o => o.suite === "find");
+    const backendOutliers = outliers.filter(o => o.suite === "backends");
+    let suppDevHint = "";
+    if (Object.keys(configs.supplemental).length > 0) {
+      const drops = [];
+      for (const [fk, flbl] of [["fair-scaling-8cpu","8 CPU 新建"],["fair-scaling-8cpu-overwrite","8 CPU 覆盖"]]) {
+        const fs = supplemental[fk];
+        if (fs && !fs.smoke) {
+          const st = suppPassCount(fs, "gordan", ["blood-dev","rattle-dev"]);
+          if (st && st.ok < st.total) drops.push(flbl+" "+st.ok+"/"+st.total);
+        }
+      }
+      suppDevHint = " 公平默认发布、1/8 CPU 开发档" + (drops.length ? ("（8 CPU 开发档回落至 "+drops.join("、")+"）") : "") + "与真实 -g DWARF 对照见「补充编译」页。";
+    }
+    const sizeItems = Object.values(data).filter(d => d.rows.gordan?.run_ns && d.rows.rust?.stripped_bytes);
+    const minRustItem = sizeItems.reduce((a,b) => (a.rows.rust.stripped_bytes/a.rows.gordan.stripped_bytes) <= (b.rows.rust.stripped_bytes/b.rows.gordan.stripped_bytes) ? a : b, sizeItems[0]);
+    const minRustText = minRustItem ? ("（全部 "+sizeItems.length+" 项中常规 Rust 最低为"+minRustItem.label+" "+(minRustItem.rows.rust.stripped_bytes/minRustItem.rows.gordan.stripped_bytes).toFixed(2)+"×）") : "";
+    const nostdItems = sizeItems.filter(d => d.rows["rust-nostd"]?.stripped_bytes);
+    const nostdPass = nostdItems.filter(d => d.rows["rust-nostd"].stripped_bytes >= 10 * d.rows.gordan.stripped_bytes).length;
+    const nostdText = nostdItems.length ? ("，实测 "+nostdPass+"/"+nostdItems.length+" 项达 10×") : "";
+    document.getElementById("method").textContent = ({
+      run_ns:"完整进程取 "+meta.fixed_runs+" 次中位数。周期扫描在均匀周期下仅填充余数前缀并以闭式公式生成直方图，样本区间 "+meta.scan_min_ms.toFixed(3)+"–"+meta.scan_max_ms.toFixed(3)+" 毫秒；堆排序启用 4 字节紧凑向量；文件计数读取 16 MiB 非周期输入。"+formatStreamsRotationNote(meta.streams_rotation)+formatOutlierNote(runOutliers),
+      build_ns:"全新空目录单文件新建输出（非增量重建，非覆盖热重建），含包装与链接，排除预装标准库与 Rattle 证明；不含多文件工程的依赖解析与 gordan build --locked 的 CPython 工程冷启动成本，不可外推实际多文件工程（Linux x86-64 常规先 -o 后接连续 .gd 文件与旧源文件前置路径均直通 gordanc，免 Python 且不受 512 文件与暂存快照预算约束；512 文件上限与 16 MiB 合并快照预算仅适用于 -g/选定目标/显式原生后端/--emit-* 等暂存快照快路径，项目与其他未覆盖情形走 Python）。旧重优化为 Blood --lto full / Rattle --whole-program / Rust -O3（无 LTO）；旧开发组为 Gordan 默认无 DWARF 对比对方开发构建；--scalar 为整组消融（非 dev，不能将全部变化归因于单项 reroll）。函数规模组采样 "+meta.scale_builds+" 次，其余 "+meta.fixed_builds+" 次，规模组默认触发 reroll 折叠。"+suppDevHint+formatOutlierNote(buildOutliers),
+      kernel_ns:meta.matmul_n+" × "+meta.matmul_n+" 单线程整数矩阵乘法，仅计内核（"+meta.matmul_procs+" 进程 × "+meta.matmul_reps+" 次）。前两档对照检查溢出（Rust "+mmOverflow+"，Blood/Rattle 未用 wrapping 变体），Blood（"+meta.matmul_blood_cpu+"）/Rust（"+meta.matmul_rust_cpu+"）及三方 optimized 面向 AVX2；Gordan 回绕并在支持的 CPU 上派发 AVX-512 / AVX-512 VNNI（动态 i16 缩窄）。",
+      find_ns:"端到端查找全部重叠匹配并打印偏移，"+meta.find_runs+" 次中位数。Gordan 调用标准库 str_find（"+findOpt+"，并可派发 AVX-512）；对照固定首尾字节筛选，Blood（"+meta.find_blood_cpu+"）/Rust（"+meta.find_rust_cpu+"）指令集上限不同。"+formatOutlierNote(findOutliers),
+      backend:"同一 Gordan 源码。LLVM 和 C 均用 Zig 静态链接 musl。运行取 "+meta.backend_runs+" 次中位数，构建取缓存预热后 "+meta.backend_builds+" 次中位数，体积按原始文件计。此组不计入跨语言 10 倍目标。"+formatOutlierNote(backendOutliers),
+      edit_ns:meta.edit_n+" 段文本全对编辑距离，单线程仅计内核（"+meta.edit_procs+" 进程 × "+meta.edit_reps+" 次）。前两档 Gordan 为 32 位表项且回绕，对照为 64 位且检查溢出（Rust "+edOverflow+"，tworow 中 Blood/Rattle 每行逐元素复制）；"+edOpt+"。",
+      stripped_bytes:"去符号后 ELF 字节数，共享库不计入。常规 Rust 与 s/z 仍动态链接 glibc"+minRustText+"；Rust no_std 与 Gordan 均无动态依赖（仅 "+nostdItems.length+" 项固定任务测了 s/z 与 no_std"+nostdText+"）。"
+    })[metric];
+  }
+  document.getElementById("legend").textContent = (internal || scalar)
+    ? ("横轴为对数刻度，虚线表示 " + threshold + " 倍；绿色仅标示本内部/消融对比中更快或更小（≥ 1 倍）的项目，不计入跨语言 10 倍主目标。倍数越大，" + subject + " 耗时越短或文件越小。")
+    : ("横轴为对数刻度，虚线表示 " + threshold + " 倍；绿色仅标示满足当前主目标达标条件的项目，灰色表示参考或单方/无双目标对照。倍数越大，" + subject + " 耗时越短或文件越小。");
+}
+for(const b of buttons) b.addEventListener("click",()=>choose(b.dataset.key));
+select.addEventListener("change",draw);
+choose("run_ns");
+</script>
+</body>
+</html>
