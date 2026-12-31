@@ -1,12 +1,12 @@
-# 从第一个文件学 Gordan
+# 从第一个文件学 Gordon
 
 一个程序由一个或多个 `.gd` 文件组成。文件里可以定义函数、常量、全局变量、结构体和枚举。编译器会先收集同一批文件的所有顶层名字，函数可以写在调用它的代码后面。
 
 ## 写一个能运行的文件
 
-把下面的完整程序保存为 `prices.gd`，执行 `gordan run prices.gd`，会看到 `42`。
+把下面的完整程序保存为 `prices.gd`，执行 `gordon run prices.gd`，会看到 `42`。
 
-```gordan
+```gordon
 fn total(prices: vec) -> i64 {
     var sum = 0;
     for i in 0..len(prices) {
@@ -30,7 +30,7 @@ fn main() {
 - `0..len(prices)` 包含左端点，不含右端点。这里循环执行三次。
 - `return` 把结果交回调用处，`println` 将结果输出并换行。简单语句以分号结尾，花括号后的块不需要分号。
 
-只检查语法和类型用 `gordan check prices.gd`。生成可单独运行的文件用 `gordan build prices.gd -o prices`，随后执行 `./prices`。多个文件一起编译时，把文件名依次传给 `build`。项目模式用 [gordan.toml](packages.md) 管理文件和依赖。
+只检查语法和类型用 `gordon check prices.gd`。生成可单独运行的文件用 `gordon build prices.gd -o prices`，随后执行 `./prices`。多个文件一起编译时，把文件名依次传给 `build`。项目模式用 [gordon.toml](packages.md) 管理文件和依赖。
 
 ## 基础类型与字面量
 
@@ -55,7 +55,7 @@ fn main() {
 
 顶层类型、函数、枚举变体、全局变量和常量可用 `::` 组成限定名，例如 `metric::Point` 和 `net::event::value`。各段紧贴分隔符。文件名和包名不会自动创建前缀。程序可以直接使用完整名称，也可以在文件开头写 `use`，为当前文件引入短名。
 
-```gordan
+```gordon
 use metric::Point;
 use pixels::Point as Pixel;
 use metric::x;
@@ -67,7 +67,7 @@ fn main() {
 }
 ```
 
-示例依赖[两个分别定义 Point 的库](../examples/names)。`use` 只改变名称的写法，依赖由 [`gordan.toml`](packages.md) 决定。也可以直接运行 `gordan verify examples/language/imports.gd --total`，查看[同一文件里使用导入和泛型枚举](../examples/language/imports.gd)的完整示例。
+示例依赖[两个分别定义 Point 的库](../examples/names)。`use` 只改变名称的写法，依赖由 [`gordon.toml`](packages.md) 决定。也可以直接运行 `gordon verify examples/language/imports.gd --total`，查看[同一文件里使用导入和泛型枚举](../examples/language/imports.gd)的完整示例。
 
 - `use` 写在所有定义之前。每条导入指定一个完整名称，默认短名是最后一段。`as` 后可指定单个标识符。可为同一目标指定多个不同别名。
 - 类型和枚举变体单独导入。例如 `use message::Sample;` 可以让你写 `Sample[i64]`，若还想在构造和匹配时写 `Value`，需要另写 `use message::Value;`。导入声明本身不写类型实参。
@@ -76,7 +76,7 @@ fn main() {
 
 ## 绑定与值
 
-```gordan
+```gordon
 const PAGE: i64 = 4 * 1024;
 var visited: buf = buf(PAGE);
 
@@ -122,7 +122,7 @@ fn main() {
 
 需要使用最高位表示数值时，用 `u64`。十进制和十六进制字面量后直接写小写 `u64`，最大值是 `18_446_744_073_709_551_615u64`。算术、位运算、移位和比较的两个操作数必须同型。`x >> 1u64` 适用于 `u64`，`x >> 1` 适用于 `i64`。
 
-```gordan
+```gordon
 fn main() {
     let word = 0x8000_0000_0000_002au64;
     assert(word >> 63u64 == 1u64);
@@ -155,7 +155,7 @@ fn main() {
 
 小数运算用 `f64`。例如 `1 / 4` 是整数除法，结果为 `0`，`1.0 / 4.0` 的结果是 `0.25`。整数和浮点数不会自动混用。`to_f64(3)` 得到 `3.0`，`to_i64(-3.9)` 向零截断为 `-3`。
 
-```gordan
+```gordon
 fn main() {
     let side = vecf(2);
     side[0] = 3.0;
@@ -176,7 +176,7 @@ fn main() {
 
 可执行入口为 `fn main()` 或 `fn main() -> i64`，不接受参数。省略返回值时成功退出码为 0，整数返回值的低 8 位是进程退出码。程序参数通过 `argc()`、`arg(i)` 读取。函数可以前向调用或互相递归。有返回类型的函数不能沿着可继续执行的路径走到末尾。
 
-```gordan
+```gordon
 fn first_positive(values: vec) -> i64 {
     for i in 0..len(values) {
         if values[i] <= 0 {
@@ -192,7 +192,7 @@ fn first_positive(values: vec) -> i64 {
 
 ## 调用 C 函数
 
-```gordan
+```gordon
 extern "C" fn calibrate(samples: str, values: vecf, gain: f64, offset: f64) -> f64;
 ```
 
@@ -202,7 +202,7 @@ extern "C" fn calibrate(samples: str, values: vecf, gain: f64, offset: f64) -> f
 
 同一个判断要在程序和契约里重复使用时，可以定义 `pure fn`。例如[十进制首位](../examples/proofs/pure.gd)先给单个数字的判断取名，再用它约束整个字符串。
 
-```gordan
+```gordon
 pure fn is_digit(b: i64) -> bool {
     return b >= '0' && b <= '9';
 }
@@ -216,7 +216,7 @@ pure fn is_decimal(s: str) -> bool {
 
 纯函数的函数体必须只有一条 `return 表达式;`。它可以返回 `bool`、`i64`、`u64`、`f64`、`str`，也可以从实参中选出已有的不可变结构体或枚举。返回类型的任何字段或变体载荷中都不能出现可变数组。表达式可以读取参数、字段、数组元素和常量，也可使用量词、`len`、数值内置函数和其他纯函数。禁止读取可变全局变量、分配、构造、I/O 和直接或间接递归。纯函数本身不带契约，支持命名空间、泛型和类型推断。数组内容有变化时，下次调用会读到新值。
 
-`pure` 只限制函数体。普通调用位置的实参仍按从左到右的顺序各求值一次。纯函数中的下标、除法和转换也可能失败，使用 `gordan verify` 会检查它的定义对任意合法参数都安全。读取可能为空的数组时，可先用 `len(a) > 0 && ...` 保护下标。
+`pure` 只限制函数体。普通调用位置的实参仍按从左到右的顺序各求值一次。纯函数中的下标、除法和转换也可能失败，使用 `gordon verify` 会检查它的定义对任意合法参数都安全。读取可能为空的数组时，可先用 `len(a) > 0 && ...` 保护下标。
 
 ## 条件表达式
 
@@ -238,7 +238,7 @@ pure fn divide_or(x: i64, d: i64, fallback: i64) -> i64 {
 
 比较两个相同类型的结构体时，`==` 按声明顺序比较字段，遇到第一个差异就返回 `false`。枚举先比较变体，再比较该变体的载荷。`!=` 取相反结果。两侧表达式从左到右各求值一次。即使两边是同一个值，只要参与比较的字段含 NaN，`==` 也会返回 `false`。递归类型、可变数组，以及任一字段或变体中含有可变数组的类型不能直接比较。
 
-```gordan
+```gordon
 struct Point { x: i64, y: i64 }
 enum Position { Unknown, Known(Point) }
 
@@ -260,7 +260,7 @@ fn main() {
 
 在表达式里使用 `match` 时，每个分支的大括号里写一个表达式，末尾不加分号。分支之间可用逗号分隔。所有分支都要返回同一种非 `void` 类型。编译器也会检查运行时不会选中的分支。每次只计算一次匹配对象，只执行选中的表达式。模式绑定只在当前分支有效。
 
-```gordan
+```gordon
 enum Span { Empty, Width(i64) }
 
 pure fn width(s: Span) -> i64 {
@@ -277,7 +277,7 @@ pure fn width(s: Span) -> i64 {
 
 只关心一个变体时，可以用 `if let`。需要沿着成功路径继续计算时，用 `let … else`。下面两种写法都只计算一次输入。
 
-```gordan
+```gordon
 enum Read { Item(i64, i64), End }
 
 fn report(item: Read) {
@@ -302,15 +302,15 @@ fn next_position(item: Read) -> i64 {
 [完整例子](../examples/proofs/bindings.gd)用这三种写法找出向量中第一个非零元素，证明成功时更早的元素全为零，失败时整个向量为零。
 
 ```sh
-bin/gordan verify examples/proofs/bindings.gd --total
-bin/gordan run examples/proofs/bindings.gd
+bin/gordon verify examples/proofs/bindings.gd --total
+bin/gordon run examples/proofs/bindings.gd
 ```
 
 ## 泛型
 
 当几种类型都要执行同一个操作时，可以用一个名字代表将来要填入的类型。声明把类型参数放在名字后的方括号中。调用时，编译器可以从实参和已知的结果类型推断类型。下面两次调用中，`T` 分别代表整数和字符串。
 
-```gordan
+```gordon
 fn choose[T](first: bool, a: T, b: T) -> T {
     if first {
         return a;
@@ -330,7 +330,7 @@ fn main() {
 
 变体 `None` 没有载荷。标注了结果类型时，可以直接写 `None()`。下面的 `empty()` 也没有实参，编译器从 `saved` 的类型得知它需要返回 `Maybe[str]`。
 
-```gordan
+```gordon
 enum Maybe[T] { Some(T), None }
 
 fn empty[T]() -> Maybe[T] {
@@ -353,22 +353,22 @@ fn main() {
 [跨文件项目](../examples/generics)把这三种声明组合使用，`demo::Maybe[demo::Pair[str, i64]]` 表示可能缺少的一对值。在仓库根目录运行下面的命令。
 
 ```sh
-(cd examples/generics && ../../bin/gordan run --locked)
-bin/gordan verify examples/generics --function 'demo::flip[str,i64]' --total
+(cd examples/generics && ../../bin/gordon run --locked)
+bin/gordon verify examples/generics --function 'demo::flip[str,i64]' --total
 ```
 
 - `Pair[str, i64]` 和 `Pair[i64, str]` 是不同类型。调用时要么省略所有方括号内的类型，要么完整写出。类型标注中的泛型必须带齐类型实参。类型参数只能填类型，不能传值或传 `void`。
 - 编译器解析所有模板，检查类型名和泛型实参数量。对类型参数的具体操作、返回值和契约在用到该组合时检查。例如使用 `a == b` 的模板可以传入两个字符串或两个 `Point`，传入两个 `buf` 会报错。只声明模板不会自动验证所有可能的类型。
 - 同一批文件中，相同的声明和类型组合只展开一次。运行时无需传类型信息。可递归使用同一个具体版本。若不断套入新类型，例如从 `f[T]` 递归调用 `f[Box[T]]`，展开深度超过 64 层会报错。单个展开名上限是 65,535 字节。
-- `gordan doc` 展示原始模板。`gordan verify` 只证明报告中列出的具体函数。使用 `--function demo::value_or` 检查当前程序中该函数的所有具体实例。只检查其中一个时，使用不带空格的具体名称并用引号保护方括号。数组写权限、区域和验证类型限制同样适用于展开后的函数。
+- `gordon doc` 展示原始模板。`gordon verify` 只证明报告中列出的具体函数。使用 `--function demo::value_or` 检查当前程序中该函数的所有具体实例。只检查其中一个时，使用不带空格的具体名称并用引号保护方括号。数组写权限、区域和验证类型限制同样适用于展开后的函数。
 
 ## 不用 GC 的内存管理
 
-Gordan 没有垃圾回收器。标量直接复制，字符串、数组和结构体通过引用传递。要明确规定一批临时对象最多存活多久，可以把一次处理放进 `arena`。退出这个块会统一回收块内的分配，包括被调用函数产生的对象。
+Gordon 没有垃圾回收器。标量直接复制，字符串、数组和结构体通过引用传递。要明确规定一批临时对象最多存活多久，可以把一次处理放进 `arena`。退出这个块会统一回收块内的分配，包括被调用函数产生的对象。
 
 在 Linux x86-64 直出后端上，编译器可以把不会逃逸的小结构体、枚举和已知长度的小数组放到栈上。在能排除引用逃逸的情况下，它还会在每轮循环结束或函数返回时回收一批临时对象。其他分配留到外层 `arena` 结束，最晚留到进程退出。需要限制内存上界时仍推荐显式标出区域。
 
-```gordan
+```gordon
 fn main() {
     var bytes = 0;
     for i in 0..1000 {
@@ -385,7 +385,7 @@ fn main() {
 
 ## 契约
 
-```gordan
+```gordon
 fn successor(x: i64) -> i64
     requires x < 9223372036854775807;
     ensures result > x;
@@ -396,13 +396,13 @@ fn successor(x: i64) -> i64
 
 `requires` 约束调用参数，`ensures` 约束每次正常返回的结果，`result` 在后置条件中代表返回值。契约可以使用[纯函数](#纯函数)、`len`、`i64` 和 `u64` 位转换、`checked_*` 和 `*_fits` 整数运算、`sqrt`、`to_i64`、`to_f64`、`f64_bits` 和 `f64_from_bits`。下文介绍 `old`、量词与排列关系的使用范围。可以在函数体中用 `assert` 检查中间结果。
 
-如果一个条件只供静态证明使用，可以在 `requires`、`ensures` 或 `invariant` 前加 `ghost`。例如 [vec_clone](../std/src/vec.gd) 用 `ghost ensures forall(k in 0..len(values), result[k] == values[k]);` 说明每项都被复制。编译器照常检查类型，`gordan verify` 必须证明它。普通构建不会执行这条条件。只在 `ghost` 中使用 `old` 也无需分配快照。函数体内可以用 `ghost let total = a + b;` 记录中间值，用 `ghost assert(a + b == total);` 检查后续更新保持了这个和。两条语句都只参与证明，绑定也只能在证明表达式中使用。需要在未经验证的程序中拦截错误输入时，请保留普通 `requires`。参见[只用于证明的契约](verification.md#只用于证明的契约)。
+如果一个条件只供静态证明使用，可以在 `requires`、`ensures` 或 `invariant` 前加 `ghost`。例如 [vec_clone](../std/src/vec.gd) 用 `ghost ensures forall(k in 0..len(values), result[k] == values[k]);` 说明每项都被复制。编译器照常检查类型，`gordon verify` 必须证明它。普通构建不会执行这条条件。只在 `ghost` 中使用 `old` 也无需分配快照。函数体内可以用 `ghost let total = a + b;` 记录中间值，用 `ghost assert(a + b == total);` 检查后续更新保持了这个和。两条语句都只参与证明，绑定也只能在证明表达式中使用。需要在未经验证的程序中拦截错误输入时，请保留普通 `requires`。参见[只用于证明的契约](verification.md#只用于证明的契约)。
 
 `forall(i in lo..hi, 条件)` 判断每个下标是否都满足条件，`exists` 判断是否至少有一个满足。两端从左到右各求值一次，范围左闭右开，按有符号整数递增。空区间和逆序区间的 `forall` 为真、`exists` 为假。运行时遇到第一个决定结果的下标就结束。变量只在条件中可见，不能命名为 `result`。量词可以嵌套，也可用在契约外的函数体中，仍受调用限制。示例见[查找首个负数](../examples/proofs/quantified.gd)。
 
 `count_if(i in lo..hi, 条件)` 按相同的范围规则统计满足条件的下标个数，返回 `i64`。空区间返回 0。它要检查区间内的每一个下标，内部的 `&&` 和 `||` 仍然短路。计数按 64 位回绕，所以从最小整数到最大整数（不含）全都匹配时，返回 −1。下面的表达式返回 2。
 
-```gordan
+```gordon
 let text_bytes = "a\nb\n";
 let lines = count_if(i in 0..len(text_bytes), text_bytes[i] == '\n');
 ```
@@ -411,7 +411,7 @@ let lines = count_if(i in 0..len(text_bytes), text_bytes[i] == '\n');
 
 `fold_left(i in lo..hi, acc = seed, step)` 从初值 `seed` 开始，对每个下标依次计算 `step`，前一步的结果作为下一步的 `acc`。先从左到右各计算一次 `lo`、`hi` 和 `seed`。若 `lo >= hi`，直接返回 `seed`。范围的两端和下标都是 `i64`。初值决定累积值的类型，可以是 `i64`、`u64`、`f64` 或 `bool`，单步结果和最终结果都必须与它同型。浮点数按下标顺序逐步舍入。布尔累积也逐项计算，若希望命中后就停止，可用 `exists` 或 `forall`。下标和累积值是只在 `step` 中可见的只读变量，名称不能重复、遮蔽外层局部变量或使用 `result`。表达式中的调用限制与量词一致。
 
-```gordan
+```gordon
 let digits = "123";
 let value = fold_left(k in 0..len(digits), n = 0, n * 10 + (digits[k] - '0'));
 assert(value == 123);
@@ -427,7 +427,7 @@ assert(word == 32769u64);
 
 后置条件和循环不变式中的 `old(a)[i]` 读取这次函数入口的值。下标 `i` 在检查时求值。例如[栈示例](../examples/proofs/stack.gd)中的 `old(s).size[0]` 表示调用前的栈大小。普通构建会检查可写参数中的各数组彼此独立，也不与其他参数及它们的直接字段共享，静态验证还会检查写权限。函数可以同时返回值，后置条件中可一起约束 `result`、更新后的数组和入口快照。只写 `modifies` 不会自动证明其他元素不变，需显式声明要保留的内容。
 
-```gordan
+```gordon
 fn clear_first(a: vec)
     requires len(a) > 0;
     modifies a;
@@ -444,7 +444,7 @@ fn clear_first(a: vec)
 
 `for` 的下标在区间两端求值完成后才进入作用域。循环头的契约里，它表示下一次要处理的位置。循环体里，它是本轮固定的下标。正常遍历非空区间时，最后一次不变式检查会看到右端点。若区间为空，只用左端点检查一次。可直接利用这个含义表达“已处理过的部分”，例如下面的计数上界。
 
-```gordan
+```gordon
 var count = 0;
 for i in 0..len(data)
     invariant count >= 0 && count <= i;
@@ -459,7 +459,7 @@ for i in 0..len(data)
 
 函数上的 `decreases` 在入口求值一次，结果必须是非负 `i64`。在[直接递归](../examples/proofs/recursion.gd)或[互相递归](../examples/proofs/mutual.gd)中，当调用双方都写了 `decreases`，且沿调用关系能从被调函数回到调用者时，被调函数的新度量必须严格小于调用者的入口值。普通构建遇到没有度量的函数会跳过该条边的比较，仍检查有度量的入口。静态验证要求递归环中每个函数都声明度量。不同递归环之间的单向调用不比较度量。
 
-普通构建保留运行时检查。循环每次回边都检查整个前缀时，总成本可能达到平方级。`gordan verify -o 文件 --erase-contracts` 可在证明通过后去掉纯契约，详见[验证指南](verification.md)。
+普通构建保留运行时检查。循环每次回边都检查整个前缀时，总成本可能达到平方级。`gordon verify -o 文件 --erase-contracts` 可在证明通过后去掉纯契约，详见[验证指南](verification.md)。
 
 仅用于静态证明的 [`permutation(a, b)`](verification.md#元素出现次数) 判断两个同类型数组的元素及其出现次数是否一致。它在 `ghost` 契约中使用，不能嵌在量词中。浮点数组按存储位模式比较。
 

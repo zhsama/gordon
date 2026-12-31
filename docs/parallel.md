@@ -5,16 +5,16 @@
 [音频限幅示例](../examples/proofs/parallel.gd)把超过峰值的样本截到边界，保留范围内的值，再从初值 17 开始累加。示例的结果为 701，断言通过后程序安静退出。
 
 ```sh
-bin/gordan build examples/proofs/parallel.gd --workers 4 --stats -o build/limit
+bin/gordon build examples/proofs/parallel.gd --workers 4 --stats -o build/limit
 build/limit
-bin/gordan run examples/proofs/parallel.gd --workers 1
+bin/gordon run examples/proofs/parallel.gd --workers 1
 ```
 
 `--stats` 在标准错误中输出 `parallel_loops` 和 `parallel_reductions`。本例在 Linux x86-64 上得到 `parallel_loops=2 parallel_reductions=1`，限幅和求和都生成了分段路径，其中求和需要合并各段结果。运行时可能因输入很短、范围需要逐项检查、系统资源不足或目标不支持线程而串行执行。大数组也可能受内存带宽限制，建议在目标机器上用同一批输入比较 1、2、4 个线程的实际用时。
 
 ## 怎样写可以分段的循环
 
-```gordan
+```gordon
 fn calibrate(samples: vecf, scale: f64, bias: f64) {
     for i in 0..len(samples) {
         samples[i] = samples[i] * scale + bias;
@@ -26,7 +26,7 @@ fn calibrate(samples: vecf, scale: f64, bias: f64) {
 
 也可以把各轮的计算结果合并到一个 `i64` 或 `u64` 变量，称为整数归约。
 
-```gordan
+```gordon
 fn sum_samples(samples: vec, seed: i64) -> i64 {
     var sum = seed;
     for i in 0..len(samples) {
@@ -59,10 +59,10 @@ fn sum_samples(samples: vec, seed: i64) -> i64 {
 | --- | --- |
 | Linux 原生直出 | 通过 [clone](https://man7.org/linux/man-pages/man2/clone.2.html) 建立线程，使用 [futex](https://man7.org/linux/man-pages/man2/futex.2.html) 等待退出。普通单线程程序可省去这段调度代码。 |
 | Windows 原生直出和可链接后端 | Windows 线程。 |
-| macOS 原生直出，其他 POSIX 系统的 C、LLVM、汇编输出 | POSIX 线程。用 `gordan link` 重链接保留了首行标记的文本产物时，工具会带上所需的运行时和链接参数。 |
+| macOS 原生直出，其他 POSIX 系统的 C、LLVM、汇编输出 | POSIX 线程。用 `gordon link` 重链接保留了首行标记的文本产物时，工具会带上所需的运行时和链接参数。 |
 | WASI Preview 1 | 可以使用同一套构建选项，按单线程执行。 |
 
-线程只在当前循环期间借用数据，辅助线程各预留 128 KiB 栈。创建部分线程后若资源不足，当前线程会处理尚未分配的整个后缀。已启动的线程完成后才会释放栈和返回。Gordan 程序无需管理线程对象，也没有因此引入垃圾回收器。
+线程只在当前循环期间借用数据，辅助线程各预留 128 KiB 栈。创建部分线程后若资源不足，当前线程会处理尚未分配的整个后缀。已启动的线程完成后才会释放栈和返回。Gordon 程序无需管理线程对象，也没有因此引入垃圾回收器。
 
 ## 验证与重放
 
@@ -71,9 +71,9 @@ fn sum_samples(samples: vec, seed: i64) -> i64 {
 ```sh
 work=$(mktemp -d)
 src=examples/proofs/parallel.gd
-bin/gordan verify "$src" --total -j 2 --workers 4 --erase-contracts \
+bin/gordon verify "$src" --total -j 2 --workers 4 --erase-contracts \
     --emit-smt "$work/proof" -o "$work/limit"
-bin/gordan replay "$work/proof" --source "$src" --binary "$work/limit"
+bin/gordon replay "$work/proof" --source "$src" --binary "$work/limit"
 "$work/limit"
 ```
 

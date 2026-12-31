@@ -1,13 +1,13 @@
 # 生成 macOS 命令行程序
 
-`x86_64-macos` 和 `aarch64-macos` 默认使用自建后端。Gordan 自己生成指令、写出 Mach-O 文件并计算 ad hoc 签名。构建这些程序无需本机安装 Xcode、Zig 或链接器。成品按架构分发，运行时使用系统的 `libSystem`。
+`x86_64-macos` 和 `aarch64-macos` 默认使用自建后端。Gordon 自己生成指令、写出 Mach-O 文件并计算 ad hoc 签名。构建这些程序无需本机安装 Xcode、Zig 或链接器。成品按架构分发，运行时使用系统的 `libSystem`。
 
 ```sh
-gordan build examples/language/events.gd --target x86_64-macos -o events-intel
-gordan build examples/language/events.gd --target aarch64-macos -o events-arm
+gordon build examples/language/events.gd --target x86_64-macos -o events-intel
+gordon build examples/language/events.gd --target aarch64-macos -o events-arm
 ```
 
-低层编译器的对应选项是 `gordanc --emit-x86_64-macho` 和 `gordanc --emit-arm64-macho`。要检查汇编或调用外部工具链，请使用[汇编输出和独立链接](targets.md)或选择 `--backend llvm`。直接生成的文件声明最低系统版本为 macOS 11.0。外部工具链可能选择更高的部署版本。
+低层编译器的对应选项是 `gordonc --emit-x86_64-macho` 和 `gordonc --emit-arm64-macho`。要检查汇编或调用外部工具链，请使用[汇编输出和独立链接](targets.md)或选择 `--backend llvm`。直接生成的文件声明最低系统版本为 macOS 11.0。外部工具链可能选择更高的部署版本。
 
 ## 调用和装载
 

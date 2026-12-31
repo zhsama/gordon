@@ -1,13 +1,13 @@
-# 用 `gordan replay` 复核验证记录
+# 用 `gordon replay` 复核验证记录
 
-`gordan replay TRACE_DIR [--binary FILE]` 从记录中的类型化 IR 重新生成证明义务，交给本机 Z3 求解，逐项核对[验证器](verification.md)当时的结果。复核时需要 Gordan 的命令行工具、Python 3.11 以上版本、Z3 共享库和可写的临时目录。默认无需原始源码、项目依赖或编译器。
+`gordon replay TRACE_DIR [--binary FILE]` 从记录中的类型化 IR 重新生成证明义务，交给本机 Z3 求解，逐项核对[验证器](verification.md)当时的结果。复核时需要 Gordon 的命令行工具、Python 3.11 以上版本、Z3 共享库和可写的临时目录。默认无需原始源码、项目依赖或编译器。
 
 在仓库根目录运行以下命令，可以生成一份包含量词和函数调用的记录，并复核对应产物。
 
 ```sh
 work=$(mktemp -d)
-bin/gordan verify examples/proofs/quantified.gd -o "$work/app" --emit-smt "$work/trace"
-bin/gordan replay "$work/trace" --binary "$work/app"
+bin/gordon verify examples/proofs/quantified.gd -o "$work/app" --emit-smt "$work/trace"
+bin/gordon replay "$work/trace" --binary "$work/app"
 ```
 
 传入 `--binary` 时，复核器只读取文件并比较 SHA-256，不执行文件。原验证没有使用 `-o` 时，记录中没有产物摘要，传入 `--binary` 会失败。省略该选项仍可复核全部证明。`executable SHA-256 not checked` 表示既没有读取现有产物，也没有从源码重建。
@@ -15,8 +15,8 @@ bin/gordan replay "$work/trace" --binary "$work/app"
 如果只关心一个入口，可以在生成记录时用 `--function` 选定它。复核会覆盖它直接或间接调用的函数。
 
 ```sh
-bin/gordan verify examples/proofs/verified.gd --function transfer --total --emit-smt "$work/transfer"
-bin/gordan replay "$work/transfer"
+bin/gordon verify examples/proofs/verified.gd --function transfer --total --emit-smt "$work/transfer"
+bin/gordon replay "$work/transfer"
 ```
 
 ## 同时核对源码和产物
@@ -24,9 +24,9 @@ bin/gordan replay "$work/transfer"
 如果你收到了源码、证明记录和可执行文件，可以一起核对。在仓库根目录沿用上面的 `work` 目录运行以下命令。
 
 ```sh
-bin/gordan replay "$work/trace" --source examples/proofs/quantified.gd --binary "$work/app"
-bin/gordan verify examples/generics --locked --allow-io -o "$work/demo" --emit-smt "$work/generic"
-bin/gordan replay "$work/generic" --source examples/generics --locked --binary "$work/demo"
+bin/gordon replay "$work/trace" --source examples/proofs/quantified.gd --binary "$work/app"
+bin/gordon verify examples/generics --locked --allow-io -o "$work/demo" --emit-smt "$work/generic"
+bin/gordon replay "$work/generic" --source examples/generics --locked --binary "$work/demo"
 ```
 
 `--source` 接受一个项目目录或按原顺序列出的多个源码文件。项目会解析依赖，`--locked` 还会检查现有锁文件是否完整、有效。只使用命令行指定的输入和依赖，不会按记录中的路径查找文件。
@@ -39,11 +39,11 @@ bin/gordan replay "$work/generic" --source examples/generics --locked --binary "
 
 ### 验证测试的记录
 
-`gordan verify --tests` 生成版本 4 的记录，包含精确的测试入口列表和可选的单项选择。重放时重新证明每个选中的 `i64` 入口在正常返回时结果为零。加 `--source` 时请传项目目录，工具会重新发现测试并核对入口和源码。无需执行测试文件。
+`gordon verify --tests` 生成版本 4 的记录，包含精确的测试入口列表和可选的单项选择。重放时重新证明每个选中的 `i64` 入口在正常返回时结果为零。加 `--source` 时请传项目目录，工具会重新发现测试并核对入口和源码。无需执行测试文件。
 
 ```sh
-bin/gordan verify std --tests --function test_int_queue_wrap_and_aliases --total --locked --emit-smt "$work/queue"
-bin/gordan replay "$work/queue" --source std --locked
+bin/gordon verify std --tests --function test_int_queue_wrap_and_aliases --total --locked --emit-smt "$work/queue"
+bin/gordon replay "$work/queue" --source std --locked
 ```
 
 ### 交叉编译的记录
@@ -52,9 +52,9 @@ bin/gordan replay "$work/queue" --source std --locked
 
 使用 `verify -o` 显式指定 [`--workers N`](parallel.md) 时，报告使用版本 5，同时记录 `target`、`backend` 和 `workers`。即使指定的是 `--workers 1`，重建也会传递原值。版本 4 保留给[测试证明](verification.md)。
 
-仅重放记录或使用 `--binary` 时，不需要交叉编译器。使用 `--source` 重建时要准备兼容的[目标工具链](targets.md)。跨机逐字节比对建议两端显式指定同一版本的 `GORDAN_ZIG`，并取消会优先选择系统编译器的 `GORDAN_CC` 和 `GORDAN_CLANG`。
+仅重放记录或使用 `--binary` 时，不需要交叉编译器。使用 `--source` 重建时要准备兼容的[目标工具链](targets.md)。跨机逐字节比对建议两端显式指定同一版本的 `GORDON_ZIG`，并取消会优先选择系统编译器的 `GORDON_CC` 和 `GORDON_CLANG`。
 
-重放时可用 `-j 4` [并行验证](verification.md#并行验证)。例如原证明使用 `-j 1`，现在有四个核可用，就可以执行 `gordan replay -j 4 trace --source std --locked`。并行度不写入记录，也不会放宽任何一项比对。
+重放时可用 `-j 4` [并行验证](verification.md#并行验证)。例如原证明使用 `-j 1`，现在有四个核可用，就可以执行 `gordon replay -j 4 trace --source std --locked`。并行度不写入记录，也不会放宽任何一项比对。
 
 ## 复核范围
 

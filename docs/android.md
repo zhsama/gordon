@@ -1,50 +1,50 @@
 # 为 Android 构建程序和 C 库
 
-Gordan 使用已经安装的 Android NDK Clang 生成命令行程序、位置无关目标文件和共享库。最低系统版本固定为 **Android 5.0（API 21）**。这是原生代码的最低版本要求，应用的 `targetSdkVersion` 和打包配置由 Android 工程管理。
+Gordon 使用已经安装的 Android NDK Clang 生成命令行程序、位置无关目标文件和共享库。最低系统版本固定为 **Android 5.0（API 21）**。这是原生代码的最低版本要求，应用的 `targetSdkVersion` 和打包配置由 Android 工程管理。
 
-| Android ABI | Gordan 的 `--target` | 传给 Clang 的 `--target` | 后端 |
+| Android ABI | Gordon 的 `--target` | 传给 Clang 的 `--target` | 后端 |
 |---|---|---|---|
 | arm64-v8a | `aarch64-linux-android` | `aarch64-linux-android21` | LLVM、C、native |
 | armeabi-v7a | `armv7-linux-androideabi` | `armv7a-linux-androideabi21` | LLVM、C |
 | x86 | `i686-linux-android` | `i686-linux-android21` | LLVM、C |
 | x86_64 | `x86_64-linux-android` | `x86_64-linux-android21` | LLVM、C、native |
 
-四种目标默认使用 LLVM。可以传入表中 Clang 名称，或用 `gordan targets` 查看其他别名，包括 `armv7a-linux-androideabi` 和带 `unknown` 的三元组。其他数字后缀会报错。构建产物名和验证记录均使用表中的 Gordan 目标名。
+四种目标默认使用 LLVM。可以传入表中 Clang 名称，或用 `gordon targets` 查看其他别名，包括 `armv7a-linux-androideabi` 和带 `unknown` 的三元组。其他数字后缀会报错。构建产物名和验证记录均使用表中的 Gordon 目标名。
 
 ## 工具链
 
-设置 `ANDROID_NDK_HOME` 指向包含 `toolchains/llvm/prebuilt` 的 NDK 根目录。未设置时使用 `ANDROID_NDK_ROOT`。也可以设置优先级更高的 `GORDAN_ANDROID_CLANG`，给出已经配置 Android sysroot、CRT 和 compiler-rt 的 Clang 可执行文件路径。这个变量只接受一个路径，路径中可有空格。Gordan 不会下载 NDK，也不会为这些目标使用普通的 `GORDAN_CLANG`、`GORDAN_CC` 或 `GORDAN_ZIG`。
+设置 `ANDROID_NDK_HOME` 指向包含 `toolchains/llvm/prebuilt` 的 NDK 根目录。未设置时使用 `ANDROID_NDK_ROOT`。也可以设置优先级更高的 `GORDON_ANDROID_CLANG`，给出已经配置 Android sysroot、CRT 和 compiler-rt 的 Clang 可执行文件路径。这个变量只接受一个路径，路径中可有空格。Gordon 不会下载 NDK，也不会为这些目标使用普通的 `GORDON_CLANG`、`GORDON_CC` 或 `GORDON_ZIG`。
 
 以下命令在仓库根目录执行，假设已配置 NDK。在安装了相同版本 NDK 的环境中重放，避免工具链更新改变可执行文件摘要。
 
 ```sh
-gordan build examples/proofs/color.gd --target aarch64-linux-android -o build/color
-gordan build examples/proofs/color.gd --target armv7-linux-androideabi --backend c -o build/color-arm
-gordan build examples/proofs/color.gd --target x86_64-linux-android --backend native -o build/color-x64
-gordan verify examples/proofs/color.gd --allow-io --target aarch64-linux-android \
+gordon build examples/proofs/color.gd --target aarch64-linux-android -o build/color
+gordon build examples/proofs/color.gd --target armv7-linux-androideabi --backend c -o build/color-arm
+gordon build examples/proofs/color.gd --target x86_64-linux-android --backend native -o build/color-x64
+gordon verify examples/proofs/color.gd --allow-io --target aarch64-linux-android \
     --emit-smt build/android-proof -o build/color-verified
-gordan replay build/android-proof --source examples/proofs/color.gd --binary build/color-verified
+gordon replay build/android-proof --source examples/proofs/color.gd --binary build/color-verified
 ```
 
-程序使用 Bionic 和动态链接的 PIE。64 位的 `native` 路径将 Gordan 生成的 ELF 汇编与同一目标的 C 运行时交给 NDK 链接。保存的 `.ll`、`.c` 和匹配的 `.s` 可以用 `gordan link 文件 --target 目标 -o 输出` 重新链接。跨平台执行 `run` 或 `test` 时需显式指定可将程序送到 Android 设备并回传输出和退出码的 `--runner`。
+程序使用 Bionic 和动态链接的 PIE。64 位的 `native` 路径将 Gordon 生成的 ELF 汇编与同一目标的 C 运行时交给 NDK 链接。保存的 `.ll`、`.c` 和匹配的 `.s` 可以用 `gordon link 文件 --target 目标 -o 输出` 重新链接。跨平台执行 `run` 或 `test` 时需显式指定可将程序送到 Android 设备并回传输出和退出码的 `--runner`。
 
 ## 调用 C 接口
 
 ```sh
-gordan export std --locked --function vec_sort --function vec_binary_search \
+gordon export std --locked --function vec_sort --function vec_binary_search \
     --kind shared --target aarch64-linux-android -o build/android-sort
 ```
 
-导出目录含 `gordan.h`、`gordan.c` 和 `gordan.so`，共享库的 SONAME 也是 `gordan.so`。调用方按路径链接该库，并确保运行时能够按此名称加载它。示例使用已设置 `ANDROID_NDK_HOME` 的 Linux x86-64 主机。
+导出目录含 `gordon.h`、`gordon.c` 和 `gordon.so`，共享库的 SONAME 也是 `gordon.so`。调用方按路径链接该库，并确保运行时能够按此名称加载它。示例使用已设置 `ANDROID_NDK_HOME` 的 Linux x86-64 主机。
 
 ```sh
 cc="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
 "$cc" --target=aarch64-linux-android21 -fPIE -pie -I build/android-sort \
-    examples/interop/sort.c build/android-sort/gordan.so \
+    examples/interop/sort.c build/android-sort/gordon.so \
     -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 -o build/sort-client
 ```
 
-若应用通过 `System.loadLibrary("gordan")` 加载 JNI 库，可用 `--kind object` 生成 `gordan.o`，将它与 JNI 适配代码一起链接为 `libgordan.so`，设置同名 SONAME，按 ABI 放入 Android 工程。直接重命名现成的 `gordan.so` 不会更新已链接调用方的依赖名。Gordan 导出的是 [C ABI](interop.md)，JNI 方法仍需由应用实现。
+若应用通过 `System.loadLibrary("gordon")` 加载 JNI 库，可用 `--kind object` 生成 `gordon.o`，将它与 JNI 适配代码一起链接为 `libgordon.so`，设置同名 SONAME，按 ABI 放入 Android 工程。直接重命名现成的 `gordon.so` 不会更新已链接调用方的依赖名。Gordon 导出的是 [C ABI](interop.md)，JNI 方法仍需由应用实现。
 
 程序和共享库对齐到 16 KiB，最终链接时检查架构、Android API 标记和加载段。可重定位目标文件还没有来自 CRT 的 API 标记，调用方需使用匹配的 Android 工具链完成链接。ARMv7 使用 softfp 调用约定和硬件浮点计算。导出库使用线程局部状态，API 21 需要 Clang 自带的模拟 TLS 支持。集成应用时还需检查其他依赖库、APK 内的 ZIP 对齐和设备加载行为。
 

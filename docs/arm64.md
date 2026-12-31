@@ -1,13 +1,13 @@
 # AArch64 原生后端
 
-要直接生成 AArch64 Linux 可执行文件，选 `--backend native --target aarch64-linux`。简短目标名 `aarch64-linux` 在交叉编译时也默认直出，指定 `--backend llvm` 可改用 LLVM。[目标表](../tools/gordan/targets.py)按完整目标名选择输出方式。
+要直接生成 AArch64 Linux 可执行文件，选 `--backend native --target aarch64-linux`。简短目标名 `aarch64-linux` 在交叉编译时也默认直出，指定 `--backend llvm` 可改用 LLVM。[目标表](../tools/gordon/targets.py)按完整目标名选择输出方式。
 
-| `native` 目标 | `gordanc` 选项 | 生成方式 |
+| `native` 目标 | `gordonc` 选项 | 生成方式 |
 | --- | --- | --- |
-| `aarch64-linux` | `--emit-arm64-elf` | Gordan 编码指令、回填地址并写静态 PIE，无需外部汇编器、链接器或 libc |
-| `aarch64-linux-musl`、`aarch64-linux-gnu` | `--emit-arm64` | Gordan 输出 Linux 汇编，工具链分别链接静态 musl 或动态 glibc |
-| `aarch64-windows` | `--emit-arm64-pe` | Gordan 编码指令，生成 [ARM64 PE32+](windows.md) 和栈展开表，无需外部链接器 |
-| `aarch64-macos` | `--emit-arm64-macho` | Gordan 直接生成 [ARM64 Mach-O](macos.md) 和 ad hoc 签名 |
+| `aarch64-linux` | `--emit-arm64-elf` | Gordon 编码指令、回填地址并写静态 PIE，无需外部汇编器、链接器或 libc |
+| `aarch64-linux-musl`、`aarch64-linux-gnu` | `--emit-arm64` | Gordon 输出 Linux 汇编，工具链分别链接静态 musl 或动态 glibc |
+| `aarch64-windows` | `--emit-arm64-pe` | Gordon 编码指令，生成 [ARM64 PE32+](windows.md) 和栈展开表，无需外部链接器 |
+| `aarch64-macos` | `--emit-arm64-macho` | Gordon 直接生成 [ARM64 Mach-O](macos.md) 和 ad hoc 签名 |
 
 ## 构建与运行
 
@@ -15,8 +15,8 @@
 
 ```sh
 src=examples/language/events.gd
-./gordan build --backend native --target aarch64-linux "$src" -o events-arm
-PATH= bin/gordanc --emit-arm64-elf "$src" -o events-arm.elf
+./gordon build --backend native --target aarch64-linux "$src" -o events-arm
+PATH= bin/gordonc --emit-arm64-elf "$src" -o events-arm.elf
 cmp events-arm events-arm.elf
 readelf -hl events-arm
 qemu-aarch64 ./events-arm
@@ -28,19 +28,19 @@ qemu-aarch64 ./events-arm
 
 ```sh
 src=examples/language/events.gd
-bin/gordanc --emit-arm64 "$src" -o events-arm.s
+bin/gordonc --emit-arm64 "$src" -o events-arm.s
 zig cc -target aarch64-linux-musl -static -O2 events-arm.s runtime/llvm.c -lm -o arm-static
 qemu-aarch64 ./arm-static
-./gordan build --backend native --target aarch64-linux-musl "$src" -o arm-musl
-./gordan build --backend native --target aarch64-linux-gnu "$src" -o arm-gnu
+./gordon build --backend native --target aarch64-linux-musl "$src" -o arm-musl
+./gordon build --backend native --target aarch64-linux-gnu "$src" -o arm-gnu
 ```
 
 运行 `arm-gnu` 需要目标 glibc 和 `/lib/ld-linux-aarch64.so.1`。在 QEMU 下用 `-L` 指向含该路径的目标根目录。Windows 默认直出，也可用 `--emit-arm64-windows` 单独查看汇编。macOS 同样默认直出，用 `--emit-arm64-macos` 可单独查看平台汇编。
 
 ```sh
 src=examples/language/events.gd
-./gordan build --backend native --target aarch64-windows "$src" -o events-arm.exe
-./gordan build --backend native --target aarch64-macos "$src" -o events-mac
+./gordon build --backend native --target aarch64-windows "$src" -o events-arm.exe
+./gordon build --backend native --target aarch64-macos "$src" -o events-mac
 file events-arm.exe events-mac
 ```
 
@@ -55,7 +55,7 @@ file events-arm.exe events-mac
 
 对能证明各次迭代互不干扰的[数组循环](vectorization.md)，ELF、PE 和 Mach-O 直出路径使用 [NEON](../compiler/neon.gd)。每批处理 2 个 64 位数或 4 个 32 位数。[数组读写](../compiler/neon_data.gd)精确访问这一批的宽度，短尾交给原循环。[双字整数乘法](../compiler/neon_arith.gd)利用 32 位交叉乘积构造结果的低 64 位。浮点运算按源码逐次舍入。按 [AAPCS64](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst) 和 [Windows ARM64 约定](https://learn.microsoft.com/en-us/cpp/build/arm64-windows-abi-conventions?view=msvc-170)，生成的循环仅使用调用者保存的向量寄存器，避开 `v8..v15`，并预留 `v28..v31` 作临时值和 NaN 常量。需要超过 20 个向量值寄存器时退回标量循环。
 
-[连续求和和字节计数](../compiler/neon_reduce.gd)与 Linux x86-64 后端共用[循环识别规则](../compiler/reductions.gd)。NEON 内核每轮读 32 字节，先把字节和 32 位无符号值扩宽，再用 64 位累加器求和。匹配计数把相等掩码解释为 0 或 −1，归并后取负得到命中次数。只有整个范围都有效才进入向量循环。原循环处理尾部，保留调用方可见的最终游标。可用 `gordan build bench/scan/main.gd --target aarch64-linux --stats -o build/scan-arm` 检查 `vector_loops`。
+[连续求和和字节计数](../compiler/neon_reduce.gd)与 Linux x86-64 后端共用[循环识别规则](../compiler/reductions.gd)。NEON 内核每轮读 32 字节，先把字节和 32 位无符号值扩宽，再用 64 位累加器求和。匹配计数把相等掩码解释为 0 或 −1，归并后取负得到命中次数。只有整个范围都有效才进入向量循环。原循环处理尾部，保留调用方可见的最终游标。可用 `gordon build bench/scan/main.gd --target aarch64-linux --stats -o build/scan-arm` 检查 `vector_loops`。
 
 [NEON 查找](../compiler/neon_search.gd)每轮比较 16 字节。它可以筛选一个字节、联合筛选两个偏移位置的字节，或比较两组相同宽度的连续元素。运行时先检查两个区间是否都能读取，再定位首个候选。短尾部和可能触发副作用的后续条件仍由原循环处理。详见[查找规则与回退条件](vectorization.md#读懂编译统计)。
 
@@ -65,7 +65,7 @@ file events-arm.exe events-mac
 
 ## 调用和栈帧
 
-Gordan 按 [AAPCS64](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst) 的整数或指针规则传递每个 64 位字。引用传地址，`f64` 传原始位型，不能据此直接调用接收 C `double` 的函数。`x0` 至 `x7` 传前八个字，第九个从调用时的 `[sp]` 开始。结果在 `x0`，`void` 正常返回零。`d0`、`d1` 用于浮点运算。
+Gordon 按 [AAPCS64](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst) 的整数或指针规则传递每个 64 位字。引用传地址，`f64` 传原始位型，不能据此直接调用接收 C `double` 的函数。`x0` 至 `x7` 传前八个字，第九个从调用时的 `[sp]` 开始。结果在 `x0`，`void` 正常返回零。`d0`、`d1` 用于浮点运算。
 
 实参从左到右求值，必要时先暂存再装入参数寄存器。可执行的 `decreases` 在末尾追加上次的度量，初次传入 64 位全一的值。有八个显式参数时，度量就是第一个栈参数。[局部变量按循环深度加权](backends.md#共享寄存器和栈槽)，优先使用被调用方保存的 `x19` 至 `x28`。栈指针始终按 16 字节对齐。
 

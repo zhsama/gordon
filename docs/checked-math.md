@@ -24,7 +24,7 @@
 
 每次 `checked_*` 调用都有独立的证明义务。`add_fits(x * y, fee)` 只检查加法，乘积可能已经回绕。要先证明乘法安全，再用得到的小计检查加法。
 
-在[包头示例](../examples/proofs/packet.gd)中，`frame_end` 用 `u64` 计算下一帧的起点。有效包头的载荷长度最多为 2³² − 1 字节，因此再加 8 字节的包头总能表示。起点本身可以很大，调用方还需满足 `requires add_fits(start, 8u64 + h.bytes);`。`bin/gordan verify examples/proofs/packet.gd --total` 会证明两次加法都安全，而且下一帧一定从更大的偏移量开始。
+在[包头示例](../examples/proofs/packet.gd)中，`frame_end` 用 `u64` 计算下一帧的起点。有效包头的载荷长度最多为 2³² − 1 字节，因此再加 8 字节的包头总能表示。起点本身可以很大，调用方还需满足 `requires add_fits(start, 8u64 + h.bytes);`。`bin/gordon verify examples/proofs/packet.gd --total` 会证明两次加法都安全，而且下一帧一定从更大的偏移量开始。
 
 ## 验证、复核和运行
 
@@ -33,20 +33,20 @@
 ```sh
 work=$(mktemp -d)
 src=examples/proofs/checked_math.gd
-bin/gordan verify "$src" --total --emit-smt "$work/trace"
-bin/gordan replay "$work/trace" --source "$src"
-bin/gordan run "$src"
+bin/gordon verify "$src" --total --emit-smt "$work/trace"
+bin/gordon replay "$work/trace" --source "$src"
+bin/gordon run "$src"
 ```
 
 4 个函数都应报告 `termination proved`。[复核](replay.md)会比对源码生成的类型化 IR。程序成功时无输出。
 
-Linux x86-64 原生后端用溢出标志检查有符号运算，用进位或借位检查无符号加减。无符号乘法通过检查完整乘积的高 64 位是否为零来判断结果能否表示。要省去 `with_shipping` 运行时的前后置条件检查，可以执行 `bin/gordan verify "$src" --erase-contracts -o "$work/order"`。生成的程序仍保留断言和 `checked_*` 的溢出检查。
+Linux x86-64 原生后端用溢出标志检查有符号运算，用进位或借位检查无符号加减。无符号乘法通过检查完整乘积的高 64 位是否为零来判断结果能否表示。要省去 `with_shipping` 运行时的前后置条件检查，可以执行 `bin/gordon verify "$src" --erase-contracts -o "$work/order"`。生成的程序仍保留断言和 `checked_*` 的溢出检查。
 
 在临时副本中删掉加法前提，可以看到 `cannot prove checked_add overflow check` 和反例。
 
 ```sh
 sed '/requires add_fits/d' "$src" > "$work/unguarded.gd"
-bin/gordan verify "$work/unguarded.gd" --total
+bin/gordon verify "$work/unguarded.gd" --total
 ```
 
 两个非负数相加也会溢出，例如最大小计再加 1 分。求解器可能给出其他超出上限的组合。即使 `main` 中的订单很小，验证器仍要覆盖满足剩余前提的所有订单。

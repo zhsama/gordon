@@ -15,9 +15,9 @@
 ```sh
 work=$(mktemp -d)
 src=examples/proofs/binary_search.gd
-bin/gordan verify "$src" --total --timeout-ms 30000 -o "$work/checked"
+bin/gordon verify "$src" --total --timeout-ms 30000 -o "$work/checked"
 "$work/checked"
-bin/gordan verify "$src" --total --timeout-ms 30000 --erase-contracts -o "$work/search"
+bin/gordon verify "$src" --total --timeout-ms 30000 --erase-contracts -o "$work/search"
 "$work/search"
 ```
 
@@ -64,7 +64,7 @@ ensures (result == -1) == forall(i in 0..len(values), values[i] != key);
 
 ```sh
 sed 's/values\[mid\] < key/values[mid] <= key/' "$src" > "$work/skip.gd"
-bin/gordan verify "$work/skip.gd" --total --timeout-ms 30000
+bin/gordon verify "$work/skip.gd" --total --timeout-ms 30000
 ```
 
 ## 运行成本和证明范围

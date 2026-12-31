@@ -1,16 +1,16 @@
 # Linux x86-64 后端对照
 
-[后端基准](../bench/backends.py)对同一份 Gordan 源码分别测量默认自研后端、LLVM IR 和 C11 的构建耗时、完整进程耗时与可执行文件字节数。每个任务保留三条结果。自研后端另测一次显式选择后端的构建路径，便于区分启动器开销。原始数据独立保存，不并入[跨语言基准](benchmarks.md)的成绩。
+[后端基准](../bench/backends.py)对同一份 Gordon 源码分别测量默认自研后端、LLVM IR 和 C11 的构建耗时、完整进程耗时与可执行文件字节数。每个任务保留三条结果。自研后端另测一次显式选择后端的构建路径，便于区分启动器开销。原始数据独立保存，不并入[跨语言基准](benchmarks.md)的成绩。
 
 ## 复现
 
-在 Linux x86-64 上准备 Python 3.11 或更新版本、GNU `readelf` 和 `strip`、本仓库的 `bin/gordan` 与 `bin/gordanc`，以及允许执行程序的临时目录。LLVM 和 C 都要求 Zig 0.17.1。脚本通过 `bin/gordan toolchain path zig` 查找已安装的 Zig，支持 `GORDAN_ZIG` 和显式的 `--zig PATH`，后者优先。脚本不会安装工具或跳过缺失的后端。
+在 Linux x86-64 上准备 Python 3.11 或更新版本、GNU `readelf` 和 `strip`、本仓库的 `bin/gordon` 与 `bin/gordonc`，以及允许执行程序的临时目录。LLVM 和 C 都要求 Zig 0.17.1。脚本通过 `bin/gordon toolchain path zig` 查找已安装的 Zig，支持 `GORDON_ZIG` 和显式的 `--zig PATH`，后者优先。脚本不会安装工具或跳过缺失的后端。
 
 ```sh
 # 仅验收命令和产物。复用已有的 Zig 全局缓存可省去首次准备 musl 的时间。
 ZIG_GLOBAL_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zig" \
 python3 bench/backends.py --workloads echo --builds 1 --warmups 0 --runs 1 \
-  --output /tmp/gordan-backends-smoke.json
+  --output /tmp/gordon-backends-smoke.json
 
 # 默认六项。使用全新的 Zig 缓存目录，保留预构建后的缓存。
 env -u ZIG_GLOBAL_CACHE_DIR python3 bench/backends.py \
@@ -23,14 +23,14 @@ env -u ZIG_GLOBAL_CACHE_DIR python3 bench/backends.py \
 
 | JSON 键 | 发行版命令 | 计入的工作 |
 | --- | --- | --- |
-| `native.median_build_ns` | `bin/gordan build FILE.gd -o OUT` | [启动器](../bootstrap/launcher.c)直接调用相邻的编译器，生成静态 ELF |
-| `native.median_explicit_build_ns` | `bin/gordan build --backend native --target x86_64-linux FILE.gd -o OUT` | 启动器检查输入、显式后端和输出路径，并调用同一自研编译器。每轮核对与默认路径的产物摘要一致 |
-| `llvm.median_build_ns` | `bin/gordan build --backend llvm --target x86_64-linux FILE.gd -o OUT` | 启动器、Python CLI、生成 LLVM IR、编译 [C 运行时](../runtime/llvm.c) 并链接 |
-| `c.median_build_ns` | `bin/gordan build --backend c --target x86_64-linux FILE.gd -o OUT` | 启动器、Python CLI、生成含运行时的 C11、编译并链接 |
+| `native.median_build_ns` | `bin/gordon build FILE.gd -o OUT` | [启动器](../bootstrap/launcher.c)直接调用相邻的编译器，生成静态 ELF |
+| `native.median_explicit_build_ns` | `bin/gordon build --backend native --target x86_64-linux FILE.gd -o OUT` | 启动器检查输入、显式后端和输出路径，并调用同一自研编译器。每轮核对与默认路径的产物摘要一致 |
+| `llvm.median_build_ns` | `bin/gordon build --backend llvm --target x86_64-linux FILE.gd -o OUT` | 启动器、Python CLI、生成 LLVM IR、编译 [C 运行时](../runtime/llvm.c) 并链接 |
+| `c.median_build_ns` | `bin/gordon build --backend c --target x86_64-linux FILE.gd -o OUT` | 启动器、Python CLI、生成含运行时的 C11、编译并链接 |
 
 比较用户常用命令时看表中第一、三、四行。要比较显式选择后端的命令，使用第二、三、四行。显式选择后端/目标或 `-g` 的暂存快照构建在规范路径、连续单/多文件（至多 512 个 `.gd` 文件）、合并输入不超过动态 16 MiB 快照上限时可直接由启动器处理（含原子替换已有单硬链接常规输出）；普通 `-o` 前置直通与源文件在前的交错参数直通保留无快照直通语义（不受 512 文件/16 MiB 限制）；项目构建、路径不明确、超上限输入或其他平台仍交给 Python CLI。两种口径都包含启动新进程和写出最终文件的成本。两条 native 路径产物相同，只运行默认产物计时。
 
-脚本清除 `GORDANC`、`GORDAN_CLANG` 和 `GORDAN_CC` 覆盖，让两条外部路径使用同一个 Zig。[目标驱动](../tools/gordan/targets.py)自动调用 `zig cc -target x86_64-linux-musl`，保留发行配置的 `-O2`、浮点语义、`-s`、`-static` 和链接时的节回收。自研后端直接使用 Linux 系统调用，另外两条路径静态链接 musl。运行时、指令选择和链接方式都可能影响结果，不能据此单独归因于寄存器分配或 LLVM 优化器。
+脚本清除 `GORDONC`、`GORDON_CLANG` 和 `GORDON_CC` 覆盖，让两条外部路径使用同一个 Zig。[目标驱动](../tools/gordon/targets.py)自动调用 `zig cc -target x86_64-linux-musl`，保留发行配置的 `-O2`、浮点语义、`-s`、`-static` 和链接时的节回收。自研后端直接使用 Linux 系统调用，另外两条路径静态链接 musl。运行时、指令选择和链接方式都可能影响结果，不能据此单独归因于寄存器分配或 LLVM 优化器。
 
 ## 输入和验收
 

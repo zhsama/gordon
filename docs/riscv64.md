@@ -1,6 +1,6 @@
 # RV64GC Linux 原生后端
 
-使用 `--backend native --target riscv64-linux` 可直接得到小端 RV64GC、LP64D 的静态 PIE。Gordan 自行编码指令、回填地址并写入 ELF，无需外部汇编器、链接器或 libc。简短目标名 `riscv64-linux` 在交叉编译时也默认直出，指定 `--backend llvm` 可改用 LLVM。
+使用 `--backend native --target riscv64-linux` 可直接得到小端 RV64GC、LP64D 的静态 PIE。Gordon 自行编码指令、回填地址并写入 ELF，无需外部汇编器、链接器或 libc。简短目标名 `riscv64-linux` 在交叉编译时也默认直出，指定 `--backend llvm` 可改用 LLVM。
 
 32 位 RISC-V 使用 `--target riscv32-linux`。它也能直接写出静态 PIE，使用 ELF32、ILP32D 和[成对寄存器](linux-abi.md#三种-32-位目标)。下面的汇编输出和寄存器说明只适用于 RV64。
 
@@ -10,8 +10,8 @@
 
 ```sh
 src=examples/language/events.gd
-./gordan build --backend native --target riscv64-linux "$src" -o events-rv
-PATH= bin/gordanc --emit-riscv64-elf "$src" -o events-rv.elf
+./gordon build --backend native --target riscv64-linux "$src" -o events-rv
+PATH= bin/gordonc --emit-riscv64-elf "$src" -o events-rv.elf
 cmp events-rv events-rv.elf
 readelf -hl events-rv
 qemu-riscv64 ./events-rv
@@ -19,15 +19,15 @@ qemu-riscv64 ./events-rv
 
 应看到 `RISC-V`、`DYN`、入口 `0x100` 和 `Flags: 0x5, RVC, double-float ABI`，没有 `INTERP` 或 `DYNAMIC` 段。程序输出五行，从 `waiting` 到 `rounds 3`。在兼容的 RV64GC Linux 实机上可直接运行 `./events-rv`。
 
-[目标表](../tools/gordan/targets.py)把 `riscv64-linux-musl` 和 `riscv64-linux-gnu` 都映射到 `--emit-riscv64`。此选项只写汇编，驱动还会调用工具链编译[公共运行时](../runtime/llvm.c)并链接。下面先用 [Zig](toolchain.md) 手动生成静态 musl 程序，再演示驱动的两种目标。
+[目标表](../tools/gordon/targets.py)把 `riscv64-linux-musl` 和 `riscv64-linux-gnu` 都映射到 `--emit-riscv64`。此选项只写汇编，驱动还会调用工具链编译[公共运行时](../runtime/llvm.c)并链接。下面先用 [Zig](toolchain.md) 手动生成静态 musl 程序，再演示驱动的两种目标。
 
 ```sh
 src=examples/language/events.gd
-bin/gordanc --emit-riscv64 "$src" -o events-rv.s
+bin/gordonc --emit-riscv64 "$src" -o events-rv.s
 zig cc -target riscv64-linux-musl -static -O2 events-rv.s runtime/llvm.c -lm -o rv-static
 qemu-riscv64 ./rv-static
-./gordan build --backend native --target riscv64-linux-musl "$src" -o rv-musl
-./gordan build --backend native --target riscv64-linux-gnu "$src" -o rv-gnu
+./gordon build --backend native --target riscv64-linux-musl "$src" -o rv-musl
+./gordon build --backend native --target riscv64-linux-gnu "$src" -o rv-gnu
 ```
 
 `rv-gnu` 动态链接 glibc。用 QEMU 执行时，`-L` 应指向含 `/lib/ld-linux-riscv64-lp64d.so.1` 和目标库的根目录。直出和静态 musl 程序无需该目录。
@@ -61,7 +61,7 @@ qemu-riscv64 ./rv-static
 
 ## 调用约定和栈帧
 
-Gordan 和运行时之间传递 64 位字或指针。`f64` 参数和返回值传原始位型，计算时才使用 `ft0`、`ft1`。直接调用接收 C `double` 的函数还需遵循 LP64D 的浮点参数分类。
+Gordon 和运行时之间传递 64 位字或指针。`f64` 参数和返回值传原始位型，计算时才使用 `ft0`、`ft1`。直接调用接收 C `double` 的函数还需遵循 LP64D 的浮点参数分类。
 
 - `a0` 至 `a7` 传前八个字，结果在 `a0`，`void` 正常返回零。实参从左到右求值，必要时先暂存再装入寄存器。可执行的 `decreases` 在末尾追加上次的度量，首次传入 64 位全一的值。
 - `s0` 指向入口 `sp`，第九个字在 `0(s0)`，后续每个字占 8 字节。旧 `s0` 在 `-16(s0)`，返回地址 `ra` 在 `-8(s0)`。退出时直接从 `s0` 恢复到帧记录，大帧也不需要重新构造帧大小。

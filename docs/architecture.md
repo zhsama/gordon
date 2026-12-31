@@ -14,24 +14,24 @@
                                                      └→ C11 源码 → 目标工具链
 ```
 
-`bin/gordan` 是统一入口。在 Linux x86-64 上，[静态启动器](../bootstrap/launcher.c) 直接将显式文件构建和检查交给 `bin/gordanc`。`gordan run FILE.gd -- 参数` 也由启动器处理，在私有临时目录中编译，继承标准输入输出和参数，等待程序退出后清理文件，返回程序的退出码。启动器和编译器都直接使用 Linux 系统调用。项目命令、格式化、文档、LSP 和验证由 `tools/gordan/` 中的 Python 工具提供，所有类型检查都通过同一原生编译器完成。
+`bin/gordon` 是统一入口。在 Linux x86-64 上，[静态启动器](../bootstrap/launcher.c) 直接将显式文件构建和检查交给 `bin/gordonc`。`gordon run FILE.gd -- 参数` 也由启动器处理，在私有临时目录中编译，继承标准输入输出和参数，等待程序退出后清理文件，返回程序的退出码。启动器和编译器都直接使用 Linux 系统调用。项目命令、格式化、文档、LSP 和验证由 `tools/gordon/` 中的 Python 工具提供，所有类型检查都通过同一原生编译器完成。
 
-[目标表](../tools/gordan/targets.py)登记 CPU、系统、ABI、代码生成与链接方式。`--backend` 决定由哪个后端使用同一棵类型树，`--target` 选择程序的运行环境。内置生成器在编译时注册。通过 [`--backend-plugin`](backend-plugins.md)，外部程序能同时读取类型化树和内置后端产物，不必重新编译 `gordanc`。也可直接导出 LLVM IR、C11 或汇编供独立工具使用。详见[后端实现](backends.md)和[平台支持](targets.md)。
+[目标表](../tools/gordon/targets.py)登记 CPU、系统、ABI、代码生成与链接方式。`--backend` 决定由哪个后端使用同一棵类型树，`--target` 选择程序的运行环境。内置生成器在编译时注册。通过 [`--backend-plugin`](backend-plugins.md)，外部程序能同时读取类型化树和内置后端产物，不必重新编译 `gordonc`。也可直接导出 LLVM IR、C11 或汇编供独立工具使用。详见[后端实现](backends.md)和[平台支持](targets.md)。
 
 | 部分 | 实现和关键约束 |
 | --- | --- |
 | 词法与语法 | [scan.gd](../compiler/scan.gd)、[names.gd](../compiler/names.gd)、[parse.gd](../compiler/parse.gd)。标识符驻留在同一张表中，语法树使用稳定整数编号。[节点表](../compiler/tree.gd) 用 `vec32` 保存节点、类型和局部槽位编号，超过编号空间时会报错，常量与源位置保留 64 位。表达式按优先级解析，位置保留文件、行和字节列 |
 | 文件内名称 | [imports.gd](../compiler/imports.gd) 在读取类型、表达式和模式时把 `use` 短名解析为完整名称，保留引用处的源码位置。离开文件即清空它引入的映射，收齐程序声明后统一检查目标与冲突。这样别名与完整名称共用相同的泛型实例和验证目标 |
-| 文件内导入和匹配的设计参考 | [Rust 的 use 声明](https://doc.rust-lang.org/reference/items/use-declarations.html)和[匹配表达式](https://doc.rust-lang.org/reference/expressions/match-expr.html)。Gordan 限定每次导入一个顶层定义，`match` 要求穷尽枚举变体，允许末尾用 `else` 覆盖剩余变体。[模式检查](../compiler/patterns.gd)将语句块和返回值两种形式的作用域检查放在一起 |
-| 按变体解包 | [blocks.gd](../compiler/blocks.gd) 与 [patterns.gd](../compiler/patterns.gd) 在解析时把条件解包转成匹配，失败退出的声明把同一块中剩余的语句放入成功分支。语法设计参考 Rust 的 [if let](https://doc.rust-lang.org/reference/expressions/if-expr.html)、[while let](https://doc.rust-lang.org/reference/expressions/loop-expr.html) 和 [let-else](https://doc.rust-lang.org/reference/statements.html)。Gordan 限定为单层枚举变体。 |
-| 结构相等 | [equality.gd](../compiler/equality.gd) 按具体类型生成共享的纯比较函数，遵循 [Rust 1.101 的 PartialEq 派生规则](https://doc.rust-lang.org/1.101.0/std/cmp/trait.PartialEq.html)中逐字段和同变体载荷比较的约定。Gordan 不需要显式派生，拒绝递归或包含可变数组的类型。证明器和各后端共用比较函数。代码生成时，仅当同一对引用在当前路径上已成功比较过，才复用该结果。这保留了 NaN 的语义 |
+| 文件内导入和匹配的设计参考 | [Rust 的 use 声明](https://doc.rust-lang.org/reference/items/use-declarations.html)和[匹配表达式](https://doc.rust-lang.org/reference/expressions/match-expr.html)。Gordon 限定每次导入一个顶层定义，`match` 要求穷尽枚举变体，允许末尾用 `else` 覆盖剩余变体。[模式检查](../compiler/patterns.gd)将语句块和返回值两种形式的作用域检查放在一起 |
+| 按变体解包 | [blocks.gd](../compiler/blocks.gd) 与 [patterns.gd](../compiler/patterns.gd) 在解析时把条件解包转成匹配，失败退出的声明把同一块中剩余的语句放入成功分支。语法设计参考 Rust 的 [if let](https://doc.rust-lang.org/reference/expressions/if-expr.html)、[while let](https://doc.rust-lang.org/reference/expressions/loop-expr.html) 和 [let-else](https://doc.rust-lang.org/reference/statements.html)。Gordon 限定为单层枚举变体。 |
+| 结构相等 | [equality.gd](../compiler/equality.gd) 按具体类型生成共享的纯比较函数，遵循 [Rust 1.101 的 PartialEq 派生规则](https://doc.rust-lang.org/1.101.0/std/cmp/trait.PartialEq.html)中逐字段和同变体载荷比较的约定。Gordon 不需要显式派生，拒绝递归或包含可变数组的类型。证明器和各后端共用比较函数。代码生成时，仅当同一对引用在当前路径上已成功比较过，才复用该结果。这保留了 NaN 的语义 |
 | 泛型 | [infer.gd](../compiler/infer.gd) 将已知结果类型与返回类型统一，再从实参推断其余类型参数。[generics.gd](../compiler/generics.gd) 为每组具体类型建立唯一编号。[specialize.gd](../compiler/specialize.gd) 复制模板并代入类型，先登记签名，再将函数体加入同一轮检查。递归调用重用已登记的实例 |
 | 声明和类型 | [check.gd](../compiler/check.gd)、[types.gd](../compiler/types.gd)。先登记全部顶层定义，再检查签名和函数体。控制流检查有返回值的函数能否意外走到末尾 |
 | 控制流 | [range.gd](../compiler/range.gd) 为范围生成私有游标与上界，用户代码前先推进游标。`continue` 仍能前进。[patterns.gd](../compiler/patterns.gd) 保证变体匹配穷尽且不重复 |
 | 内存寿命 | [regions.gd](../compiler/regions.gd) 通过反向调用边传播“可能向全局写引用”的效果，递归环也受检查。[statements.gd](../compiler/statements.gd) 在所有离开区域的控制转移上恢复分配位置 |
 | 临时对象 | [records.gd](../compiler/records.gd) 利用已经传播到所有调用者的区域检查结果，排除经返回值、别名、全局变量或尾调用带出对象的路径。每个函数最多为结构体、枚举和定长数组共享预留 32 个八字节槽。结构体和枚举按参数求值顺序写入栈帧，数组在每次构造时重新清零。`--stats` 中的 `stack_values` 和 `stack_arrays` 分别统计生成的对象与数组构造点，`--scalar` 关闭这两项优化 |
 | 原地更新 | [effects.gd](../compiler/effects.gd) 检查 `modifies` 和 `old` 的位置及类型。需要入口内容时，[快照](../runtime/snapshots.s) 独立于用户分配的区域，并在返回时释放 |
-| 证明入口 | [ir.gd](../compiler/ir.gd) 在后端优化前输出类型化树，验证器使用 64 位位向量和数组，通过[前缀递推](../tools/gordan/verify/counts.py)描述计数与顺序累积。用 `gordan verify -o` 时，`--emit-ir --await-proof` 让编译器在同一次解析后等待验证结果。只有证明成功且显式要求 `--erase-contracts` 才移除纯契约，保留普通断言和下标检查的语义 |
+| 证明入口 | [ir.gd](../compiler/ir.gd) 在后端优化前输出类型化树，验证器使用 64 位位向量和数组，通过[前缀递推](../tools/gordon/verify/counts.py)描述计数与顺序累积。用 `gordon verify -o` 时，`--emit-ir --await-proof` 让编译器在同一次解析后等待验证结果。只有证明成功且显式要求 `--erase-contracts` 才移除纯契约，保留普通断言和下标检查的语义 |
 | 优化 | [fold.gd](../compiler/fold.gd) 保持回绕和短路语义，保留可能触发错误的求值点。[inline.gd](../compiler/inline.gd) 内联小叶函数，可按求值顺序用 `RDI`、`RSI` 暂存最多两个尚未入寄存器的实参。用作条件的谓词可直接生成分支。[bounds.gd](../compiler/bounds.gd) 用不可变长度和半开区间消除重复检查 |
 | x86-64 机器码 | [liveness.gd](../compiler/liveness.gd)、[frame_alloc.gd](../compiler/frame_alloc.gd)、[registers.gd](../compiler/registers.gd)、[loop_promo.gd](../compiler/loop_promo.gd)、[expressions.gd](../compiler/expressions.gd)、[select.gd](../compiler/select.gd)、[x86.gd](../compiler/x86.gd)。按活跃区间与调用代价将循环中频繁使用的局部变量分配到寄存器，合并不可变的范围上界别名，并复用互不重叠的寄存器和栈槽。纯表达式可直接写入目标寄存器，2/4/8 比例加减与移位可用单条 `LEA` 完成。满足 `inline_budget` 无调用白名单且不含重卷序列的最内层单出口循环还可借用 `RSI`、`RDI` 提升局部临时值或溢出的外层变量，并在退出时写回修改过的变量。其他值保存在当前栈帧。无需栈槽且参数都能用寄存器传递时，可以省去帧指针 |
 | x86-64 链接 | [elf.gd](../compiler/elf.gd) 从入口遍历可达函数，修补相对地址，写出无需解释器的 ELF。[link.gd](../compiler/link.gd) 保留运行时入口及它们依赖的代码和数据 |
@@ -41,7 +41,7 @@
 | Wasm32 编码 | [wasm_module.gd](../compiler/wasm_module.gd) 把参数、局部变量、[控制流](../compiler/wasm_control.gd)和[数值运算](../compiler/wasm_math.gd)写成 [WASI 模块](wasm.md)，无需外部工具 |
 | [导入 C 函数](extern.md) | [extern.gd](../compiler/extern.gd) 检查类型并生成头文件与 C 调用。[LLVM](../compiler/llvm_extern.gd) 和[汇编](../compiler/asm_extern.gd)将序列逐一展开成数据指针和元素数 |
 | 导出 C ABI | [library.gd](../compiler/library.gd) 为所选函数生成外部 C 签名、检查和数组复制。[调用上下文](../runtime/library.h)在各线程独立捕获失败，释放区域和旧值快照 |
-| 跨平台代码生成 | [llvm_module.gd](../compiler/llvm_module.gd) 直接写出 LLVM IR，[portable.gd](../compiler/portable.gd) 写出 C11。运行时将 Gordan 字值与目标系统的参数类型相互转换 |
+| 跨平台代码生成 | [llvm_module.gd](../compiler/llvm_module.gd) 直接写出 LLVM IR，[portable.gd](../compiler/portable.gd) 写出 C11。运行时将 Gordon 字值与目标系统的参数类型相互转换 |
 
 类型推断参考 [Go 的类型统一规则](https://go.dev/ref/spec#Type_unification)和 [Rust 编译器对推断变量的处理](https://rustc-dev-guide.rust-lang.org/type-inference.html)。已知结果能确定全部参数时，编译器直接把实例化后的形参类型传给嵌套调用。实参和结果需要互相补充时，[局部推断](../compiler/constraints.gd)为每次调用创建独立的类型变量，将形参与实参、各分支返回值和同型操作数连接起来。外层声明必须相同，再逐个合并内层参数。存在冲突、信息不足或推导出无限类型都会报错。
 
@@ -51,16 +51,16 @@
 
 AArch64、RV64 和 LoongArch64 直出时，[表达式生成器](../compiler/asm_expr.gd)可以直接把局部变量所在的寄存器传给[三操作数指令](../compiler/asm_ops.gd)。对 `a[i] = a[i] + x` 这样的[数组更新](../compiler/asm_control.gd)，先检查目标下标。只有两次访问指向相同位置、右侧不能改写它且地址可保留时，才复用地址。[传参](../compiler/asm_calls.gd)可以延迟装入字面量和局部变量，仍按源码顺序处理全局读取、函数调用和可能失败的操作。
 
-[证明查询](../tools/gordan/verify/trials.py)把求解分成三个阶段。先用完整条件蕴含的较弱条件尝试排除反例，再用有限范围或已有模型寻找具体反例或可达路径，最后回到原始定义。弱条件无解才能排除反例。缩小输入范围找到的解必须满足完整条件，只有额外证明范围覆盖全部可行输入后，才可用有限展开排除反例。求解超时不算证明成功。
+[证明查询](../tools/gordon/verify/trials.py)把求解分成三个阶段。先用完整条件蕴含的较弱条件尝试排除反例，再用有限范围或已有模型寻找具体反例或可达路径，最后回到原始定义。弱条件无解才能排除反例。缩小输入范围找到的解必须满足完整条件，只有额外证明范围覆盖全部可行输入后，才可用有限展开排除反例。求解超时不算证明成功。
 
 ### 观察编译过程
 
 从仓库根目录运行以下命令。
 
 ```sh
-bin/gordan check examples/proofs/recursion.gd --dump-ir > build/recursion.json
-bin/gordan build bench/scan/main.gd --stats -o build/scan
-bin/gordan build bench/scan/main.gd --scalar -o build/scan-scalar
+bin/gordon check examples/proofs/recursion.gd --dump-ir > build/recursion.json
+bin/gordon build bench/scan/main.gd --stats -o build/scan
+bin/gordon build bench/scan/main.gd --scalar -o build/scan-scalar
 build/scan 2097155
 build/scan-scalar 2097155
 readelf -lW build/scan
@@ -68,7 +68,7 @@ readelf -lW build/scan
 
 `--stats` 在标准错误输出语法节点数、生成的函数数、向量化循环数、共享直方图数、已省略的下标检查数、内联调用数及输出字节数。`--scalar` 禁用向量化、批量计数、隐式范围消除和叶函数内联，供差分测试使用。`--sse2` 和 `--avx2` 为自动选择的指令集设置上限。所有配置都保留语言规定的可观察错误与契约。
 
-[位运算](../compiler/bitops.gd)的语义参考 [Rust 的 64 位整数操作](https://doc.rust-lang.org/std/primitive.u64.html#method.count_ones)。Gordan 的计数返回 `i64`，旋转的两个参数同型。[指令选择](../compiler/asm_bits.gd)优先使用目标 CPU 基线已有的指令，例如 AArch64 的 `RBIT` 和 `CLZ`。x86-64 基线使用 `BSF`、`BSR` 和零输入修正，通用路径用[分组移位和掩码](../compiler/bit_lower.gd)实现计数和翻转。[LLVM 后端](../compiler/llvm_math.gd)直接发出 [LLVM 19 的位运算内置函数](https://releases.llvm.org/19.1.0/docs/LangRef.html#llvm-ctpop-intrinsic)，前导零和末尾零计数明确指定零输入有定义。
+[位运算](../compiler/bitops.gd)的语义参考 [Rust 的 64 位整数操作](https://doc.rust-lang.org/std/primitive.u64.html#method.count_ones)。Gordon 的计数返回 `i64`，旋转的两个参数同型。[指令选择](../compiler/asm_bits.gd)优先使用目标 CPU 基线已有的指令，例如 AArch64 的 `RBIT` 和 `CLZ`。x86-64 基线使用 `BSF`、`BSR` 和零输入修正，通用路径用[分组移位和掩码](../compiler/bit_lower.gd)实现计数和翻转。[LLVM 后端](../compiler/llvm_math.gd)直接发出 [LLVM 19 的位运算内置函数](https://releases.llvm.org/19.1.0/docs/LangRef.html#llvm-ctpop-intrinsic)，前导零和末尾零计数明确指定零输入有定义。
 
 [相邻字节读写](../compiler/packed.gd)在 Linux、Windows 和 macOS 的 x86-64 与 AArch64 直出后端生效。用按位或和左移从同一个 `str` 或 `buf` 组装 2、4 或 8 字节的整数时，编译器检查每一位移对应的下标，允许大端、小端和非对齐访问。反向操作可以把连续语句里从同一整数拆出的字节合并写入 `buf`。只合并没有调用副作用、下标来源一致、每个字节恰好出现一次的片段，保留首尾两端的边界检查或静态证明。按位存储的标记数组仍按逻辑下标逐位读取。`--stats` 的 `packed_reads` 和 `packed_writes` 记录合并次数。`--debug` 保留每条写语句的断点，`--scalar` 关闭两种合并。
 
@@ -82,7 +82,7 @@ Linux x86-64 直出后端在[常量除法](../compiler/quotients.gd)中对 `u64`
 
 对于非空区间，按无符号数解释的 `n = hi - lo` 最多为 2⁶⁴−1。设首项为 `a`、第二项为 `b`，令 `t = n*(n-1)/2`。Linux x86-64 直出保留 128 位乘积，除以二后再取低 64 位。其他路径先把偶数因子除以二，计算 `(n 的无符号右移一位) * ((n - 1) | 1)`。结果按 64 位回绕，`a*n + (b-a)*t` 与 `(n-t)*a + t*b` 等价。可运行[归纳证明](../examples/proofs/series.gd)核对这两个公式。
 
-对于二次和三次多项式，编译器最多采样 `lo` 起的四个连续点，取相邻差值，再对差值作差。第 `j` 阶差分的第一项乘以组合数 `C(n, j+1)`，各项相加即得总和。即使区间比采样点数短，多出的系数也为零。组合数的计算参考 [LLVM 19.1.7 ScalarEvolution](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/lib/Analysis/ScalarEvolution.cpp#L801-L850) 对整数回绕的处理。Gordan 对低阶公式先消去分母中的 2，再用回绕乘法除去 3。令 `h` 为 `n` 无符号右移一位，`o = (n - 1) | 1`，则 `C(n, 3) = t * (n - 2) / 3`，`C(n, 4) = C(h, 2) * o * (o - 2) / 3`。这里除以 3 用乘以 `0xaaaaaaaaaaaaaaab` 实现，因为该数乘 3 的低 64 位等于 1。[可运行的证明](../examples/proofs/polynomial.gd)分别核对四点插值、逐项累加的循环不变式和上述因式分解。
+对于二次和三次多项式，编译器最多采样 `lo` 起的四个连续点，取相邻差值，再对差值作差。第 `j` 阶差分的第一项乘以组合数 `C(n, j+1)`，各项相加即得总和。即使区间比采样点数短，多出的系数也为零。组合数的计算参考 [LLVM 19.1.7 ScalarEvolution](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/lib/Analysis/ScalarEvolution.cpp#L801-L850) 对整数回绕的处理。Gordon 对低阶公式先消去分母中的 2，再用回绕乘法除去 3。令 `h` 为 `n` 无符号右移一位，`o = (n - 1) | 1`，则 `C(n, 3) = t * (n - 2) / 3`，`C(n, 4) = C(h, 2) * o * (o - 2) / 3`。这里除以 3 用乘以 `0xaaaaaaaaaaaaaaab` 实现，因为该数乘 3 的低 64 位等于 1。[可运行的证明](../examples/proofs/polynomial.gd)分别核对四点插值、逐项累加的循环不变式和上述因式分解。
 
 [边界分析](../compiler/bounds.gd)根据不可变绑定和循环端点消除不必要的检查。例如 `for i in 1..len(s)-1` 里，`s[i-1]`、`s[i]` 和 `s[i+1]` 三个访问都安全。左端从 1 开始，右端保留一个元素，短于 3 的字符串不会进入循环。自建机器码、汇编、Wasm、C 和 LLVM 共用这一判断。`--stats` 的 `proven_indices` 统计省去逐次检查的访问点，包括由运行时入口判断保护的访问。
 
@@ -106,7 +106,7 @@ Linux x86-64 还支持正步长仿射下标（如 `a[base + i * 4]` 或循环不
 
 [madd.gd](../compiler/madd.gd) 对 `vec32` 上的逐项乘加和乘减生成[批量操作](../runtime/madd.s)，例如 `a[p+i] = a[p+i] + factor * b[q+i]`。存入数组时只保留低 32 位，在乘法后先截断不会影响最终结果。运行时先检查两个完整区间。当两个引用指向同一数组，且之后的读取会依赖之前的写入时，保留逐项循环。其余情况按处理器能力选择 SSE2、AVX2 或 AVX-512，剩下不足 16 项的尾部仍逐个处理。`--stats` 中的 `madd_loops` 是具备批量路径的循环数。
 
-[float.gd](../compiler/float.gd) 使用 SSE2 实现双精度浮点运算。常量求值与目标程序遵守相同的舍入和 NaN 规则。浮点 I/O 用 Gordan 实现。编译器从内嵌源码载入这些函数，用用户源码中不可用的标识符隔离名称，最终只链接可达的代码。纯整数程序无需链接浮点格式化和解析例程。
+[float.gd](../compiler/float.gd) 使用 SSE2 实现双精度浮点运算。常量求值与目标程序遵守相同的舍入和 NaN 规则。浮点 I/O 用 Gordon 实现。编译器从内嵌源码载入这些函数，用用户源码中不可用的标识符隔离名称，最终只链接可达的代码。纯整数程序无需链接浮点格式化和解析例程。
 
 `vecf` 的连续乘加与乘减也能使用批量操作。各通道先乘再加，每步分别舍入，算术 NaN 在写回前统一规范化。普通浮点累加器仍按源程序的顺序求和。
 
@@ -154,24 +154,24 @@ Linux x86-64 直出后端可将 `bins[data[i]] = bins[data[i]] + 1` 之类的[�
 
 ## 第一次引导
 
-在没有预装 Gordan 的[受支持主机](seed.md)执行 `python3 build.py`，Windows 使用 `python build.py`。
+在没有预装 Gordon 的[受支持主机](seed.md)执行 `python3 build.py`，Windows 使用 `python build.py`。
 
 1. [embed.py](../runtime/embed.py) 用 GNU binutils 或已校验的 x86-64 运行时快照生成 `build/runtime.gd`，含 x86-64 运行时机器码、重定位信息、[跨架构 Linux 运行时快照](seed.md)、[Windows PE](windows.md)、[macOS Mach-O](macos.md) 和 [WebAssembly](wasm.md) 运行时快照、嵌入的 C 运行时、LLVM 接口声明与浮点转换例程。
-2. [种子翻译器](seed.md) 将受信任的编译器源码子集转换为 C。[引导脚本](../tools/gordan/source_build.py) 调用本机 C 编译器或 Zig 生成 `build/stage0`。Windows 各阶段带 `.exe` 后缀。
+2. [种子翻译器](seed.md) 将受信任的编译器源码子集转换为 C。[引导脚本](../tools/gordon/source_build.py) 调用本机 C 编译器或 Zig 生成 `build/stage0`。Windows 各阶段带 `.exe` 后缀。
 3. `stage0` 读取全部 `compiler/*.gd` 和运行时常量，生成完全原生的 `stage1`。后者继续编译同一份源码生成 `stage2`，接着生成 `stage3`。
-4. 构建脚本逐字节比较三个原生阶段，只有相等才替换 `bin/gordanc`。引导种子不参与日常用户程序的构建。
+4. 构建脚本逐字节比较三个原生阶段，只有相等才替换 `bin/gordonc`。引导种子不参与日常用户程序的构建。
 
 固定点表明编译器能够重建相同的自己。它不能排除三个阶段共同拥有的错误。测试还使用独立整数模型、边界和失败用例、运行时汇编测试及宿主工具链交叉检查。
 
 ## Linux x86-64 上不调用外部工具的再自举
 
-已生成 `bin/gordanc` 并保留 `build/runtime.gd` 后，以下命令即使不给编译器可用的 `PATH` 也能工作。文件顺序应和构建脚本的字典序一致。
+已生成 `bin/gordonc` 并保留 `build/runtime.gd` 后，以下命令即使不给编译器可用的 `PATH` 也能工作。文件顺序应和构建脚本的字典序一致。
 
 ```sh
 export LC_ALL=C
-PATH=/nonexistent bin/gordanc compiler/*.gd build/runtime.gd -o build/rebuilt
+PATH=/nonexistent bin/gordonc compiler/*.gd build/runtime.gd -o build/rebuilt
 PATH=/nonexistent build/rebuilt compiler/*.gd build/runtime.gd -o build/again
-cmp bin/gordanc build/rebuilt
+cmp bin/gordonc build/rebuilt
 cmp build/rebuilt build/again
 PATH=/nonexistent build/again examples/language/events.gd -o build/events
 build/events
@@ -185,7 +185,7 @@ build/events
 
 - `./build.py test` 从源码重新构建，运行 Python 集成和差分测试、标准库测试、全库终止性与契约证明以及可重放的示例。
 - 运行 `./build.py` 后，可选用 `python3 tools/check_x86.py --qemu /path/to/qemu-x86_64`。该[离线测试](../tools/check_x86.py)用本机和三个模拟 CPU 分别完成三阶段自举，并对照独立参考值检查算术、数组、位图、字节归约和流式读入。模拟配置包括仅支持 SSE2 的基线，以及有或没有 BMI2 和 POPCNT 的 AVX2。脚本不会下载 QEMU。
-- `./build.py dist` 通过测试后创建 `build/gordan-0.1.0-linux-x86_64.tar.gz` 和同名 `.sha256` 文件。归档成员按固定顺序添加，时间和所有者信息固定。构建工具版本或源码变化仍可能影响内容。
-- `./build.py install --prefix DIR` 与 `./build.py upgrade --prefix DIR` 将工具链放在 `DIR/lib/gordan-0.1.0-linux-x86_64`，在 `DIR/bin` 建立命令链接；加 `--from PATH` 可直接安装或升级预构建归档或已解压的只读 SDK 而无需 C 编译器，失败自动回滚。项目内的 `gordan install` 用于安装用户程序。
+- `./build.py dist` 通过测试后创建 `build/gordon-0.1.0-linux-x86_64.tar.gz` 和同名 `.sha256` 文件。归档成员按固定顺序添加，时间和所有者信息固定。构建工具版本或源码变化仍可能影响内容。
+- `./build.py install --prefix DIR` 与 `./build.py upgrade --prefix DIR` 将工具链放在 `DIR/lib/gordon-0.1.0-linux-x86_64`，在 `DIR/bin` 建立命令链接；加 `--from PATH` 可直接安装或升级预构建归档或已解压的只读 SDK 而无需 C 编译器，失败自动回滚。项目内的 `gordon install` 用于安装用户程序。
 
 编辑器和命令行的行为见[项目指南](packages.md)、[验证指南](verification.md)和[编辑器配置](editor.md)。

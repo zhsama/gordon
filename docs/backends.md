@@ -1,16 +1,16 @@
 # 从类型树到机器码
 
-Gordan 的三条代码生成路径共享前端。区别在于谁把运算翻译成机器指令，谁负责调用约定、运行时和可执行文件。
+Gordon 的三条代码生成路径共享前端。区别在于谁把运算翻译成机器指令，谁负责调用约定、运行时和可执行文件。
 本文以 Linux x86-64 为例讲解指令选择。其他架构的寄存器和栈帧布局见 [AArch64](arm64.md)、[RISC-V](riscv64.md)、[LoongArch64](loongarch64.md) 和[其余 Linux 架构](linux-abi.md)。在[平台表](targets.md)选择目标，也可以[接入外部后端](backend-plugins.md)。
 
-| 路径 | Gordan 产物 | 机器码和运行时从哪里来 |
+| 路径 | Gordon 产物 | 机器码和运行时从哪里来 |
 | --- | --- | --- |
 | 原生直出（Linux x86-64） | [elf.gd](../compiler/elf.gd) 写静态、位置无关的 ELF 可执行文件 | [x86.gd](../compiler/x86.gd) 编码指令，[link.gd](../compiler/link.gd) 按依赖保留汇编运行时，程序直接调用内核 |
 | 原生直出（其他 Linux 架构） | [machine.gd](../compiler/machine.gd) 生成静态、位置无关的 ELF 可执行文件 | [AArch64](../compiler/a64_encode.gd)、[RV32](../compiler/rv32_encode.gd)、[RV64](../compiler/rv64_encode.gd)、[LoongArch64](../compiler/la64_encode.gd) 和[另四种架构](linux-abi.md)分别编码指令，自行修补跳转、地址和[内嵌运行时](../runtime/direct.c)的调用 |
 | 原生直出（Windows x64、ARM64） | [pe.gd](../compiler/pe.gd) 生成 PE32+ 控制台程序 | [x64](../compiler/x64_encode.gd) 与 [ARM64](../compiler/a64_frame.gd) 编码指令和展开记录，[启动代码](windows.md)使用 Windows 系统库 |
 | 原生直出（macOS x86-64、ARM64） | [macho.gd](../compiler/macho.gd) 生成 Mach-O | 直接编码指令，绑定[Darwin 运行时](macos.md)并为每个输出生成 ad hoc 签名 |
 | WebAssembly 直出 | [wasm_module.gd](../compiler/wasm_module.gd) 编码 `.wasm` 字节码 | 内嵌[无 libc 的 WASI 命令运行时或零导入库运行时](wasm.md)。执行引擎将虚拟机指令映射到物理机 |
-| 原生汇编（Linux、Windows、macOS） | [asm.gd](../compiler/asm.gd) 输出目标汇编 | Gordan 自行选择指令并分配寄存器，目标工具链汇编并链接 [llvm.c](../runtime/llvm.c) 中的公共运行时 |
+| 原生汇编（Linux、Windows、macOS） | [asm.gd](../compiler/asm.gd) 输出目标汇编 | Gordon 自行选择指令并分配寄存器，目标工具链汇编并链接 [llvm.c](../runtime/llvm.c) 中的公共运行时 |
 | LLVM | [llvm_module.gd](../compiler/llvm_module.gd) 写文本 LLVM IR（`.ll`） | 目标工具链选择指令、分配寄存器，再与按同一目标编译的 [llvm.c](../runtime/llvm.c) 链接 |
 | C | [portable.gd](../compiler/portable.gd) 写包含运行时的单个 C11 翻译单元 | 目标 C 工具链编译、链接，生成代码已包含 [portable_core.h](../runtime/portable_core.h) 和 [portable_io.h](../runtime/portable_io.h) 的内容 |
 
@@ -26,7 +26,7 @@ Gordan 的三条代码生成路径共享前端。区别在于谁把运算翻译�
 3. `--emit-llvm` 输出的 **LLVM IR** 包含函数、基本块和指令。基本块是一段从入口顺序执行、以跳转或返回等指令结束的代码。
    生成器直接读内存中的树，无需读回 JSON。C 和原生路径也各自从这棵树生成代码。
 
-[验证驱动](../tools/gordan/verify/__init__.py)在验证并构建时通过 `--await-proof` 让编译器保留原树，等待证明结果。证明失败就停止生成。
+[验证驱动](../tools/gordon/verify/__init__.py)在验证并构建时通过 `--await-proof` 让编译器保留原树，等待证明结果。证明失败就停止生成。
 证明成功且显式请求擦除时，`await_proof` 移除函数和循环契约。普通 `assert` 可能执行 I/O，仍要保留，越界等安全检查的语义也不变。
 证明的对象是源程序的类型树，指令编码和运行时仍需独立测试。
 
@@ -51,9 +51,9 @@ fn main() {
     println(if i < len(s) { s[i] } else { 0 });
 }
 GD
-    bin/gordanc "$d/read.gd" -o "$d/native"
-    bin/gordanc --emit-ir --emit-llvm "$d/read.gd" -o "$d/read.ll" > "$d/tree.json"
-    bin/gordanc --emit-c "$d/read.gd" -o "$d/read.c"
+    bin/gordonc "$d/read.gd" -o "$d/native"
+    bin/gordonc --emit-ir --emit-llvm "$d/read.gd" -o "$d/read.ll" > "$d/tree.json"
+    bin/gordonc --emit-c "$d/read.gd" -o "$d/read.c"
     grep -o '"kind":"index"' "$d/tree.json"
     grep -E 'icmp (slt|ult)|@gd_fail|phi i64' "$d/read.ll"
     set -- -std=c11 -O2 -ffp-contract=off -fno-fast-math -fno-strict-aliasing
@@ -156,7 +156,7 @@ Linux 选择 `--target x86_64-linux-musl` 或 `--target x86_64-linux-gnu` 并指
 
 主机运行编译器，目标机运行产物。CPU 决定可用指令，操作系统和 ABI 还决定文件格式、启动、系统调用和链接方式。
 例如原生 ELF 入口从栈取参数，C 运行时在 Windows 上处理宽字符命令行。生成同一套算术指令无法解决这些差异。
-[目标驱动](../tools/gordan/targets.py)用 `Target` 记录目标三元组、ABI 和别名，用 `Backend` 记录输出形式、链接步骤与适用目标。
+[目标驱动](../tools/gordon/targets.py)用 `Target` 记录目标三元组、ABI 和别名，用 `Backend` 记录输出形式、链接步骤与适用目标。
 生成中间文件、链接成功、在目标环境执行、在该平台自举（用编译器编译自身）需要分别给出证据。
 
 ## 从其他编译器借鉴什么
@@ -164,13 +164,13 @@ Linux 选择 `--target x86_64-linux-musl` 或 `--target x86_64-linux-gnu` 并指
 以下资料与本机核对的版本一致。独立 Clang/LLVM 为 19.1.7，`rustc -Vv` 显示其内置 LLVM 为 23.1.8，`zig cc --version` 显示 Clang 22.1.8。
 
 - Rust 1.101.0 的 [MIR 函数体](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_middle/src/mir/mod.rs)用基本块和局部声明表达控制流，[codegen_mir](https://github.com/rust-lang/rust/blob/1.101.0/compiler/rustc_codegen_ssa/src/mir/mod.rs) 按具体实例生成代码。
-  Gordan 共享类型树，分支和清理由各生成器展开。若多个后端反复漏掉同一条退出路径，值得先把这条控制流规则集中表达。
+  Gordon 共享类型树，分支和清理由各生成器展开。若多个后端反复漏掉同一条退出路径，值得先把这条控制流规则集中表达。
 - Zig 0.17.1 的 [std.Target](https://ziglang.org/documentation/0.17.1/std/#std.Target) 区分可带默认值的 `Query` 和已确定的 CPU、系统、ABI、对象格式等信息。
   新增目标时应先明确这些属性，再决定沿用现有生成器还是增加指令编码。
 - LLVM 19.1.7 的 [CodeGenerator](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/docs/CodeGenerator.rst) 分开讨论指令选择、寄存器分配和栈帧生成。
-  Gordan 直出路径把这些决定放在树遍历和编码中。LLVM 路径交给下游处理，仍须遵守 [LangRef](https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.7/llvm/docs/LangRef.rst) 的调用约定和算术前提。
+  Gordon 直出路径把这些决定放在树遍历和编码中。LLVM 路径交给下游处理，仍须遵守 [LangRef](https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.7/llvm/docs/LangRef.rst) 的调用约定和算术前提。
 - Go 1.27.3 的[内部 ABI 规范](https://github.com/golang/go/blob/go1.27.3/src/cmd/compile/abi-internal.md)区分内部约定与汇编接口，通过包装函数衔接。
-  对于 [`extern "C" fn`](extern.md)，自建汇编生成器重新按目标 C ABI 展开参数和选择浮点寄存器。Gordan 函数间的调用保持原有布局。
+  对于 [`extern "C" fn`](extern.md)，自建汇编生成器重新按目标 C ABI 展开参数和选择浮点寄存器。Gordon 函数间的调用保持原有布局。
 
 ## 增加后端的检查清单
 

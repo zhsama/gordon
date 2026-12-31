@@ -1,6 +1,6 @@
 # 从源码构建第一个编译器
 
-在源码根目录运行 `python3 build.py`。Windows 使用 `python build.py`。不需要已有的 `gordan`、`gordanc` 或 `build/runtime.gd`。脚本会用 Python 3.11+ 将编译器自身的源码翻译成 GNU C11，生成本机的种子编译器。随后三次编译都由 Gordan 自己完成。三个本机可执行文件的格式必须正确，内容必须逐字节相同，才会更新 `bin/`。
+在源码根目录运行 `python3 build.py`。Windows 使用 `python build.py`。不需要已有的 `gordon`、`gordonc` 或 `build/runtime.gd`。脚本会用 Python 3.11+ 将编译器自身的源码翻译成 GNU C11，生成本机的种子编译器。随后三次编译都由 Gordon 自己完成。三个本机可执行文件的格式必须正确，内容必须逐字节相同，才会更新 `bin/`。
 
 | 主机 | 本机产物 | 建议的种子编译器 |
 | --- | --- | --- |
@@ -8,7 +8,7 @@
 | Windows x64、ARM64 | PE32+ | LLVM-MinGW 或 Zig |
 | macOS x86-64、ARM64 | Mach-O | Apple Clang 或 Zig |
 
-`CC` 可指定一个可执行文件的路径，不附带参数。未设置时遵循[本机 C 驱动的选择规则](targets.md#选择外部工具)，支持 `GORDAN_CC`、`GORDAN_ZIG`、系统 `cc` 和已安装的 Zig。使用本机驱动时需安装目标系统开发头文件及链接器。Windows 使用 MinGW 接口，要求 `shell32`，普通 MSVC 驱动不能处理种子所需的 GNU 扩展。命令行路径含空格时依照 shell 规则加引号。全部步骤离线运行，Python 无需额外包。
+`CC` 可指定一个可执行文件的路径，不附带参数。未设置时遵循[本机 C 驱动的选择规则](targets.md#选择外部工具)，支持 `GORDON_CC`、`GORDON_ZIG`、系统 `cc` 和已安装的 Zig。使用本机驱动时需安装目标系统开发头文件及链接器。Windows 使用 MinGW 接口，要求 `shell32`，普通 MSVC 驱动不能处理种子所需的 GNU 扩展。命令行路径含空格时依照 shell 规则加引号。全部步骤离线运行，Python 无需额外包。
 
 Linux x86-64 有 GNU binutils 时默认重新汇编运行时。缺少这些工具或在其他主机上构建时，改用随源码提供的 [x86.json](../runtime/x86.json)。可以显式使用 `python3 build.py --frozen-x86`。这个快照只提供目标运行时的机器码、分段、入口和重定位表，不含编译器。脚本先校验汇编输入及生成器摘要，再校验布局和引用。源码树需要保留 LF 换行。
 
@@ -23,7 +23,7 @@ gcc -std=gnu11 -O1 -ffp-contract=off -fno-fast-math -Ibootstrap build/seed.c -lm
 build/stage0 --check compiler/*.gd build/runtime.gd
 ```
 
-`runtime/embed.py` 把汇编运行时的机器码和入口偏移写成 Gordan 常量。翻译器按字节保留 `RT_IMAGE`，包括内嵌的零字节。编译器生成目标程序时才使用这份机器码。生成文件还包含字面量使用的十进制舍入函数，以及可按需编译进用户程序的浮点输入输出源码。
+`runtime/embed.py` 把汇编运行时的机器码和入口偏移写成 Gordon 常量。翻译器按字节保留 `RT_IMAGE`，包括内嵌的零字节。编译器生成目标程序时才使用这份机器码。生成文件还包含字面量使用的十进制舍入函数，以及可按需编译进用户程序的浮点输入输出源码。
 
 ## 重建跨架构运行时
 
@@ -32,7 +32,7 @@ build/stage0 --check compiler/*.gd build/runtime.gd
 要独立核对镜像，使用固定的 Zig 0.17.1。以下步骤在仓库根目录运行。已安装相同版本时省略首行。
 
 ```sh
-bin/gordan toolchain install zig
+bin/gordon toolchain install zig
 python3 runtime/freeze.py --check
 ```
 
@@ -42,13 +42,13 @@ python3 runtime/freeze.py --check
 
 ## 检查其他主机
 
-`python3 tools/check_seed.py --all` 用 Zig 把种子编译到每种主机，配有运行器时用该主机真正执行种子和下一阶段。它对照本机编译器为同一目标生成的参考文件，并运行浮点常量和应用用例。使用 `--target armv7-linux i686-linux --require-run` 可让缺少运行器成为错误。GNU C 种子、机器码直出和安装后的 [`gordan bootstrap`](bootstrap.md) 是三个可分别检查的环节。
+`python3 tools/check_seed.py --all` 用 Zig 把种子编译到每种主机，配有运行器时用该主机真正执行种子和下一阶段。它对照本机编译器为同一目标生成的参考文件，并运行浮点常量和应用用例。使用 `--target armv7-linux i686-linux --require-run` 可让缺少运行器成为错误。GNU C 种子、机器码直出和安装后的 [`gordon bootstrap`](bootstrap.md) 是三个可分别检查的环节。
 
 已通过 Linux x86-64 本机、异构 Linux 的 QEMU 以及两种 Windows 的 Wine 测试，包含 ARM64 Windows 的 QEMU。Windows x64 还用 Windows 版 Python 和 LLVM-MinGW 运行了完整源码构建、打包、安装与卸载。验证 Z3 时让 Wine 优先使用包内的微软 C++ 运行库。macOS 在 Linux 上检查交叉编译与链接，尚未在 Darwin 上实际启动。
 
 ## 支持范围
 
-翻译器复用 `tools/gordan/lex.py`，没有第三方 Python 依赖。它只处理编译器自身使用的语言子集，不执行完整的类型检查、可变性检查或控制流检查。请用生成的编译器检查普通程序。不要把不受信任的源码直接交给种子翻译器和 GCC。
+翻译器复用 `tools/gordon/lex.py`，没有第三方 Python 依赖。它只处理编译器自身使用的语言子集，不执行完整的类型检查、可变性检查或控制流检查。请用生成的编译器检查普通程序。不要把不受信任的源码直接交给种子翻译器和 GCC。
 
 - 支持 `i64`、`f64`、`bool`、`str`、`buf`、`vec32`、`vec` 及无返回值的函数。函数最多有六个参数，入口为无参数的 `main`，返回 `i64` 或 `void`。
 - 全局常量和变量可用字面量、常量引用初始化。全局缓冲区和向量可用 `buf(n)`、`vec32(n)`、`vec(n)` 初始化。函数内支持局部绑定、赋值、下标、调用、条件、循环及跳转。

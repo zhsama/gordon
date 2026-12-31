@@ -1,10 +1,10 @@
 # Linux 直出后端与调用约定
 
-选用下列九个简短目标名时，`gordan build` 直接写出静态、位置无关的 ELF。构建不需要 Zig、系统汇编器、链接器或目标系统的 libc。使用 `--backend llvm` 或 `--backend c` 时，外部工具链负责优化和链接。需要链接到特定 libc 时请看[完整目标表](targets.md)。
+选用下列九个简短目标名时，`gordon build` 直接写出静态、位置无关的 ELF。构建不需要 Zig、系统汇编器、链接器或目标系统的 libc。使用 `--backend llvm` 或 `--backend c` 时，外部工具链负责优化和链接。需要链接到特定 libc 时请看[完整目标表](targets.md)。
 
 ## 同一份源码在不同机器上的表示
 
-Gordan 的整数和浮点数各占 64 位。内部函数用一个 64 位字传递每个实参，浮点数保持原始位模式。32 位指针在进入这样的字时零扩展。下面列出从寄存器和栈中读取这些字的方式。栈偏移以被调函数刚刚取得控制权时的栈指针为起点。
+Gordon 的整数和浮点数各占 64 位。内部函数用一个 64 位字传递每个实参，浮点数保持原始位模式。32 位指针在进入这样的字时零扩展。下面列出从寄存器和栈中读取这些字的方式。栈偏移以被调函数刚刚取得控制权时的栈指针为起点。
 
 | 目标 | 代码生成基线 | 参数与栈 | 返回值 |
 | --- | --- | --- | --- |
@@ -18,7 +18,7 @@ Gordan 的整数和浮点数各占 64 位。内部函数用一个 64 位字传�
 | `i686-linux` | SysV i386，SSE2 | 全部参数从栈偏移 4 开始，紧接返回地址 | `edx:eax` |
 | `armv7-linux` | ARMv7-A，A32，VFPv3-D16 | 前两个字用 `r0/r1` 和 `r2/r3`，第三个字在栈偏移 0 | `r0/r1` |
 
-这是编译器内部的约定。对外给 C、Rust 或 Python 调用时，应该使用 [`gordan export`](interop.md) 生成的接口。内部函数可以有隐藏参数。例如自递归函数有 `decreases` 时，上一次度量值会随实参传入。实现按从左到右的顺序求值，先保存具有副作用的结果，再按目标 ABI 排列寄存器与栈槽。
+这是编译器内部的约定。对外给 C、Rust 或 Python 调用时，应该使用 [`gordon export`](interop.md) 生成的接口。内部函数可以有隐藏参数。例如自递归函数有 `decreases` 时，上一次度量值会随实参传入。实现按从左到右的顺序求值，先保存具有副作用的结果，再按目标 ABI 排列寄存器与栈槽。
 
 ## PowerPC64LE 和 s390x
 
@@ -39,8 +39,8 @@ Gordan 的整数和浮点数各占 64 位。内部函数用一个 64 位字传�
 
 ```sh
 src=examples/language/events.gd
-bin/gordan build "$src" --target armv7-linux -o build/events-armv7
-PATH= bin/gordanc --emit-armv7-elf "$src" -o build/direct-armv7
+bin/gordon build "$src" --target armv7-linux -o build/events-armv7
+PATH= bin/gordonc --emit-armv7-elf "$src" -o build/direct-armv7
 cmp build/events-armv7 build/direct-armv7
 readelf -hlW build/events-armv7
 qemu-arm -cpu cortex-a8,neon=off,vfp-d32=off build/events-armv7

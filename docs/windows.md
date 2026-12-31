@@ -1,23 +1,23 @@
 # 生成 Windows 控制台程序
 
-`x86_64-windows` 和 `aarch64-windows` 默认使用 Gordan 自建后端。编译器直接写出 PE32+ 可执行文件。生成的程序使用 Windows 自带的 `KERNEL32.dll` 和 `SHELL32.dll`，无需单独分发运行库、Zig 或 Python。项目管理与 LSP 使用的 Python 属于开发工具。
+`x86_64-windows` 和 `aarch64-windows` 默认使用 Gordon 自建后端。编译器直接写出 PE32+ 可执行文件。生成的程序使用 Windows 自带的 `KERNEL32.dll` 和 `SHELL32.dll`，无需单独分发运行库、Zig 或 Python。项目管理与 LSP 使用的 Python 属于开发工具。
 
 ## 构建与检查
 
 在已构建的源码目录里，以下两条命令都不需要外部汇编器、链接器或 Windows SDK。
 
 ```sh
-gordan build examples/language/events.gd --target x86_64-windows -o events-x64.exe
-gordan build examples/language/events.gd --target aarch64-windows -o events-arm64.exe
+gordon build examples/language/events.gd --target x86_64-windows -o events-x64.exe
+gordon build examples/language/events.gd --target aarch64-windows -o events-arm64.exe
 ```
 
-低层编译器选项分别是 `gordanc --emit-x86_64-pe` 和 `gordanc --emit-arm64-pe`。要在 Windows 上用现有编译器重建它自己，请在解压后的工具链中执行 `gordan bootstrap`。使用新文件名保存结果，系统可能会锁定正在运行的程序。
+低层编译器选项分别是 `gordonc --emit-x86_64-pe` 和 `gordonc --emit-arm64-pe`。要在 Windows 上用现有编译器重建它自己，请在解压后的工具链中执行 `gordon bootstrap`。使用新文件名保存结果，系统可能会锁定正在运行的程序。
 
 需要 LLVM 优化时请选 `--backend llvm`。要检查自建后端输出的汇编并独立链接，可执行以下两步。后一条在 Linux 交叉构建时需要 Zig。
 
 ```sh
-gordan build examples/language/events.gd --emit-x86_64-windows -o events.s
-gordan link events.s --target x86_64-windows -o via-asm.exe
+gordon build examples/language/events.gd --emit-x86_64-windows -o events.s
+gordon link events.s --target x86_64-windows -o via-asm.exe
 ```
 
 ## 调用与栈帧
@@ -38,4 +38,4 @@ python3 runtime/windows.py --check
 
 维护者修改运行时后用 `--update` 重新生成快照，再执行 `./build.py`。[PE 写出器](../compiler/pe.gd)按[微软 PE 格式](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format)分开安排指令、只读数据和零初始化的变量，合并运行时和用户函数的展开表。文件按 512 字节对齐，内存按 4096 字节对齐。ARM64 页相对寻址使用装载后的地址。
 
-[回归测试](../tests/test_pe.py)核对节边界和完整展开范围。在 Linux 上可为 `GORDAN_WINE` 和 `GORDAN_WINE_ARM64` 分别指定两个架构的 Wine 入口，再运行回归测试或[平台矩阵](targets.md#如何复查)。本次使用 Wine 10.0（x64）及 QEMU + Wine 10.0（ARM64）运行了原生直出、统一安装器、中文路径与多包工作区、LSP、Z3 验证回放，并以 Windows Clang 23.1.8 在双架构跑通了 `--backend llvm`/`--backend c` 与三后端自举。Wine 与 QEMU 属于兼容/模拟环境，不等同于原生 Windows 真机（未在 Windows 真机测试 NTFS 重解析点/文件锁语义、Defender/SmartScreen 或原生控制台）。另据实测，在 Wine 10.0 下 x64 `zig.exe cc` 独立调用自身即因缓存与系统库查询报错（属 Wine 兼容层限制，不代表真机 Windows 行为），ARM64 侧未测 Zig。
+[回归测试](../tests/test_pe.py)核对节边界和完整展开范围。在 Linux 上可为 `GORDON_WINE` 和 `GORDON_WINE_ARM64` 分别指定两个架构的 Wine 入口，再运行回归测试或[平台矩阵](targets.md#如何复查)（平台矩阵中也可用 `--wine`、`--wine-arm64` 或 `--runner` 显式覆盖）。本次使用 Wine 10.0（x64）及 QEMU + Wine 10.0（ARM64）运行了原生直出、统一安装器、中文路径与多包工作区、LSP、Z3 验证回放，并以 Windows Clang 23.1.8 在双架构跑通了 `--backend llvm`/`--backend c` 与三后端自举。Wine 与 QEMU 属于兼容/模拟环境，不等同于原生 Windows 真机（未在 Windows 真机测试 NTFS 重解析点/文件锁语义、Defender/SmartScreen 或原生控制台）。另据实测，在 Wine 10.0 下 x64 `zig.exe cc` 独立调用自身即因缓存与系统库查询报错（属 Wine 兼容层限制，不代表真机 Windows 行为），ARM64 侧未测 Zig。

@@ -15,7 +15,7 @@
 ```sh
 work=$(mktemp -d)
 src=examples/proofs/in_place.gd
-bin/gordan verify "$src" --total -o "$work/insert"
+bin/gordon verify "$src" --total -o "$work/insert"
 "$work/insert"
 ```
 
@@ -73,10 +73,10 @@ ensures forall(k in 0..len(values), (lo <= k && k < hi) || values[k] == old(valu
 
 ```sh
 sed 's/while lo < i/while lo <= i/' "$src" > "$work/bounds.gd"
-bin/gordan verify "$work/bounds.gd" --total
+bin/gordon verify "$work/bounds.gd" --total
 ```
 
-还可以分别从原文件复制一份，每次只做一处修改，再运行 `bin/gordan verify 副本路径 --total`。
+还可以分别从原文件复制一份，每次只做一处修改，再运行 `bin/gordon verify 副本路径 --total`。
 
 | 改动 | 验证器发现的问题 |
 | --- | --- |
@@ -89,6 +89,6 @@ bin/gordan verify "$work/bounds.gd" --total
 算法只保存一个元素和一个游标。普通构建会为 `old` 复制入口快照，还会在每轮检查量词。要在证明通过后省去这些运行时契约开销，可执行下面的命令。此时插入使用常量额外空间，搬动 `used - pos` 个已有元素。`main` 的断言和运行时边界检查仍然保留。
 
 ```sh
-bin/gordan verify "$src" --erase-contracts -o "$work/insert-fast"
+bin/gordon verify "$src" --erase-contracts -o "$work/insert-fast"
 "$work/insert-fast"
 ```

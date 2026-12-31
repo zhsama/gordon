@@ -1,6 +1,6 @@
 # 原生性能对照
 
-Linux x86-64 上选用 [Anomaly Blood](https://github.com/anomalyco/blood/tree/v0.0.26) 和 [Anthropic Rattle](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)。两者都有自举编译器。Rattle 上游提到的 10 倍是相对 Rust 的调试构建目标。下述校验只确认对照程序可用，不能证明 Gordan 已达到性能目标。
+Linux x86-64 上选用 [Anomaly Blood](https://github.com/anomalyco/blood/tree/v0.0.26) 和 [Anthropic Rattle](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)。两者都有自举编译器。Rattle 上游提到的 10 倍是相对 Rust 的调试构建目标。下述校验只确认对照程序可用，不能证明 Gordon 已达到性能目标。
 
 ## 固定工具链
 
@@ -46,9 +46,9 @@ exec rattle build --unproved "${flags[@]}" --crate-name app --output "$2" \
 
 `--unproved` 跳过证明，程序没有 Rattle 的安全保证。需要证明时单列默认的 `rattle_binary` 构建，记录证明耗时。[编译器选项](https://github.com/anthropics/rattle/blob/3237c1496/rattle/compiler/cli/src/arguments.rt)中的 `--no-fallback` 可防止优化失败后降级。本机直接用 `interface` 和 `bodies` 生成标准库文件，整数循环的产物与从标准库源码一起编译的产物逐字节相同。
 
-在 Gordan 仓库根目录运行 `python3 bench/run.py --tools blood rattle rust` 可复核三套对照，加入 `gordan` 可一起测量。脚本记录整个进程的耗时，包含启动和 I/O。实际编译参数以输出 JSON 为准：既有 7 套中 `blood` 强制开启 `--release --opt 3 --lto full`、`rattle` 开启 `-O3 --whole-program --no-fallback`，而 `rust` 用 `-C opt-level=3` 且不开 LTO。需做常用默认发布补充对照时，Blood 实际默认发布命令为 `blood build --release --offline`（无 `--lto full`），Rattle 标准发布为 `rattle build --unproved -O3`（无 `--whole-program`）。
+在 Gordon 仓库根目录运行 `python3 bench/run.py --tools blood rattle rust` 可复核三套对照，加入 `gordon` 可一起测量。脚本记录整个进程的耗时，包含启动和 I/O。实际编译参数以输出 JSON 为准：既有 7 套中 `blood` 强制开启 `--release --opt 3 --lto full`、`rattle` 开启 `-O3 --whole-program --no-fallback`，而 `rust` 用 `-C opt-level=3` 且不开 LTO。需做常用默认发布补充对照时，Blood 实际默认发布命令为 `blood build --release --offline`（无 `--lto full`），Rattle 标准发布为 `rattle build --unproved -O3`（无 `--whole-program`）。
 
-各工具实际调试信息能力亦不同（以 `readelf -WS` 与 `readelf --debug-dump=decodedline` 核实）：`gordan` 默认无 DWARF，真实 `gordan build -g` 输出 DWARF 4 行表与 `.symtab`（无变量类型/位置）；`blood --dev` 仅含 `.symtab` 无用户 DWARF，加 `--symbols`（`blood --dev --symbols` / `blood --release --symbols`）输出全量 DWARF；`rattle 3237c1496` 全部模式仅含 `.symtab`/`.strtab`，无 DWARF 选项（在调试对比组中明确保留为不支持）；`rustc` 可按 `-C debuginfo=0`、`line-tables-only` 与 `2` 分别控制无用户 DWARF、行表 DWARF 与全量 DWARF。
+各工具实际调试信息能力亦不同（以 `readelf -WS` 与 `readelf --debug-dump=decodedline` 核实）：`gordon` 默认无 DWARF，真实 `gordon build -g` 输出 DWARF 4 行表与 `.symtab`（无变量类型/位置）；`blood --dev` 仅含 `.symtab` 无用户 DWARF，加 `--symbols`（`blood --dev --symbols` / `blood --release --symbols`）输出全量 DWARF；`rattle 3237c1496` 全部模式仅含 `.symtab`/`.strtab`，无 DWARF 选项（在调试对比组中明确保留为不支持）；`rustc` 可按 `-C debuginfo=0`、`line-tables-only` 与 `2` 分别控制无用户 DWARF、行表 DWARF 与全量 DWARF。
 
 ### 临时目录、缓存与发布锁
 
@@ -58,12 +58,12 @@ exec rattle build --unproved "${flags[@]}" --crate-name app --output "$2" \
 
 ## 选题与判定
 
-- 测**运行时间**前，用多组运行时输入校验输出。保持算法、整数位宽、溢出和边界检查、线程数、可用指令集一致。[Blood 发布构建](https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/perf.md#benchmarks)和 Rattle 的 Rust 方言默认检查溢出，要求回绕时显式使用 `@overflow(wrap)` 和 `wrapping_*`。按[基准方法](https://github.com/anomalyco/blood-benchmarks/blob/0e90979cd3e180ba52350dc0aea21c9154237f90/METHODOLOGY.md)预热并交错执行至少 10 轮，保留原始数据和中位数，分开报告进程启动与核心计算。逐项计算 `对照耗时 / Gordan 耗时`，对 Blood 和 Rattle 均超过 10 才满足该项运行目标。
-- **编译时间**从启动编译器计至生成可运行文件，全量、增量、无改动分开。预装标准库，排除下载和编译器自举。Blood 全量构建每轮使用项目外全新的绝对路径 [`BLOOD_CACHE_DIR`](https://github.com/anomalyco/blood/blob/v0.0.26/docs/compiler-workflow.md#the-cache)。开发构建、普通发布构建和全程序优化分别计时，保留 `rustc -O` 基线，避免只对比高成本 LTO。每组按 `对照编译耗时 / Gordan 编译耗时 ≥ 10` 判定。
-- 比较**文件体积**时，对功能相同的 ELF 去符号，用 `stat -c %s` 取字节数并列出动态依赖。Rust 另测 `-C opt-level=s` 和 `z`，保留更小结果。对直接使用系统调用的程序另测 Rust `no_std`，仓库的五项固定负载均提供此对照，使用 `--tools gordan rust-s rust-z rust-nostd`。10 倍缩小要求 `Gordan 字节数 ≤ Rust 字节数 / 10`。
+- 测**运行时间**前，用多组运行时输入校验输出。保持算法、整数位宽、溢出和边界检查、线程数、可用指令集一致。[Blood 发布构建](https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/perf.md#benchmarks)和 Rattle 的 Rust 方言默认检查溢出，要求回绕时显式使用 `@overflow(wrap)` 和 `wrapping_*`。按[基准方法](https://github.com/anomalyco/blood-benchmarks/blob/0e90979cd3e180ba52350dc0aea21c9154237f90/METHODOLOGY.md)预热并交错执行至少 10 轮，保留原始数据和中位数，分开报告进程启动与核心计算。逐项计算 `对照耗时 / Gordon 耗时`，对 Blood 和 Rattle 均超过 10 才满足该项运行目标。
+- **编译时间**从启动编译器计至生成可运行文件，全量、增量、无改动分开。预装标准库，排除下载和编译器自举。Blood 全量构建每轮使用项目外全新的绝对路径 [`BLOOD_CACHE_DIR`](https://github.com/anomalyco/blood/blob/v0.0.26/docs/compiler-workflow.md#the-cache)。开发构建、普通发布构建和全程序优化分别计时，保留 `rustc -O` 基线，避免只对比高成本 LTO。每组按 `对照编译耗时 / Gordon 编译耗时 ≥ 10` 判定。
+- 比较**文件体积**时，对功能相同的 ELF 去符号，用 `stat -c %s` 取字节数并列出动态依赖。Rust 另测 `-C opt-level=s` 和 `z`，保留更小结果。对直接使用系统调用的程序另测 Rust `no_std`，仓库的五项固定负载均提供此对照，使用 `--tools gordon rust-s rust-z rust-nostd`。10 倍缩小要求 `Gordon 字节数 ≤ Rust 字节数 / 10`。
 
 [Blood 官方套件](https://github.com/anomalyco/blood-benchmarks/tree/0e90979cd3e180ba52350dc0aea21c9154237f90/benches)含 CLBG 和多规模编译测试，首页展示的是 0.0.17 数据。[Rattle 官方 zlib 基准](https://github.com/anthropics/rattle/tree/3237c1496/rattle/examples/zlib/benchmark)包含经证明的实现。两者的历史成绩均需在同机重测。
 
 ## 本机校验
 
-Blood、Rattle 和 Rust 在仓库 `bench/` 的 `echo`、`mix`、`sieve`、`heapsort` 上通过 22 组输出比对，含空字符串、`你好` 和数值边界 0、1。另用社区套件单线程运行[矩阵乘法](https://github.com/CS21B043/rattle-bench/blob/a90532a1db1208db5f20adeeca50513e45b43c82/matmul/SPEC.md) `reordered 128 2` 和[编辑距离](https://github.com/CS21B043/rattle-bench/blob/a90532a1db1208db5f20adeeca50513e45b43c82/levenshtein/SPEC.md) `tworow 24 2`，三者得到相同的校验值 `518001526000` 和 `51326`。这些检查用于确认对照环境可以运行。包含 Gordan 的横向比较见[实测报告](results.md)。
+Blood、Rattle 和 Rust 在仓库 `bench/` 的 `echo`、`mix`、`sieve`、`heapsort` 上通过 22 组输出比对，含空字符串、`你好` 和数值边界 0、1。另用社区套件单线程运行[矩阵乘法](https://github.com/CS21B043/rattle-bench/blob/a90532a1db1208db5f20adeeca50513e45b43c82/matmul/SPEC.md) `reordered 128 2` 和[编辑距离](https://github.com/CS21B043/rattle-bench/blob/a90532a1db1208db5f20adeeca50513e45b43c82/levenshtein/SPEC.md) `tworow 24 2`，三者得到相同的校验值 `518001526000` 和 `51326`。这些检查用于确认对照环境可以运行。包含 Gordon 的横向比较见[实测报告](results.md)。

@@ -1,6 +1,6 @@
-# Gordan 标准库
+# Gordon 标准库
 
-`std` 是仓库里的本地库包。应用只需在自己的 `gordan.toml` 中声明依赖。下面的相对路径适用于 `examples/wordcount`、`examples/stats` 和 `examples/frequencies`。
+`std` 是仓库里的本地库包。应用只需在自己的 `gordon.toml` 中声明依赖。下面的相对路径适用于 `examples/wordcount`、`examples/stats` 和 `examples/frequencies`。
 
 ```toml
 [dependencies]
@@ -11,20 +11,20 @@ std = { path = "../../std" }
 
 ## 运行示例
 
-以下命令从仓库根目录执行，假设已构建 `bin/gordan` 和 `bin/gordanc`。
+以下命令从仓库根目录执行，假设已构建 `bin/gordon` 和 `bin/gordonc`。
 
 ```sh
 export PATH="$PWD/bin:$PATH"
-(cd std && gordan test)
-gordan doc std
+(cd std && gordon test)
+gordon doc std
 ```
 
 ### 统计换行、单词和字节
 
 ```sh
-printf 'hello 世界\nlast' | (cd examples/wordcount && gordan run)
+printf 'hello 世界\nlast' | (cd examples/wordcount && gordon run)
 # 1 3 17
-(cd examples/wordcount && gordan run -- ../../README.md)
+(cd examples/wordcount && gordon run -- ../../README.md)
 ```
 
 `wordcount` 接受一个文件路径。省略路径或传入 `-` 时读取标准输入。三列依次为 LF 的个数、用 ASCII 空白分隔的非空词段数和字节数。末尾没有 LF 的一行不会增加第一列。这里的“世界”在 UTF-8 中占六个字节，算一个词段。
@@ -32,7 +32,7 @@ printf 'hello 世界\nlast' | (cd examples/wordcount && gordan run)
 ### 计算整数的中位数
 
 ```sh
-printf '%s\n' '6 -4 0 -1' | (cd examples/stats && gordan run)
+printf '%s\n' '6 -4 0 -1' | (cd examples/stats && gordon run)
 # count 4
 # min -4
 # max 6
@@ -44,7 +44,7 @@ printf '%s\n' '6 -4 0 -1' | (cd examples/stats && gordan run)
 ### 按首次出现的顺序统计整数频次
 
 ```sh
-printf '%s\n' '7 -2 7 0 +7 -02' | (cd examples/frequencies && gordan run)
+printf '%s\n' '7 -2 7 0 +7 -02' | (cd examples/frequencies && gordon run)
 # 7 3
 # -2 2
 # 0 1
@@ -68,7 +68,7 @@ printf '%s\n' '7 -2 7 0 +7 -02' | (cd examples/frequencies && gordan run)
 
 例如，读取重试次数时，配置缺失就采用默认值 3，显式填写的 0 表示不重试，读取失败则保留错误。用 `std::Result[std::Option[i64], str]` 区分这三种情况。
 
-```gordan
+```gordon
 fn retries(setting: std::Result[std::Option[i64], str]) -> std::Result[i64, str]
     ensures match setting {
         std::Ok(n) => { std::is_ok(result) && std::ok_or(result, 0) == std::value_or(n, 3) },
@@ -102,7 +102,7 @@ fn main() {
 - `int_midpoint(a, b)` 求数学平均值并向下取整，避免中间加法溢出。例如 `int_midpoint(-3, 0)` 返回 `-2`。
 - `int_parse(s)` 接受可选的单个正负号和至少一位 ASCII 十进制数字，允许前导零。它检查完整输入和数值范围，拒绝空白、分隔符、进制前缀和多余字节。失败时返回 `IntResult(false, 0)`，请用 `ok` 区分失败和有效的零。
 
-```gordan
+```gordon
 let n = int_parse(str_trim(" +042\n"));
 assert(n.ok && n.value == 42);
 ```
@@ -113,7 +113,7 @@ assert(n.ok && n.value == 42);
 
 下面的程序读取一个命令行参数。输入 `+0042` 时输出 `42`，解析失败时向标准错误写出具体原因。
 
-```gordan
+```gordon
 fn main() -> i64 {
     if argc() != 2 {
         eprintln("请传入一个整数");
@@ -157,7 +157,7 @@ fn main() -> i64 {
 
 连续分词时，每轮先跳过空白，再取出一个非空词段。
 
-```gordan
+```gordon
 let data = "  one\ttwo ";
 var start = str_skip_space(data, 0);
 while start < len(data) {
@@ -169,7 +169,7 @@ while start < len(data) {
 
 `buf_append(dst, used, s)` 从 `used` 开始写入全部字节，返回下一次写入的偏移。调用前须保证偏移在缓冲区范围内，剩余空间能容纳完整的 `s`。内置函数 `text` 复制已写入的前缀，之后修改缓冲区不会影响这份字符串。
 
-```gordan
+```gordon
 let dst = buf(8);
 var used = buf_append(dst, 0, "id=");
 used = buf_append(dst, used, str_int(42));
@@ -180,7 +180,7 @@ assert(text(dst, used) == "id=42");
 
 ## 十进制格式化和固定容量写入器
 
-`int_format(value: i64) -> str` 返回 1 到 20 个 ASCII 字节。零写成 `"0"`，负数带一个减号，正数不带加号，数字没有前导零。支持从 `I64_MIN` 到 `I64_MAX` 的全部整数。输出格式与内置的 `str_int` 相同。当前验证器尚未支持 `str_int`，需要通过 `gordan verify` 的代码可以调用 `int_format`。
+`int_format(value: i64) -> str` 返回 1 到 20 个 ASCII 字节。零写成 `"0"`，负数带一个减号，正数不带加号，数字没有前导零。支持从 `I64_MIN` 到 `I64_MAX` 的全部整数。输出格式与内置的 `str_int` 相同。当前验证器尚未支持 `str_int`，需要通过 `gordon verify` 的代码可以调用 `int_format`。
 
 拼接多段内容时，先用 `writer(capacity)` 创建一个空的 `Writer`。容量以字节计，要求 `0 <= capacity <= I64_MAX - 4135`。所有追加操作成功时返回 `true`。如果剩余空间不足，返回 `false`，长度和整个缓冲区（含未写入尾部）都保持原样。每次调用独立生效，后续失败会保留之前成功写入的内容。
 
@@ -196,7 +196,7 @@ assert(text(dst, used) == "id=42");
 | `writer_text(w)` | 将已写入部分复制为独立的不可变字符串，保留写入器的内容和位置 |
 | `writer_clear(w)` | 将长度重置为零，保留容量。底层字节不会被擦除 |
 
-```gordan
+```gordon
 let w = writer(7);
 assert(writer_append(w, "id="));
 assert(writer_append_int(w, -42));
@@ -213,7 +213,7 @@ assert(line == "id=-42\0");
 
 内置 `print`、`println`、`eprint` 和 `eprintln` 始终直接写出，不引入全局静默缓冲，以保持交互提示、管道流式输出以及陷阱、`panic`、`exit` 前输出的即时可见性。需要减少大量多行输出的系统调用开销时，可由调用方显式持有固定容量 `Writer`，在 `arena` 内按需刷出并清空，使单次快照和缓冲区占用均受 `capacity` 限制；若单行本身超过容量，则在刷空当前缓冲后直接回退到 `println`（或 `eprintln`）：
 
-```gordan
+```gordon
 fn flush_stdout(w: Writer)
     requires writer_valid(w);
     modifies w;
@@ -241,7 +241,7 @@ fn emit_line(w: Writer, line: str)
 }
 ```
 
-调用方必须显式管理刷新时机：在调用 `read_stdin` 等待交互输入前、切换到另一输出流（如 `eprintln`/`eprint`）前、调用 `exit` 前、进入可能触发运行时陷阱或 `panic` 的操作前，以及程序正常退出前，均需先调用刷出函数。如果在刷出前发生陷阱或 `panic`，尚停留在 `Writer` 缓冲区内的字节不会自动写出，将随进程异常终止而丢失（而直接调用未缓冲的 `print`/`println`/`eprint`/`eprintln` 会在异常前立即可见）。`Writer` 本身不直接执行 I/O，因此标准库仍可不加 `--allow-io` 通过 `gordan verify std --locked --total`。
+调用方必须显式管理刷新时机：在调用 `read_stdin` 等待交互输入前、切换到另一输出流（如 `eprintln`/`eprint`）前、调用 `exit` 前、进入可能触发运行时陷阱或 `panic` 的操作前，以及程序正常退出前，均需先调用刷出函数。如果在刷出前发生陷阱或 `panic`，尚停留在 `Writer` 缓冲区内的字节不会自动写出，将随进程异常终止而丢失（而直接调用未缓冲的 `print`/`println`/`eprint`/`eprintln` 会在异常前立即可见）。`Writer` 本身不直接执行 I/O，因此标准库仍可不加 `--allow-io` 通过 `gordon verify std --locked --total`。
 
 `Writer` 主要适用于高频写出大量短行或中等长度行（如整数或数十至数百字节文本），使每次刷出合并多行以减少系统调用。若单行本身达到数 KiB、特别是接近或超过 `capacity / 2` 时，单次刷出几乎无法合并多行，反而会增加拷贝开销；此时应调大 `capacity` 或直接用 `println` 写出（超过 `capacity` 的超长行在刷空缓冲后已直接回退 `println`）。需要静态验证的循环中，建议像上文 `emit_line` 一样把追加与刷出封装进带 `ensures writer_valid(w);` 的小辅助函数，便于验证器保持快速稳定。
 
@@ -264,7 +264,7 @@ fn emit_line(w: Writer, line: str)
 
 读写前须保证字段完整落在输入或缓冲区内，否则会触发前置条件错误。解析可能截断的文件时，先用 `binary::fits(len(s), offset, count)` 检查剩余字节。任一参数为负时返回 `false`。检查使用剩余长度，避免直接计算 `offset + count` 溢出。
 
-```gordan
+```gordon
 let dst = buf(7);
 dst[0] = 'G';
 let next = binary::write_u16_le(dst, 1, 0x1234);
@@ -293,14 +293,14 @@ if binary::fits(len(data), 3, 4) {
 
 ## 证明标准库的契约和终止性
 
-在仓库根目录运行 `bin/gordan verify std --locked --total -j 4 --timeout-ms 30000`，一次验证整个标准库（当前覆盖 159 个函数：127 个 `verified`、32 个 `checked`；加 `--tests` 覆盖 255 个函数：203 个 `verified`、52 个 `checked`，含 46 个测试入口）。成功表示所有函数在满足前置条件时都能终止，已检查的数组读写、分配大小和除法安全，声明的后置条件成立。`checked` 表示没有需要证明的义务，例如只做标量比较的函数。没有写入契约的性质仍要靠测试检查。
+在仓库根目录运行 `bin/gordon verify std --locked --total -j 4 --timeout-ms 30000`，一次验证整个标准库（当前覆盖 159 个函数：127 个 `verified`、32 个 `checked`；加 `--tests` 覆盖 255 个函数：203 个 `verified`、52 个 `checked`，含 46 个测试入口）。成功表示所有函数在满足前置条件时都能终止，已检查的数组读写、分配大小和除法安全，声明的后置条件成立。`checked` 表示没有需要证明的义务，例如只做标量比较的函数。没有写入契约的性质仍要靠测试检查。
 
 按[验证指南](verification.md)准备好 Z3 共享库，在仓库根目录执行以下命令。`--function` 同时检查入口调用的函数，`--total` 要求它们都能证明终止。每个入口都应显示 `termination proved`。
 
 ```sh
 for fn in vec_sort vec_radix_sort vec_is_sorted str_word_count str_trim str_ascii_lower \
           str_find str_starts_with str_ends_with; do
-    bin/gordan verify std --locked --total --timeout-ms 30000 --function "$fn"
+    bin/gordon verify std --locked --total --timeout-ms 30000 --function "$fn"
 done
 ```
 
@@ -330,7 +330,7 @@ done
 
 设 `n = len(s)`。当某个字节非空白，且在串首或紧跟一个空白字节时，它正好是一个词段的起点。`str_word_count` 证明了返回值等于这些位置的精确个数，也证明了 `0 <= result <= n - n / 2`，即最多有 ⌈n/2⌉ 个词段。这个上界写法避免了 `n + 1` 溢出。计数不变式只参与静态证明，普通构建只扫描一遍。
 
-```gordan
+```gordon
 ghost ensures result == count_if(
     k in 0..len(s),
     (k == 0 || ascii_space(s[k - 1])) && !ascii_space(s[k])
@@ -345,7 +345,7 @@ ghost ensures result == count_if(
 
 两者证明了访问、切片和分配大小合法且循环终止。`str_trim` 的结果不长于输入，结果为空当且仅当输入全是空白。非空结果两端都不是空白，保留的连续片段逐字节等于结果，片段前后的字节全是空白。`str_ascii_lower` 证明了长度不变、每个大写 ASCII 字母变为相应小写字母、其他字节不变。`buf_append` 证明了写入位置、写入内容、未覆盖区域保持不变和返回的下一位置。`bytes_hex` 证明了结果长度翻倍，`bytes_unhex` 证明了成功时长度减半、失败时结果为空。静态契约还证明了每个编码字符与相应的高位或低位数字一致。解码成功当且仅当输入长度为偶数且全部字符是十六进制数字，输出的每个字节由相应的两位数字组成。证明不保证机器有足够内存。
 
-运行 `gordan verify std --tests --function test_hex_all_bytes --total --locked` 可检查[往返性质](../std/tests/text.gd)。其中 `_hex_roundtrip` 对满足上述长度上限的任意字节串证明，先编码再解码一定成功，且得到原串。测试入口还用从 0 到 255 的连续字节检查开头、结尾、大小写和空串。
+运行 `gordon verify std --tests --function test_hex_all_bytes --total --locked` 可检查[往返性质](../std/tests/text.gd)。其中 `_hex_roundtrip` 对满足上述长度上限的任意字节串证明，先编码再解码一定成功，且得到原串。测试入口还用从 0 到 255 的连续字节检查开头、结尾、大小写和空串。
 
 ## 固定容量的整数容器
 
@@ -359,7 +359,7 @@ ghost ensures result == count_if(
 
 计数为正时，删除能命中的键一定成功。若该键原先只占一个槽位，成功删除后就不再出现。删除不会占用原先的空槽。其他键原有的每个键值对仍存放在某个已占用的槽位中，删除后这些键的每个键值对也都来自原表。[映射有效性](../std/src/collections.gd)要求每个键只占一个槽，从它的散列位置到所在槽的探测路径上没有空槽。空表满足这两个条件。若原表有效，写入后仍有效。若原表还至少有一个空槽，删除后也仍有效，保留下来的每个键仍能查到。手工改写底层数组时需要自己维护这些前提。
 
-[滑动窗口](../std/tests/collections.gd)从七个连续键开始，每轮删除最早的键，添加下一个键，再检查删除结果、大小和全部七个值。可以运行 `gordan verify std --tests --function test_int_map_sliding_window --total --locked --timeout-ms 30000` 验证整个循环。另见[碰撞与覆盖的调用示例](../tests/test_collection_contracts.py)。
+[滑动窗口](../std/tests/collections.gd)从七个连续键开始，每轮删除最早的键，添加下一个键，再检查删除结果、大小和全部七个值。可以运行 `gordon verify std --tests --function test_int_map_sliding_window --total --locked --timeout-ms 30000` 验证整个循环。另见[碰撞与覆盖的调用示例](../tests/test_collection_contracts.py)。
 
 ### 整数映射 IntMap
 
@@ -373,7 +373,7 @@ ghost ensures result == count_if(
 
 如果 `fallback` 本身也可能是有效值，用 `int_map_contains` 区分键缺失和存入该值两种情况。
 
-```gordan
+```gordon
 let m = int_map(1);
 assert(int_map_put(m, -7, 0));
 assert(int_map_contains(m, -7));
@@ -399,7 +399,7 @@ assert(int_map_put(m, 8, 1));
 
 请通过上述函数构造和操作容器，避免直接修改结构体字段中的向量或缓冲区。赋值和传参会共享底层存储，包括大小和队首位置。需要独立容器时重新构造。容器的所有引用在创建它的 `arena` 内都有效。编译器可回收已不再使用的临时分配，未回收的存储最晚留到进程结束。删除或出队只腾出可复用的位置。下例在内层 `arena` 结束后仍能读取外层队列的修改。
 
-```gordan
+```gordon
 let q = int_queue(2);
 arena {
     let alias = q;

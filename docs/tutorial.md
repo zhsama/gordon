@@ -1,18 +1,18 @@
 # 在 `key=value=2` 里找到第一个等号
 
-假设要把一条配置拆成键和值。`key=value=2` 的键是 `key`，值是 `value=2`，第二个等号得留下。这一课先运行一个[完整项目](../examples/verified_search)，再让 Gordan 检查两件事。有分隔符时，程序在**第一个**分隔符处切分。没有时，它把整个输入留在左边。
+假设要把一条配置拆成键和值。`key=value=2` 的键是 `key`，值是 `value=2`，第二个等号得留下。这一课先运行一个[完整项目](../examples/verified_search)，再让 Gordon 检查两件事。有分隔符时，程序在**第一个**分隔符处切分。没有时，它把整个输入留在左边。
 
 ## 1. 先试几个输入
 
-在 Linux x86-64 上按[第一次运行](../README.md#第一次运行)准备好仓库里的工具链。验证步骤还需要 Z3 共享库，可用 `gordan doctor` 检查。从仓库根目录开始，后面的命令都在同一个终端执行。
+在 Linux x86-64 上按[第一次运行](../README.md#第一次运行)准备好仓库里的工具链。验证步骤还需要 Z3 共享库，可用 `gordon doctor` 检查。从仓库根目录开始，后面的命令都在同一个终端执行。
 
 ```sh
 export PATH="$PWD/bin:$PATH"
 cd examples/verified_search
-printf 'key=value=2' | gordan run --locked -- 61
+printf 'key=value=2' | gordon run --locked -- 61
 ```
 
-> 若解包或安装后的 SDK 目录已设为只读，`gordan doctor`/`verify`/`replay`/`bootstrap` 与 `bench_report.py --check` 可直接运行；但执行 `gordan run`/`test`/`build` 会在示例目录内生成 `target/`，请先把 `examples/` 与 `std/` 一起复制到可写目录并保持相对位置。
+> 若解包或安装后的 SDK 目录已设为只读，`gordon doctor`/`verify`/`replay`/`bootstrap` 与 `bench_report.py --check` 可直接运行；但执行 `gordon run`/`test`/`build` 会在示例目录内生成 `target/`，请先把 `examples/` 与 `std/` 一起复制到可写目录并保持相对位置。
 
 输出是 `3 4`。从 0 开始编号，第一个等号在位置 3，右边的值从位置 4 开始。
 
@@ -24,10 +24,10 @@ printf 'key=value=2' | gordan run --locked -- 61
 `|` 把左边的输出交给右边的程序。`printf` 在这里不会多加换行。`--locked` 要求项目依赖与锁文件一致。`--` 后的 `61` 是传给程序的参数，表示 `=` 的十进制字节值。换成 `0` 就能找零字节。
 
 ```sh
-printf 'key='    | gordan run --locked -- 61
-printf 'key'     | gordan run --locked -- 61
-printf '雪=白'   | gordan run --locked -- 61
-printf 'a\000b'  | gordan run --locked -- 0
+printf 'key='    | gordon run --locked -- 61
+printf 'key'     | gordon run --locked -- 61
+printf '雪=白'   | gordon run --locked -- 61
+printf 'a\000b'  | gordon run --locked -- 0
 ```
 
 | 输入 | 输出 | 怎样读 |
@@ -43,7 +43,7 @@ printf 'a\000b'  | gordan run --locked -- 0
 
 打开[测试文件](../examples/verified_search/tests/search.gd)，看第一个函数。
 
-```gordan
+```gordon
 fn test_first_separator() {
     let data = "key=value=2";
     let cut = split_once(data, '=', 0, len(data));
@@ -60,9 +60,9 @@ fn test_first_separator() {
 `assert` 要求括号里的判断成立，`==` 检查两边是否相等，`&&` 表示两个判断都要成立。先运行这一个测试，再运行所有 `test_` 开头的函数。最后用 `fmt --check` 检查排版，通过时它不会打印内容。
 
 ```sh
-gordan test --locked first_separator
-gordan test --locked
-gordan fmt --check
+gordon test --locked first_separator
+gordon test --locked
+gordon fmt --check
 ```
 
 整套测试应显示 `6 passed, 0 failed`。其中一个测试把从 0 到 255 的字节依次排好，再逐个查找。即使每个字节都试过，也只试了一种排列。下一步是把任意字节串都应满足的规则写下来。
@@ -71,7 +71,7 @@ gordan fmt --check
 
 看[查找函数](../examples/verified_search/src/search.gd)的声明。`str` 是字节串，`i64` 是有符号 64 位整数，`-> Split` 表示返回两个切分位置。
 
-```gordan
+```gordon
 struct Split { left_end: i64, right_start: i64 }
 
 fn split_once(data: str, separator: i64, lo: i64, hi: i64) -> Split
@@ -99,7 +99,7 @@ fn split_once(data: str, separator: i64, lo: i64, hi: i64) -> Split
 
 先拿 `a==b` 试一遍。中间位置 2 恰好是等号，但马上返回就错了，因为位置 1 也是等号。下面是函数的主体。`if` 后面的条件成立时才执行花括号里的代码。`return` 交回结果并结束这次调用。
 
-```gordan
+```gordon
 if lo == hi {
     return Split(hi, hi);
 }
@@ -118,13 +118,13 @@ return split_once(data, separator, mid + 1, hi);
 `decreases hi - lo` 要求每次递归的范围长度非负且严格变小。长度为 0 时直接返回，其他时候 `lo <= mid` 且 `mid < hi`。不论往哪边走，剩下的字节都更少，所以一定会停。用 `lo + (hi - lo) / 2` 算中点，也避免了先算 `lo + hi` 可能出现的整数回绕。
 
 ```sh
-printf 'a==b' | gordan run --locked -- 61
-gordan verify --locked --function split_once --total
+printf 'a==b' | gordon run --locked -- 61
+gordon verify --locked --function split_once --total
 ```
 
 找输出里的 `verified split_once` 和 `termination proved`。验证器检查每次读字节都在界内、每个返回点都满足四条承诺、每次递归都缩小范围。`--total` 要求连终止也得证明。报告里的 `unreachable obligations` 指有些检查在相应分支上不会执行，例如空范围返回时，`||` 右边的读取会被跳过。
 
-**为什么要分半？** Gordan 运行程序时也会检查契约。假设输入有 n 个字节，如果每读一个字节就用 `forall` 重查整个已读前缀，没找到时会检查约 `1 + 2 + … + n` 个位置。这里每层的 `exists` 和 `forall` 各自最多扫过当前范围一次，范围长度之和至多是 `n + n/2 + n/4 + …`，不超过 `2n`。因此即使算上契约，最坏查找时间也是 O(n)。递归深度为 O(log n)，`read_stdin()` 存放整份输入还需 O(n) 空间。
+**为什么要分半？** Gordon 运行程序时也会检查契约。假设输入有 n 个字节，如果每读一个字节就用 `forall` 重查整个已读前缀，没找到时会检查约 `1 + 2 + … + n` 个位置。这里每层的 `exists` 和 `forall` 各自最多扫过当前范围一次，范围长度之和至多是 `n + n/2 + n/4 + …`，不超过 `2n`。因此即使算上契约，最坏查找时间也是 O(n)。递归深度为 O(log n)，`read_stdin()` 存放整份输入还需 O(n) 空间。
 
 ## 5. 读懂一次失败
 
@@ -133,7 +133,7 @@ gordan verify --locked --function split_once --total
 ```sh
 mkdir -p target
 sed 's/if lo == hi/if lo > hi/' src/search.gd > target/bad-search.gd
-gordan verify --total target/bad-search.gd
+gordon verify --total target/bad-search.gd
 ```
 
 这次应该失败。`cannot prove index bounds` 指向 `data[mid]`。看 `counterexample` 后面的数字，重点是 `lo`、`hi` 和 `len(data)` 三者相等。就拿空输入来说，三个数都是 0，`0 > 0` 不成立，于是程序继续读 `data[0]`，可输入里一个字节也没有。修复方法就是像原文件那样，在 `lo == hi` 时直接返回。
@@ -142,11 +142,11 @@ gordan verify --total target/bad-search.gd
 
 ```sh
 work=$(mktemp -d)
-gordan verify --tests --locked --total --timeout-ms 30000 --emit-smt "$work/tests-proof"
-gordan replay "$work/tests-proof" --source . --locked
-gordan verify --locked --allow-io --total --timeout-ms 30000
+gordon verify --tests --locked --total --timeout-ms 30000 --emit-smt "$work/tests-proof"
+gordon replay "$work/tests-proof" --source . --locked
+gordon verify --locked --allow-io --total --timeout-ms 30000
 mkdir -p target
-gordan verify --locked --allow-io --timeout-ms 30000 -o target/verified_search
+gordon verify --locked --allow-io --timeout-ms 30000 -o target/verified_search
 printf 'key=value=2' | target/verified_search 61
 python3 tests/cli.py
 ```

@@ -1,42 +1,42 @@
-# 用 `gordan verify` 验证契约和访问边界
+# 用 `gordon verify` 验证契约和访问边界
 
 给定满足 `requires` 的任意输入，验证器检查断言、调用前置条件、除数非零、索引和分配大小，并证明每次正常返回都满足 `ensures`。输出中的 `termination proved` 表示还证明了终止性。显示 `partial correctness only` 时，程序可能一直执行。
 
 ## 运行
 
-需要 Python 3.11 以上版本、已构建的 `gordanc` 和 Z3 共享库。可运行 [`gordan toolchain install z3`](toolchain.md) 安装固定版本。验证器通过 `ctypes` 依次查找 `GORDAN_Z3` 指定的库、已安装的托管库或系统库。它使用 [Z3 4.13.3 的 C 接口](https://github.com/Z3Prover/z3/blob/z3-4.13.3/src/api/z3_api.h) 执行 SMT-LIB，不需要 Python 的 z3 包或独立的 z3 命令。
+需要 Python 3.11 以上版本、已构建的 `gordonc` 和 Z3 共享库。可运行 [`gordon toolchain install z3`](toolchain.md) 安装固定版本。验证器通过 `ctypes` 依次查找 `GORDON_Z3` 指定的库、已安装的托管库或系统库。它使用 [Z3 4.13.3 的 C 接口](https://github.com/Z3Prover/z3/blob/z3-4.13.3/src/api/z3_api.h) 执行 SMT-LIB，不需要 Python 的 z3 包或独立的 z3 命令。
 
 ```sh
-bin/gordan verify examples/proofs/verified.gd
-bin/gordan verify examples/proofs/verified.gd --function transfer
-bin/gordan verify --timeout-ms 10000 --function next_byte examples/proofs/verified.gd
-bin/gordan verify examples/proofs/sequences.gd
-bin/gordan verify examples/proofs/quantified.gd --total
-bin/gordan verify examples/proofs/range_guard.gd --total
-bin/gordan verify examples/proofs/series.gd --total
-bin/gordan verify examples/proofs/polynomial.gd --total
-bin/gordan verify examples/proofs/updates.gd --total
-bin/gordan verify examples/proofs/recursion.gd --total
-bin/gordan verify examples/proofs/choices.gd -o build/checked
+bin/gordon verify examples/proofs/verified.gd
+bin/gordon verify examples/proofs/verified.gd --function transfer
+bin/gordon verify --timeout-ms 10000 --function next_byte examples/proofs/verified.gd
+bin/gordon verify examples/proofs/sequences.gd
+bin/gordon verify examples/proofs/quantified.gd --total
+bin/gordon verify examples/proofs/range_guard.gd --total
+bin/gordon verify examples/proofs/series.gd --total
+bin/gordon verify examples/proofs/polynomial.gd --total
+bin/gordon verify examples/proofs/updates.gd --total
+bin/gordon verify examples/proofs/recursion.gd --total
+bin/gordon verify examples/proofs/choices.gd -o build/checked
 build/checked
-bin/gordan verify std --function int_parse --locked --total
-bin/gordan verify std --function str_count_byte
-bin/gordan verify std --function vec_binary_search
-bin/gordan verify std --locked --total -j 4 --timeout-ms 30000
+bin/gordon verify std --function int_parse --locked --total
+bin/gordon verify std --function str_count_byte
+bin/gordon verify std --function vec_binary_search
+bin/gordon verify std --locked --total -j 4 --timeout-ms 30000
 ```
 
-也可传入多个 `.gd` 文件或一个项目目录。省略路径时选择当前项目。项目使用包管理器解析到的源码及本地依赖。验证器调用 `gordanc --dump-ir --lib` 读取版本 1 的类型化 IR，不执行目标程序。
+也可传入多个 `.gd` 文件或一个项目目录。省略路径时选择当前项目。项目使用包管理器解析到的源码及本地依赖。验证器调用 `gordonc --dump-ir --lib` 读取版本 1 的类型化 IR，不执行目标程序。
 
 显式文件默认检查全部函数。项目默认检查根包中每个函数以及它们传递调用的依赖函数，`--all` 还检查其余依赖定义。遇到首个失败时停止。`--function NAME` 选择一个入口和它直接或间接调用的函数。其他定义仍需通过编译器的类型检查，但不会为它们给出证明。没有匹配的函数、输入完全没有函数、求解器缺失、返回 `unknown`、超时或遇到不支持的操作都会以非零状态退出。每个求解查询默认限时 5000 毫秒，`--timeout-ms` 可调整此值。
 
 ### 验证项目测试
 
-`gordan verify --tests` 用 [`gordan test --list`](packages.md#测试和基准) 的规则从本包的 `src/` 和 `tests/` 选择入口，证明这些函数及其直接或间接调用的函数。依赖包只提供 `src/` 源码。加 `--function` 时要写出一个测试的完整名称，包括可能的 `::` 前缀。即使只选一个入口，其他测试源码也要通过类型检查。
+`gordon verify --tests` 用 [`gordon test --list`](packages.md#测试和基准) 的规则从本包的 `src/` 和 `tests/` 选择入口，证明这些函数及其直接或间接调用的函数。依赖包只提供 `src/` 源码。加 `--function` 时要写出一个测试的完整名称，包括可能的 `::` 前缀。即使只选一个入口，其他测试源码也要通过类型检查。
 
 ```sh
-bin/gordan verify std --tests --function test_result_optional_value --total --locked -j 2 \
+bin/gordon verify std --tests --function test_result_optional_value --total --locked -j 2 \
   --emit-smt build/option-proof
-bin/gordan replay build/option-proof --source std --locked
+bin/gordon replay build/option-proof --source std --locked
 ```
 
 验证和重放都不会运行测试。除了断言、契约和安全检查，验证器还会证明每个选中的 `i64` 测试入口在所有正常返回路径上都返回零。这里检查完整的整数值，不截断为操作系统退出码。若还要求终止性，请加 `--total`。无测试、入口签名无效或指定的函数不属于本包测试时命令失败。`--tests` 不能与独立源码文件、`--all` 或 `-o` 一起使用。
@@ -51,30 +51,30 @@ bin/gordan replay build/option-proof --source std --locked
 
 独立任务通过[进程池](https://docs.python.org/3.13/library/concurrent.futures.html#processpoolexecutor)并行，每个函数使用独立的 [Z3 上下文](https://github.com/Z3Prover/z3/blob/z3-4.13.3/src/api/z3_api.h#L1490-L1495)。这样做可以隔离[根据进程内存占用选择的求解策略](https://github.com/Z3Prover/z3/blob/z3-4.13.3/src/tactic/smtlogics/qfbv_tactic.cpp#L90-L106)。进程启动和复制类型化 IR 需要时间，增加进程数也会提高峰值内存。验证短程序时建议保留默认的单进程设置。
 
-`-j` 不改变证明范围、每次求解的超时设置、报告顺序或脚本编号。`gordan replay` 和 `gordan export --verify` 也支持这个参数。任意组失败都不会生成成功报告或发布新程序。已经开始的验证可能继续运行到本次调用结束。
+`-j` 不改变证明范围、每次求解的超时设置、报告顺序或脚本编号。`gordon replay` 和 `gordon export --verify` 也支持这个参数。任意组失败都不会生成成功报告或发布新程序。已经开始的验证可能继续运行到本次调用结束。
 
 标准库的测试可以整批证明、用另一种并行度从源码复核。较复杂的哈希表删除和滑动窗口不变式需要较长时间。以下命令为每次查询留出 30 秒。
 
 ```sh
 work=$(mktemp -d)
-bin/gordan verify std --tests --total --locked -j 4 --timeout-ms 30000 --emit-smt "$work/stdlib"
-bin/gordan replay "$work/stdlib" -j 3 --source std --locked
+bin/gordon verify std --tests --total --locked -j 4 --timeout-ms 30000 --emit-smt "$work/stdlib"
+bin/gordon replay "$work/stdlib" -j 3 --source std --locked
 ```
 
 ## 将证明和产物绑定
 
 `--total` 要求每个选定函数都证明终止，任何部分正确性报告都会使命令失败。`--locked` 要求使用具有最新锁文件的项目目录，不会自动更新锁文件。
 
-`gordan verify 文件或项目 -o 路径` 以 `main` 为唯一入口，验证它和可达的调用，隐含 `--total`，不能和 `--function` 并用。此模式拒绝项目及依赖中的 `[native]` C 源码和可变全局变量，避免把程序启动时的额外初始化排除在检查之外。独立的未调用函数仍需通过类型检查。
+`gordon verify 文件或项目 -o 路径` 以 `main` 为唯一入口，验证它和可达的调用，隐含 `--total`，不能和 `--function` 并用。此模式拒绝项目及依赖中的 `[native]` C 源码和可变全局变量，避免把程序启动时的额外初始化排除在检查之外。独立的未调用函数仍需通过类型检查。
 
 编译器用一次 `--emit-ir --await-proof` 调用输出验证 IR，在内存中保留已检查的语法树。证明通过后才从该树生成目标代码，完成所需的汇编和链接，最后在目标目录原子替换输出。目标与输入源码、项目清单、锁文件或它们的别名冲突时会被拒绝。编译错误、无法证明、求解超时或不支持的操作都不会替换原有产物。
 
 可以加 `--backend` 和 `--target` 选择[目标平台](targets.md)，两个选项都要求 `-o`。下面的例子使用 LLVM 为 ARM64 Linux 生成程序，并在构建机上复核。只需目标工具链，不会运行 ARM 程序。
 
 ```sh
-gordan verify examples/proofs/checked_math.gd --backend llvm --target aarch64-linux \
+gordon verify examples/proofs/checked_math.gd --backend llvm --target aarch64-linux \
   -o build/amount-arm --emit-smt build/amount-proof
-gordan replay build/amount-proof --source examples/proofs/checked_math.gd --binary build/amount-arm
+gordon replay build/amount-proof --source examples/proofs/checked_math.gd --binary build/amount-arm
 ```
 
 默认保留普通编译时的运行时检查。可显式加 `--erase-contracts`，只允许与 `-o` 一起使用。验证器仍检查所有契约。通过后，编译器省去前后置条件、循环不变式、递减度量、可写参数的别名检查和入口快照。`assert` 及其参数的求值仍会执行，除零和下标等语言安全检查仍按普通构建的规则处理。此流程避免了在验证与生成之间重新读取源码，不能证明后端翻译本身正确。
@@ -84,10 +84,10 @@ gordan replay build/amount-proof --source examples/proofs/checked_math.gd --bina
 默认不允许外部输入输出。若要验证命令行程序，`--allow-io` 明确假设标准输入输出会成功完成，允许 `print`、`println`、`eprint`、`eprintln`、`read_stdin`、`argc` 和 `arg`。验证器仍检查实参求值，每次读取 `arg(i)` 都要证明 `0 <= i && i < argc()`。输入和命令行参数按任意字节串建模。不同读取可以得到不同内容，这种保守模型可能无法证明多次读取相等的性质。证明不保证外部设备可用、不会阻塞或实际输出了预期文本。
 
 ```sh
-bin/gordan verify examples/proofs/checked_input.gd --allow-io -o build/first-byte
+bin/gordon verify examples/proofs/checked_input.gd --allow-io -o build/first-byte
 printf 'hello' | build/first-byte
-bin/gordan verify examples/proofs/choices.gd -o build/choices --emit-smt build/choices-trace
-bin/gordan replay build/choices-trace --source examples/proofs/choices.gd --binary build/choices
+bin/gordon verify examples/proofs/choices.gd -o build/choices --emit-smt build/choices-trace
+bin/gordon replay build/choices-trace --source examples/proofs/choices.gd --binary build/choices
 ```
 
 `--emit-smt` 创建一个新目录，不覆盖已有目录。其中 `program.json` 是本次验证的类型化树，按函数分开的 `.smt2` 是本次向 Z3 提交的查询。每个查询有注释标出用途与预期答案。证明义务查询寻找反例，`unsat` 表示没有反例。可行性查询检查是否有可达状态，所以 `sat` 也会正常出现。可用同版本的 Z3 命令行重放单个文件，例如 `z3 build/choices-trace/0001-main.smt2`。
@@ -111,7 +111,7 @@ fn main() {
 }
 ```
 
-对这段代码运行 `gordan verify`，会看到 `vec32 write at index=2, length=2`。先看 `length`，数组只有两个位置，编号从 0 开始，所以只能写 `a[0]` 或 `a[1]`。再看 `index`，表达式 `1 + 1` 算出了 2，超出了范围。若想写最后一个元素，这里应写 `a[1] = 13;`。长度为 0 时没有合法下标。
+对这段代码运行 `gordon verify`，会看到 `vec32 write at index=2, length=2`。先看 `length`，数组只有两个位置，编号从 0 开始，所以只能写 `a[0]` 或 `a[1]`。再看 `index`，表达式 `1 + 1` 算出了 2，超出了范围。若想写最后一个元素，这里应写 `a[1] = 13;`。长度为 0 时没有合法下标。
 
 `read` 表示读，`write` 表示写。`str` 和 `buf` 的长度和下标按字节计，`vec32`、`vec` 和 `vecf` 按元素计。若先把 `-1` 写入上例的 `a[0]`，再用 `a[0]` 作下标，报告会显示 `index=4294967295`，因为 `vec32` 只保留低 32 位，读出时按无符号数解释。越界位置没有可报告的元素值。
 
@@ -121,11 +121,11 @@ fn main() {
 
 ## 算术、分支与调用
 
-[`extern "C" fn`](extern.md) 只有签名。它的返回值、对数组的写入和终止性都没有 Gordan 实现可供检查。验证器拒绝将它作为根或已选根的依赖，`--allow-io` 不会放宽此限制。程序里有外部调用时仍可用 `--function` 单独证明独立的计算函数。
+[`extern "C" fn`](extern.md) 只有签名。它的返回值、对数组的写入和终止性都没有 Gordon 实现可供检查。验证器拒绝将它作为根或已选根的依赖，`--allow-io` 不会放宽此限制。程序里有外部调用时仍可用 `--function` 单独证明独立的计算函数。
 
 `i64` 和 `u64` 都用 64 位位向量建模。加减乘和取负按模 2⁶⁴ 回绕，移位量只取低 6 位。`i64` 的比较、除余和右移采用有符号语义，除法向零截断，最小整数除以 −1 得到原值，余数为 0。`u64` 使用无符号比较、除余和逻辑右移，反例按非负十进制显示。`i64(x)` 与 `u64(x)` 都保留全部位。`/` 与 `%` 都必须证明除数非零，契约中的运算也遵循此规则。检查多个 `requires` 时，只有前面的条件可以保护后面的计算。
 
-[位计数与重排](language.md#位计数与重排)采用[逐位定义](../tools/gordan/verify/bitops.py)。例如 `count_ones` 将 64 个单独的位逐层扩宽后相加。验证器可以用这个定义检查不同平台的代码都应满足的性质。在仓库根目录运行 `gordan verify examples/proofs/bitops.gd --total`，可证明所有 64 位输入的置位数都不超过其有效位宽，按字节翻转位序两次会恢复原输入，左右旋转同一距离也可还原输入。证明覆盖源程序语义，机器指令另做差分测试。
+[位计数与重排](language.md#位计数与重排)采用[逐位定义](../tools/gordon/verify/bitops.py)。例如 `count_ones` 将 64 个单独的位逐层扩宽后相加。验证器可以用这个定义检查不同平台的代码都应满足的性质。在仓库根目录运行 `gordon verify examples/proofs/bitops.gd --total`，可证明所有 64 位输入的置位数都不超过其有效位宽，按字节翻转位序两次会恢复原输入，左右旋转同一距离也可还原输入。证明覆盖源程序语义，机器指令另做差分测试。
 
 [包头示例](../examples/proofs/packet.gd)的 `unpack` 对任意 64 位输入证明三个字段不越界，并能重组为原值。`roundtrip` 证明另一个方向，任意符合位宽约束的字段打包再解包都能还原。删掉 `sequence` 上的掩码会破坏第一个结论。
 
@@ -172,13 +172,13 @@ fn first(xs: vec) -> i64
 [颜色通道示例](../examples/proofs/color.gd)把任意读数限制到 0 到 1，再映射到一个字节。验证覆盖任意浮点输入，包括缺失读数 NaN。执行结果为三行 `0`、`128` 和 `255`。
 
 ```sh
-bin/gordan verify examples/proofs/color.gd --total --allow-io --erase-contracts -o build/color
+bin/gordon verify examples/proofs/color.gd --total --allow-io --erase-contracts -o build/color
 build/color
 ```
 
-[传感器校正](../examples/proofs/affine.gd)把数组中的每个读数乘以比例，再加上偏置。两个循环不变式分别描述已校正的前缀和仍与入口时相同的后缀。契约比较每个结果的原始位，适用于任意长度和所有浮点位模式。可以用 `bin/gordan verify examples/proofs/affine.gd --total` 复现。只把函数体中的 `+ bias` 改成 `- bias`，验证器会报告无法保持前缀不变式。
+[传感器校正](../examples/proofs/affine.gd)把数组中的每个读数乘以比例，再加上偏置。两个循环不变式分别描述已校正的前缀和仍与入口时相同的后缀。契约比较每个结果的原始位，适用于任意长度和所有浮点位模式。可以用 `bin/gordon verify examples/proofs/affine.gd --total` 复现。只把函数体中的 `+ bias` 改成 `- bias`，验证器会报告无法保持前缀不变式。
 
-对带量词的目标，验证器可以先把每种浮点算术视为输入位到输出位的任意函数，只使用相同输入产生相同输出这一条性质。若放宽后的条件仍无反例，结论对具体的 IEEE 运算也成立。反例必须经精确的浮点语义确认。仅在证明区间被有限展开完全覆盖后，才可用该展开证明目标。参见[浮点编码](../tools/gordan/verify/floats.py)和[求解过程](../tools/gordan/verify/solver.py)。
+对带量词的目标，验证器可以先把每种浮点算术视为输入位到输出位的任意函数，只使用相同输入产生相同输出这一条性质。若放宽后的条件仍无反例，结论对具体的 IEEE 运算也成立。反例必须经精确的浮点语义确认。仅在证明区间被有限展开完全覆盖后，才可用该展开证明目标。参见[浮点编码](../tools/gordon/verify/floats.py)和[求解过程](../tools/gordon/verify/solver.py)。
 
 静态验证尚不建模 `parse_float` 和 `str_float` 的十进制转换。启用 `--allow-io` 可输出浮点数，证明不保证写出的文本格式。
 
@@ -186,7 +186,7 @@ build/color
 
 `ghost` 标明条件只参与静态验证。比如[标准库二分查找](../std/src/vec.gd)需要一个已排序的向量，但在每次查询前检查所有元素会使查询变慢。它用以下前置条件描述输入。
 
-```gordan
+```gordon
 ghost requires forall(i in 0..len(values), forall(j in i..len(values), values[i] <= values[j]));
 ```
 
@@ -194,7 +194,7 @@ ghost requires forall(i in 0..len(values), forall(j in i..len(values), values[i]
 
 `ghost ensures` 在正常返回处证明，`ghost invariant` 在第一次进入及每条回边上证明。函数体内还可以用 `ghost let` 记住某一时刻的值，用 `ghost assert` 证明中间结论。下面摘自[库存调拨](../examples/proofs/transfer.gd)。函数在两个不同货位间移动库存，最后检查总量保持不变。
 
-```gordan
+```gordon
 ghost let total = checked_add(stock[source], stock[target]);
 stock[source] = checked_sub(stock[source], units);
 ghost assert(stock[target] == old(stock)[target]);
@@ -202,7 +202,7 @@ stock[target] = checked_add(stock[target], units);
 ghost assert(checked_add(stock[source], stock[target]) == total);
 ```
 
-`total` 记录执行到声明时的和。`old(stock)` 始终指函数入口处的内容。两者在循环里也有这个区别。验证器要证明每次下标访问合法、显式检查的算术没有溢出、断言在所有到达该行的路径上成立。证明成功后，后文可以使用这个结论。可用 `gordan verify examples/proofs/transfer.gd --total` 检查完整例子。
+`total` 记录执行到声明时的和。`old(stock)` 始终指函数入口处的内容。两者在循环里也有这个区别。验证器要证明每次下标访问合法、显式检查的算术没有溢出、断言在所有到达该行的路径上成立。证明成功后，后文可以使用这个结论。可用 `gordon verify examples/proofs/transfer.gd --total` 检查完整例子。
 
 `ghost let` 使用普通 `let` 的作用域和命名规则。绑定可以保存标量、字符串和不含可变数组的结构体或枚举。可以读取数组元素，不能把数组引用本身存入绑定。绑定只在后续可见的 `ghost` 表达式中使用，不能影响普通条件、断言、返回值或其他运行时行为。`ghost` 表达式和普通契约有相同的纯度、类型和访问安全要求，不能用 `ghost` 修饰 `modifies`、`decreases` 或可变声明。
 
@@ -214,7 +214,7 @@ ghost assert(checked_add(stock[source], stock[target]) == total);
 
 ## 泛型函数
 
-验证以[具体实例](language.md#泛型)为单位。`gordan verify examples/generics --total --allow-io` 的报告会分别列出 `demo::value_or[str]` 和 `demo::value_or[demo::Pair[str,i64]]`。用 `--function demo::value_or` 会检查本次编译生成的这两个实例及其调用的函数。若指定的模板没有实例，此命令会报错。未实例化的模板不会产生证明。要检查一个特定组合，可用 `--function 'demo::flip[str,i64]'`。`--emit-smt` 记录具体的参数和返回类型，`replay` 不需要重新实例化源码。
+验证以[具体实例](language.md#泛型)为单位。`gordon verify examples/generics --total --allow-io` 的报告会分别列出 `demo::value_or[str]` 和 `demo::value_or[demo::Pair[str,i64]]`。用 `--function demo::value_or` 会检查本次编译生成的这两个实例及其调用的函数。若指定的模板没有实例，此命令会报错。未实例化的模板不会产生证明。要检查一个特定组合，可用 `--function 'demo::flip[str,i64]'`。`--emit-smt` 记录具体的参数和返回类型，`replay` 不需要重新实例化源码。
 
 ## 结构体、枚举与区域
 
@@ -337,15 +337,15 @@ fn transfer(n: i64) -> i64
 [行数统计](../examples/proofs/line_count.gd)证明了任意输入上读取下标有效、结果介于零和字节数之间，并且结果恰好等于 LF 的个数。循环不变式 `lines == count_if(k in 0..i, data[k] == '\n')` 描述已检查的前缀。把递增语句改为 `lines = 1;` 再验证，就会得到不变式无法保持的反例。
 
 ```sh
-bin/gordan verify examples/proofs/line_count.gd --allow-io --total \
+bin/gordon verify examples/proofs/line_count.gd --allow-io --total \
     --erase-contracts -o build/lines --emit-smt build/lines-proof
 printf 'a\nb\n' | build/lines
-bin/gordan replay build/lines-proof --binary build/lines
+bin/gordon replay build/lines-proof --binary build/lines
 ```
 
 普通构建保留前缀检查，长输入可能需要反复扫描。通过证明并显式去除契约后，循环外只剩总长度查询或标量结果，编译器就能按块读取。若程序本身还在其他位置读取内容，编译器会保留完整输入。
 
-[计数模型](../tools/gordan/verify/counts.py)使用 64 位前缀和。对同一条件和相同的外部变量值，每个被访问的下标 `j` 都满足 `P[j+1] = P[j] + (条件成立时为 1，否则为 0)`。非空区间上的结果为 `P[hi] - P[lo]`，空区间为零。这一等式按 64 位回绕运算，区间顺序仍按有符号整数判断。修改数组或捕获的值后，验证器会区分不同版本。
+[计数模型](../tools/gordon/verify/counts.py)使用 64 位前缀和。对同一条件和相同的外部变量值，每个被访问的下标 `j` 都满足 `P[j+1] = P[j] + (条件成立时为 1，否则为 0)`。非空区间上的结果为 `P[hi] - P[lo]`，空区间为零。这一等式按 64 位回绕运算，区间顺序仍按有符号整数判断。修改数组或捕获的值后，验证器会区分不同版本。
 
 单层 `forall` 或 `exists` 的条件可以使用 `count_if`。例如 `forall(b in 0..len(bins), bins[b] == count_if(j in 0..i, a[j] == b))` 表示每个桶都等于已处理前缀中该值的出现次数。前缀函数以捕获值为参数，同一条件在同一数组版本上可以按桶取值。路径条件、计数上下界和递推约束都随外层下标重新绑定。即使外层是 `exists`，每个候选下标上的计数也必须正确。若计数条件仅比较下标和一个与该下标无关的值，验证器可以直接计算区间中小于、等于或大于该值的元素个数。
 
@@ -358,13 +358,13 @@ bin/gordan replay build/lines-proof --binary build/lines
 [带初值求和](../examples/proofs/sum.gd)把循环处理到的前缀和 `fold_left` 联系起来。每次迭代前，变量 `sum` 都等于从 `seed` 开始依次加上前 `i` 项的结果。退出时，前缀覆盖整个向量。把循环里的加号改成减号，可以得到不变式无法保持的反例。
 
 ```sh
-bin/gordan verify examples/proofs/sum.gd --total --erase-contracts \
+bin/gordon verify examples/proofs/sum.gd --total --erase-contracts \
     -o build/sum --emit-smt build/sum-proof
 build/sum
-bin/gordan replay build/sum-proof --binary build/sum
+bin/gordon replay build/sum-proof --binary build/sum
 ```
 
-[顺序累积模型](../tools/gordan/verify/counts.py)令 `P[lo] = seed`，对 `lo <= j < hi` 约束 `P[j+1] = step(j, P[j])`。非空区间返回 `P[hi]`，否则返回初值。每个前缀的类型取自初值。`i64` 和 `u64` 的普通加法都按 64 位回绕，比较和除法保留各自的符号规则。`f64` 按下标顺序逐步舍入，`bool` 也要计算每一步。即使下标和累积变量换名，只要初值、起点、单步规则及其捕获的值相同，就能引用相同的前缀。
+[顺序累积模型](../tools/gordon/verify/counts.py)令 `P[lo] = seed`，对 `lo <= j < hi` 约束 `P[j+1] = step(j, P[j])`。非空区间返回 `P[hi]`，否则返回初值。每个前缀的类型取自初值。`i64` 和 `u64` 的普通加法都按 64 位回绕，比较和除法保留各自的符号规则。`f64` 按下标顺序逐步舍入，`bool` 也要计算每一步。即使下标和累积变量换名，只要初值、起点、单步规则及其捕获的值相同，就能引用相同的前缀。
 
 验证器采用保守的安全条件。它检查范围内的每个下标和该类型的任意累积值，所以仅靠累积过程保证除数非零或下标合法时，程序可能无法通过验证。单步表达式或其他量词的条件中不能再嵌套计数或累积，这一限制同样适用于展开后的纯函数。空区间仍然需要证明初值的求值安全。
 
@@ -375,7 +375,7 @@ bin/gordan replay build/sum-proof --binary build/sum
 [判断奇偶](../examples/proofs/mutual.gd)中，`even(n)` 调用 `odd(n - 1)`，`odd(n)` 又调用 `even(n - 1)`。两者从 0 开始分别给出基例，每条边都严格下降。以下命令只选择了一个入口，验证仍会检查两个函数。
 
 ```sh
-gordan verify examples/proofs/mutual.gd --function even --total
+gordon verify examples/proofs/mutual.gd --function even --total
 ```
 
 递归环内的函数可以使用不同的表达式，但必须能在同一非负整数尺度上比较。缺少度量时，验证器拒绝该组。把示例中的 `odd(n - 1)` 改成 `odd(n)`，即使另一条边继续下降，这条边也会因度量相等而出现反例。保留契约的程序在运行到这一步时会报告 `function decreases` 错误。
@@ -387,11 +387,11 @@ gordan verify examples/proofs/mutual.gd --function even --total
 [负例](../examples/proofs/counterexamples.gd) 中每个函数都是独立的失败用例。以下命令都应返回非零状态。
 
 ```sh
-bin/gordan verify examples/proofs/counterexamples.gd --function overflow
-bin/gordan verify examples/proofs/counterexamples.gd --function unsafe_division
-bin/gordan verify examples/proofs/counterexamples.gd --function overshoot
-bin/gordan verify examples/proofs/counterexamples.gd --function stalled
-bin/gordan verify examples/proofs/counterexamples.gd --function impossible
+bin/gordon verify examples/proofs/counterexamples.gd --function overflow
+bin/gordon verify examples/proofs/counterexamples.gd --function unsafe_division
+bin/gordon verify examples/proofs/counterexamples.gd --function overshoot
+bin/gordon verify examples/proofs/counterexamples.gd --function stalled
+bin/gordon verify examples/proofs/counterexamples.gd --function impossible
 ```
 
 `overflow` 在 `x = 9223372036854775807` 时回绕，`unsafe_division` 在 `d = 0` 时会触发运行时错误。`overshoot` 每次加 2，无法保持上界。`stalled` 在 1 处反复执行 `continue`，度量没有变小。`impossible` 的两个前置条件没有共同解。
