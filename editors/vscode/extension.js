@@ -7,6 +7,8 @@ const vscode = require("vscode");
 const { LanguageClient } = require("vscode-languageclient/node");
 
 const ERROR_LINE = /^(.+?):(\d+):(\d+): error: (.+)$/;
+const MANIFEST_FILES = ["gordon.toml", "gordan.toml"];
+const PROJECT_FILES = [...MANIFEST_FILES, "gordon.lock", "gordan.lock"];
 
 let client;
 let latestTaskRun = 0;
@@ -127,7 +129,7 @@ async function publishTaskDiagnostics(records, diagnostics, isCurrent) {
         if (!isCurrent()) return;
         const range = diagnosticRange(lines, record.line, record.column);
         const item = new vscode.Diagnostic(range, record.message, vscode.DiagnosticSeverity.Error);
-        item.source = "gordan";
+        item.source = "gordon";
         let list = grouped.get(record.filePath);
         if (!list) {
             list = [];
@@ -217,7 +219,7 @@ function createTaskTerminal(command, args, cwd, diagnostics) {
                 });
             } catch (error) {
                 closed = true;
-                writeEmitter.fire(`Gordan: ${error.message}\r\n`);
+                writeEmitter.fire(`Gordon: ${error.message}\r\n`);
                 finish(1);
                 return;
             }
@@ -229,7 +231,7 @@ function createTaskTerminal(command, args, cwd, diagnostics) {
                 closed = true;
                 activeTasks.delete(child);
                 clearKillTimer();
-                if (!finished) writeEmitter.fire(`Gordan: ${error.message}\r\n`);
+                if (!finished) writeEmitter.fire(`Gordon: ${error.message}\r\n`);
                 finish(1);
             });
             child.on("close", async code => {
@@ -290,12 +292,12 @@ function createTask(command, definition, scope, name, diagnostics, cwd = definit
         }
         return createTaskTerminal(command, definition.args, cwd, diagnostics);
     });
-    return new vscode.Task(definition, scope, name, "Gordan", execution, []);
+    return new vscode.Task(definition, scope, name, "Gordon", execution, []);
 }
 
-function resolveGordanTask(command, task, diagnostics) {
+function resolveGordonTask(command, task, diagnostics) {
     const def = task.definition;
-    if (def.type !== "gordan" || !Array.isArray(def.args) ||
+    if (def.type !== "gordon" || !Array.isArray(def.args) ||
         !def.args.every(arg => typeof arg === "string") ||
         (def.cwd !== undefined && typeof def.cwd !== "string")) {
         return undefined;
@@ -312,11 +314,13 @@ function resolveGordanTask(command, task, diagnostics) {
 async function findProject(folder, document) {
     let dir = document ? vscode.Uri.joinPath(document.uri, "..") : folder.uri;
     for (;;) {
-        try {
-            const manifest = await vscode.workspace.fs.stat(vscode.Uri.joinPath(dir, "gordan.toml"));
-            if (manifest.type & vscode.FileType.File) return dir.fsPath;
-        } catch (error) {
-            if (error.code !== "FileNotFound") throw error;
+        for (const name of MANIFEST_FILES) {
+            try {
+                const manifest = await vscode.workspace.fs.stat(vscode.Uri.joinPath(dir, name));
+                if (manifest.type & vscode.FileType.File) return dir.fsPath;
+            } catch (error) {
+                if (error.code !== "FileNotFound") throw error;
+            }
         }
         if (dir.fsPath === folder.uri.fsPath || dir.path === "/") return;
         dir = vscode.Uri.joinPath(dir, "..");
@@ -328,8 +332,8 @@ async function runTask(command, action, diagnostics) {
     const document = editor?.document;
     const fromSource = action === "verifyFile" || action === "verifyFunction";
     if ((document && document.uri.scheme !== "file") ||
-        (fromSource && document?.languageId !== "gordan")) {
-        throw new Error("Open a saved Gordan source file first.");
+        (fromSource && document?.languageId !== "gordon")) {
+        throw new Error("Open a saved Gordon source file first.");
     }
 
     const folders = vscode.workspace.workspaceFolders;
@@ -340,7 +344,7 @@ async function runTask(command, action, diagnostics) {
     }
     const project = folder && action !== "verifyFile" ? await findProject(folder, document) : undefined;
     if (!fromSource && !project) {
-        throw new Error("Open a file in a workspace project containing gordan.toml.");
+        throw new Error("Open a file in a workspace project containing gordon.toml.");
     }
 
     // Project verification includes src/ and dependencies, but not tests/ or benches/.
@@ -353,7 +357,7 @@ async function runTask(command, action, diagnostics) {
         const cursor = editor.selection.active;
         const symbols = await vscode.commands.executeCommand("vscode.executeDocumentSymbolProvider", document.uri);
         const fn = symbols?.find(s => s.kind === vscode.SymbolKind.Function && s.range.contains(cursor));
-        if (!fn) throw new Error("Place the cursor inside a Gordan function.");
+        if (!fn) throw new Error("Place the cursor inside a Gordon function.");
         name = fn.name;
         args.push("--function", fn.name);
     }
@@ -362,42 +366,42 @@ async function runTask(command, action, diagnostics) {
         if (!doc.isDirty) return false;
         if (singleFile) return doc === document;
         return doc.fileName.startsWith(project + path.sep) &&
-            (doc.fileName.endsWith(".gd") || ["gordan.toml", "gordan.lock"].includes(path.basename(doc.fileName)));
+            (doc.fileName.endsWith(".gd") || PROJECT_FILES.includes(path.basename(doc.fileName)));
     });
-    if (dirty) throw new Error(`Save ${vscode.workspace.asRelativePath(dirty.uri)} before running Gordan.`);
+    if (dirty) throw new Error(`Save ${vscode.workspace.asRelativePath(dirty.uri)} before running Gordon.`);
 
     // In an empty window VS Code only allows tasks to start in the user's home directory.
     const cwd = singleFile ? folder?.uri.fsPath ?? os.homedir() : project;
-    const task = createTask(command, { type: "gordan", args, cwd }, folder ?? vscode.TaskScope.Workspace,
+    const task = createTask(command, { type: "gordon", args, cwd }, folder ?? vscode.TaskScope.Workspace,
         `${args[0]} ${name}`, diagnostics, cwd);
     await vscode.tasks.executeTask(task);
 }
 
 async function activate(context) {
     if (!vscode.workspace.isTrusted) return;
-    const config = vscode.workspace.getConfiguration("gordan");
-    const command = config.get("path", "gordan");
-    const diagnostics = vscode.languages.createDiagnosticCollection("gordan-task");
-    const files = vscode.workspace.createFileSystemWatcher("**/{*.gd,gordan.toml}");
+    const config = vscode.workspace.getConfiguration("gordon");
+    const command = config.get("path", "gordon");
+    const diagnostics = vscode.languages.createDiagnosticCollection("gordon-task");
+    const files = vscode.workspace.createFileSystemWatcher("**/{*.gd,gordon.toml,gordan.toml}");
     context.subscriptions.push(diagnostics, files);
-    client = new LanguageClient("gordan", "Gordan", { command, args: ["lsp"] }, {
-        documentSelector: [{ scheme: "file", language: "gordan" }],
+    client = new LanguageClient("gordon", "Gordon", { command, args: ["lsp"] }, {
+        documentSelector: [{ scheme: "file", language: "gordon" }],
         initializationOptions: { lint: config.get("lint", "on") },
-        synchronize: { fileEvents: files, configurationSection: "gordan.lint" },
+        synchronize: { fileEvents: files, configurationSection: "gordon.lint" },
     });
     await client.start();
 
-    context.subscriptions.push(vscode.tasks.registerTaskProvider("gordan", {
+    context.subscriptions.push(vscode.tasks.registerTaskProvider("gordon", {
         provideTasks: () => [],
-        resolveTask: task => resolveGordanTask(command, task, diagnostics),
+        resolveTask: task => resolveGordonTask(command, task, diagnostics),
     }));
 
     for (const action of ["verifyFile", "verifyFunction", "verifyProject", "build", "test"]) {
-        context.subscriptions.push(vscode.commands.registerCommand(`gordan.${action}`, async () => {
+        context.subscriptions.push(vscode.commands.registerCommand(`gordon.${action}`, async () => {
             try {
                 await runTask(command, action, diagnostics);
             } catch (error) {
-                vscode.window.showErrorMessage(`Gordan: ${error.message}`);
+                vscode.window.showErrorMessage(`Gordon: ${error.message}`);
             }
         }));
     }

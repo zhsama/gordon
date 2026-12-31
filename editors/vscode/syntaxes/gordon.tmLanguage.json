@@ -1,6 +1,6 @@
 {
-  "name": "Gordan",
-  "scopeName": "source.gordan",
+  "name": "Gordon",
+  "scopeName": "source.gordon",
   "patterns": [
     {
       "comment": "Only the file prefix admits imports. Elsewhere use and as are ordinary names.",
@@ -10,16 +10,16 @@
         { "include": "#comment" },
         {
           "begin": "\\buse\\b",
-          "beginCaptures": { "0": { "name": "keyword.control.import.gordan" } },
+          "beginCaptures": { "0": { "name": "keyword.control.import.gordon" } },
           "end": ";|(?=\\S)(?!//|as\\b|[a-zA-Z_][a-zA-Z_0-9]*::)",
           "patterns": [
             { "include": "#comment" },
-            { "name": "entity.name.namespace.gordan", "match": "[a-zA-Z_][a-zA-Z_0-9]*(?:::[a-zA-Z_][a-zA-Z_0-9]*)+" },
+            { "name": "entity.name.namespace.gordon", "match": "[a-zA-Z_][a-zA-Z_0-9]*(?:::[a-zA-Z_][a-zA-Z_0-9]*)+" },
             {
               "begin": "\\bas\\b",
-              "beginCaptures": { "0": { "name": "keyword.control.import.gordan" } },
+              "beginCaptures": { "0": { "name": "keyword.control.import.gordon" } },
               "end": "(?=;|\\b(?:extern|pure|fn|struct|enum|const|var)\\b)|([a-zA-Z_][a-zA-Z_0-9]*)",
-              "endCaptures": { "1": { "name": "entity.name.alias.gordan" } },
+              "endCaptures": { "1": { "name": "entity.name.alias.gordon" } },
               "patterns": [{ "include": "#comment" }]
             }
           ]
@@ -28,20 +28,20 @@
     },
     { "include": "#comment" },
     {
-      "name": "string.quoted.double.gordan",
+      "name": "string.quoted.double.gordon",
       "begin": "\"", "end": "\"|$",
       "patterns": [{ "include": "#escapes" }]
     },
     {
-      "name": "string.quoted.single.gordan",
+      "name": "string.quoted.single.gordon",
       "begin": "'", "end": "'|$",
       "patterns": [{ "include": "#escapes" }]
     },
     {
       "begin": "\\b(fn)\\s+([a-zA-Z_][a-zA-Z_0-9]*(?:::[a-zA-Z_][a-zA-Z_0-9]*)*)",
       "beginCaptures": {
-        "1": { "name": "storage.type.function.gordan" },
-        "2": { "name": "entity.name.function.gordan" }
+        "1": { "name": "storage.type.function.gordon" },
+        "2": { "name": "entity.name.function.gordon" }
       },
       "end": "(?=[^\\s\\[/])",
       "patterns": [{ "include": "#comment" }, { "include": "#type-parameters" }]
@@ -49,8 +49,8 @@
     {
       "begin": "\\b(struct)\\s+([a-zA-Z_][a-zA-Z_0-9]*(?:::[a-zA-Z_][a-zA-Z_0-9]*)*)",
       "beginCaptures": {
-        "1": { "name": "storage.type.struct.gordan" },
-        "2": { "name": "entity.name.type.struct.gordan" }
+        "1": { "name": "storage.type.struct.gordon" },
+        "2": { "name": "entity.name.type.struct.gordon" }
       },
       "end": "(?=[^\\s\\[/])",
       "patterns": [{ "include": "#comment" }, { "include": "#type-parameters" }]
@@ -58,8 +58,8 @@
     {
       "begin": "\\b(enum)\\s+([a-zA-Z_][a-zA-Z_0-9]*(?:::[a-zA-Z_][a-zA-Z_0-9]*)*)",
       "beginCaptures": {
-        "1": { "name": "storage.type.enum.gordan" },
-        "2": { "name": "entity.name.type.enum.gordan" }
+        "1": { "name": "storage.type.enum.gordon" },
+        "2": { "name": "entity.name.type.enum.gordon" }
       },
       "end": "\\}",
       "patterns": [
@@ -69,12 +69,12 @@
           "begin": "\\(", "end": "\\)",
           "patterns": [{ "include": "#types" }]
         },
-        { "name": "constant.other.enum.gordan", "match": "[a-zA-Z_][a-zA-Z_0-9]*(?:::[a-zA-Z_][a-zA-Z_0-9]*)*" }
+        { "name": "constant.other.enum.gordon", "match": "[a-zA-Z_][a-zA-Z_0-9]*(?:::[a-zA-Z_][a-zA-Z_0-9]*)*" }
       ]
     },
     {
       "begin": "(?<!:):(?!:)|(->)",
-      "beginCaptures": { "1": { "name": "keyword.operator.gordan" } },
+      "beginCaptures": { "1": { "name": "keyword.operator.gordon" } },
       "end": "(?=[,;)=}{]|\\b(?:ghost|requires|ensures|modifies|extern|pure|fn|struct|enum)\\b(?!::))",
       "patterns": [{ "include": "#types" }]
     },
@@ -82,80 +82,80 @@
       "comment": "Balance nested type arguments before '(' so an index containing a generic call stays an index.",
       "match": "\\b([a-zA-Z_][a-zA-Z_0-9]*(?:::[a-zA-Z_][a-zA-Z_0-9]*)*)\\s*(\\[(?:[a-zA-Z_0-9:,\\s]++|\\g<2>)+\\])(?=\\s*\\()",
       "captures": {
-        "1": { "name": "entity.name.function.call.gordan" },
+        "1": { "name": "entity.name.function.call.gordon" },
         "2": { "patterns": [{ "include": "#types" }] }
       }
     },
     {
       "match": "\\b(if|while)\\s+(let)\\s+([a-zA-Z_][a-zA-Z_0-9]*(?:::[a-zA-Z_][a-zA-Z_0-9]*)*)(?=\\s*=)",
       "captures": {
-        "1": { "name": "keyword.control.gordan" },
-        "2": { "name": "storage.modifier.gordan" },
-        "3": { "name": "constant.other.enum.gordan" }
+        "1": { "name": "keyword.control.gordon" },
+        "2": { "name": "storage.modifier.gordon" },
+        "3": { "name": "constant.other.enum.gordon" }
       }
     },
     {
       "comment": "A payload pattern follows let or precedes a match arrow.",
       "begin": "\\b(?:(let)\\s+|(?=[\\w:]+\\s*\\([\\w\\s,]*\\)\\s*=>))([a-zA-Z_][a-zA-Z_0-9]*(?:::[a-zA-Z_][a-zA-Z_0-9]*)*)\\s*\\(",
       "beginCaptures": {
-        "1": { "name": "storage.modifier.gordan" },
-        "2": { "name": "constant.other.enum.gordan" }
+        "1": { "name": "storage.modifier.gordon" },
+        "2": { "name": "constant.other.enum.gordon" }
       },
       "end": "\\)",
       "patterns": [
         { "include": "#comment" },
-        { "name": "constant.language.gordan", "match": "\\b_\\b" },
-        { "name": "variable.parameter.gordan", "match": "[a-zA-Z_][a-zA-Z_0-9]*" }
+        { "name": "constant.language.gordon", "match": "\\b_\\b" },
+        { "name": "variable.parameter.gordon", "match": "[a-zA-Z_][a-zA-Z_0-9]*" }
       ]
     },
-    { "name": "constant.other.enum.gordan", "match": "\\b[a-zA-Z_][a-zA-Z_0-9]*(?:::[a-zA-Z_][a-zA-Z_0-9]*)*(?=\\s*=>)" },
+    { "name": "constant.other.enum.gordon", "match": "\\b[a-zA-Z_][a-zA-Z_0-9]*(?:::[a-zA-Z_][a-zA-Z_0-9]*)*(?=\\s*=>)" },
     {
       "match": "\\b(for)\\s+([a-zA-Z_][a-zA-Z_0-9]*)",
       "captures": {
-        "1": { "name": "keyword.control.gordan" },
-        "2": { "name": "variable.other.readonly.gordan" }
+        "1": { "name": "keyword.control.gordon" },
+        "2": { "name": "variable.other.readonly.gordon" }
       }
     },
-    { "name": "storage.modifier.gordan", "match": "(?<!::)\\b(?:let|const|var|extern|pure)\\b(?!::)" },
-    { "name": "keyword.control.gordan", "match": "\\b(?:if|else|while|break|continue|return|arena|match|for|in)\\b" },
+    { "name": "storage.modifier.gordon", "match": "(?<!::)\\b(?:let|const|var|extern|pure)\\b(?!::)" },
+    { "name": "keyword.control.gordon", "match": "\\b(?:if|else|while|break|continue|return|arena|match|for|in)\\b" },
     {
       "begin": "(?<!::)\\bghost\\b(?!::)",
-      "beginCaptures": { "0": { "name": "keyword.other.contract.gordan" } },
+      "beginCaptures": { "0": { "name": "keyword.other.contract.gordon" } },
       "end": "\\b(assert)\\b(?!::)|(?=\\S)(?!//)",
-      "endCaptures": { "1": { "name": "keyword.other.contract.gordan" } },
+      "endCaptures": { "1": { "name": "keyword.other.contract.gordon" } },
       "patterns": [{ "include": "#comment" }]
     },
-    { "name": "keyword.other.contract.gordan", "match": "(?<!::)\\b(?:requires|ensures|modifies|invariant|decreases|forall|exists|count_if|fold_left)\\b(?!::)" },
-    { "name": "constant.language.gordan", "match": "\\b(?:true|false|result)\\b" },
-    { "name": "constant.numeric.gordan", "match": "(?<![0-9]\\.)\\b(?:0x[0-9a-fA-F](?:_?[0-9a-fA-F])*(?:u64)?|[0-9](?:_?[0-9])*(?:u64|(?:\\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?))\\b(?!\\.[0-9])" },
+    { "name": "keyword.other.contract.gordon", "match": "(?<!::)\\b(?:requires|ensures|modifies|invariant|decreases|forall|exists|count_if|fold_left)\\b(?!::)" },
+    { "name": "constant.language.gordon", "match": "\\b(?:true|false|result)\\b" },
+    { "name": "constant.numeric.gordon", "match": "(?<![0-9]\\.)\\b(?:0x[0-9a-fA-F](?:_?[0-9a-fA-F])*(?:u64)?|[0-9](?:_?[0-9])*(?:u64|(?:\\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?))\\b(?!\\.[0-9])" },
     {
-      "name": "support.function.builtin.gordan",
+      "name": "support.function.builtin.gordon",
       "match": "(?<!::)\\b(?:e?print(?:ln)?|assert|exit|panic|argc|arg|monotonic_ns|read_file|same_file|read_stdin|write_file|write_exe|buf|vec32|vecf|vec|len|old|permutation|text|slice|concat|u64|i64|str_int|parse_int|str_uint|parse_uint|(?:add|sub|mul)_fits|checked_(?:add|sub|mul)|count_ones|(?:leading|trailing)_zeros|swap_bytes|reverse_bits|rot[lr]|to_f64|to_i64|f64_bits|f64_from_bits|sqrt|str_float|parse_float)\\b(?=\\s*\\()"
     },
-    { "name": "storage.type.gordan", "match": "\\b(?:i64|u64|f64|bool|str|buf|vec32|vecf|vec|void)\\b" },
-    { "name": "entity.name.function.call.gordan", "match": "\\b[a-zA-Z_][a-zA-Z_0-9]*(?:::[a-zA-Z_][a-zA-Z_0-9]*)*(?=\\s*\\()" },
-    { "name": "keyword.operator.gordan", "match": "\\.\\.|[-+*/%<>=!&|~^]+" }
+    { "name": "storage.type.gordon", "match": "\\b(?:i64|u64|f64|bool|str|buf|vec32|vecf|vec|void)\\b" },
+    { "name": "entity.name.function.call.gordon", "match": "\\b[a-zA-Z_][a-zA-Z_0-9]*(?:::[a-zA-Z_][a-zA-Z_0-9]*)*(?=\\s*\\()" },
+    { "name": "keyword.operator.gordon", "match": "\\.\\.|[-+*/%<>=!&|~^]+" }
   ],
   "repository": {
-    "comment": { "name": "comment.line.double-slash.gordan", "match": "//.*$" },
+    "comment": { "name": "comment.line.double-slash.gordon", "match": "//.*$" },
     "type-parameters": {
       "begin": "\\[", "end": "\\]",
       "patterns": [
         { "include": "#comment" },
-        { "name": "entity.name.type.parameter.gordan", "match": "[a-zA-Z_][a-zA-Z_0-9]*" }
+        { "name": "entity.name.type.parameter.gordon", "match": "[a-zA-Z_][a-zA-Z_0-9]*" }
       ]
     },
     "types": {
       "patterns": [
         { "include": "#comment" },
         { "begin": "\\[", "end": "\\]", "patterns": [{ "include": "#types" }] },
-        { "name": "storage.type.gordan", "match": "[a-zA-Z_][a-zA-Z_0-9]*(?:::[a-zA-Z_][a-zA-Z_0-9]*)*" }
+        { "name": "storage.type.gordon", "match": "[a-zA-Z_][a-zA-Z_0-9]*(?:::[a-zA-Z_][a-zA-Z_0-9]*)*" }
       ]
     },
     "escapes": {
       "patterns": [
-        { "name": "constant.character.escape.gordan", "match": "\\\\(?:[ntr0\\\\\"']|x[0-9a-fA-F]{2})" },
-        { "name": "invalid.illegal.escape.gordan", "match": "\\\\." }
+        { "name": "constant.character.escape.gordon", "match": "\\\\(?:[ntr0\\\\\"']|x[0-9a-fA-F]{2})" },
+        { "name": "invalid.illegal.escape.gordon", "match": "\\\\." }
       ]
     }
   }

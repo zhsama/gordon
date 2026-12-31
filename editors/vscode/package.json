@@ -1,8 +1,8 @@
 {
-  "name": "gordan",
-  "displayName": "Gordan",
-  "description": "Gordan syntax highlighting, language support, verification, builds and tests.",
-  "publisher": "gordan",
+  "name": "gordon",
+  "displayName": "Gordon",
+  "description": "Gordon syntax highlighting, language support, verification, builds and tests.",
+  "publisher": "gordon",
   "version": "0.1.0",
   "engines": { "vscode": "^1.91.0" },
   "categories": ["Programming Languages"],
@@ -14,74 +14,74 @@
   "contributes": {
     "languages": [
       {
-        "id": "gordan",
-        "aliases": ["Gordan", "gordan"],
+        "id": "gordon",
+        "aliases": ["Gordon", "gordon"],
         "extensions": [".gd"],
         "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
       {
-        "language": "gordan",
-        "scopeName": "source.gordan",
-        "path": "./syntaxes/gordan.tmLanguage.json"
+        "language": "gordon",
+        "scopeName": "source.gordon",
+        "path": "./syntaxes/gordon.tmLanguage.json"
       }
     ],
     "commands": [
       {
-        "command": "gordan.verifyFile",
-        "category": "Gordan",
+        "command": "gordon.verifyFile",
+        "category": "Gordon",
         "title": "Verify File",
-        "enablement": "editorLangId == gordan && resourceScheme == file"
+        "enablement": "editorLangId == gordon && resourceScheme == file"
       },
       {
-        "command": "gordan.verifyFunction",
-        "category": "Gordan",
+        "command": "gordon.verifyFunction",
+        "category": "Gordon",
         "title": "Verify Current Function",
-        "enablement": "editorLangId == gordan && resourceScheme == file"
+        "enablement": "editorLangId == gordon && resourceScheme == file"
       },
       {
-        "command": "gordan.verifyProject",
-        "category": "Gordan",
+        "command": "gordon.verifyProject",
+        "category": "Gordon",
         "title": "Verify Project",
         "enablement": "workspaceFolderCount > 0"
       },
       {
-        "command": "gordan.build",
-        "category": "Gordan",
+        "command": "gordon.build",
+        "category": "Gordon",
         "title": "Build Project",
         "enablement": "workspaceFolderCount > 0"
       },
       {
-        "command": "gordan.test",
-        "category": "Gordan",
+        "command": "gordon.test",
+        "category": "Gordon",
         "title": "Test Project",
         "enablement": "workspaceFolderCount > 0"
       }
     ],
     "taskDefinitions": [
       {
-        "type": "gordan",
+        "type": "gordon",
         "required": ["args"],
         "properties": {
           "args": {
             "type": "array",
             "items": { "type": "string" },
-            "description": "Arguments passed to the Gordan executable."
+            "description": "Arguments passed to the Gordon executable."
           },
           "cwd": {
             "type": "string",
-            "description": "Working directory for the Gordan command."
+            "description": "Working directory for the Gordon command."
           }
         }
       }
     ],
     "problemMatchers": [
       {
-        "name": "gordan",
-        "label": "Gordan",
-        "owner": "gordan-task",
-        "source": "gordan",
+        "name": "gordon",
+        "label": "Gordon",
+        "owner": "gordon-task",
+        "source": "gordon",
         "fileLocation": "absolute",
         "pattern": {
           "regexp": "^(.+?):(\\d+):(\\d+): error: (.+)$",
@@ -93,24 +93,24 @@
       }
     ],
     "configuration": {
-      "title": "Gordan",
+      "title": "Gordon",
       "properties": {
-        "gordan.lint": {
+        "gordon.lint": {
           "type": "string",
           "default": "on",
           "enum": ["off", "on", "unused"],
           "enumDescriptions": [
             "Only show compiler errors.",
-            "Also warn about likely mistakes, using the same checks as gordan lint.",
-            "Include unread local bindings, as in gordan lint --unused."
+            "Also warn about likely mistakes, using the same checks as gordon lint.",
+            "Include unread local bindings, as in gordon lint --unused."
           ],
-          "description": "Warnings to show for open Gordan files after type checking succeeds."
+          "description": "Warnings to show for open Gordon files after type checking succeeds."
         },
-        "gordan.path": {
+        "gordon.path": {
           "type": "string",
-          "default": "gordan",
+          "default": "gordon",
           "scope": "machine",
-          "description": "Path to the Gordan executable. Reload the window after changing this setting."
+          "description": "Path to the Gordon executable. Reload the window after changing this setting."
         }
       }
     }
