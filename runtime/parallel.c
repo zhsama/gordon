@@ -37,7 +37,7 @@ static void *gd_parallel_run(void *arg) {
 }
 #endif
 
-#ifndef GORDAN_PARALLEL_STATIC
+#ifndef GORDON_PARALLEL_STATIC
 uint64_t gd_reduce(uint64_t start, uint64_t end, const uint64_t *context,
                    gd_reduce_worker worker, uint64_t max_workers, uint64_t grain, uint64_t op);
 #else
@@ -110,7 +110,7 @@ serial:
     return worker(start, end, context);
 }
 
-#ifndef GORDAN_PARALLEL_STATIC
+#ifndef GORDON_PARALLEL_STATIC
 // Saved LLVM modules use a void callback, which cannot be called as a reduction.
 typedef void (*gd_parallel_worker)(uint64_t, uint64_t, const uint64_t *);
 

@@ -13,7 +13,7 @@
 
 #if defined(__i386__)
 #ifndef __SSE2_MATH__
-#error "Gordan requires SSE2 math on 32-bit x86"
+#error "Gordon requires SSE2 math on 32-bit x86"
 #endif
 // i386 normally gives 64-bit fields only four-byte alignment.
 typedef uint64_t G __attribute__((aligned(8)));
@@ -25,14 +25,14 @@ typedef uint64_t G;
     (defined(__linux__) && (defined(__i386__) || defined(__arm__) || \
                            (defined(__riscv) && __riscv_xlen == 32)))
 _Static_assert(CHAR_BIT == 8 && sizeof(uintptr_t) == 4 && sizeof(size_t) == 4,
-               "Gordan requires 32-bit pointers and 8-bit bytes");
+               "Gordon requires 32-bit pointers and 8-bit bytes");
 #else
 _Static_assert(CHAR_BIT == 8 && sizeof(uintptr_t) == 8 && sizeof(size_t) == 8,
-               "Gordan requires a 64-bit target with 8-bit bytes");
+               "Gordon requires a 64-bit target with 8-bit bytes");
 #endif
 _Static_assert(sizeof(double) == 8 && FLT_RADIX == 2 && DBL_MANT_DIG == 53 &&
                DBL_MIN_EXP == -1021 && DBL_MAX_EXP == 1024 && FLT_EVAL_METHOD == 0,
-               "Gordan requires IEEE binary64 without excess precision");
+               "Gordon requires IEEE binary64 without excess precision");
 
 #ifndef G_DIRECT
 static _Noreturn void g_fail(const char *message) {
@@ -145,7 +145,7 @@ typedef struct GBlock {
 
 // The arena advances in 16-byte steps from the end of the block header.
 _Static_assert(_Alignof(G) >= 8 && _Alignof(max_align_t) >= 8 && sizeof(GBlock) % 8 == 0,
-               "Gordan requires 8-byte aligned words");
+               "Gordon requires 8-byte aligned words");
 
 typedef struct {
     GBlock *block;

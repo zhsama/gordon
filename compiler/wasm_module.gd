@@ -222,7 +222,7 @@ fn emit_wasm(f: i64, output: str) {
     if export_count != 0 {
         // Keep the ABI description attached to the exact executable module.
         let section = wm_section(0);
-        let name = "gordan.interface";
+        let name = "gordon.interface";
         emit_uleb(len(name));
         append(name);
         append(manifest);

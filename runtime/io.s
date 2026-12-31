@@ -486,7 +486,7 @@ rt_write_exe:
 2:  mov rsi, rsp
     lea rdi, [rsp + PATH_MAX]
     rep movsb
-    mov rax, 0x2d6e6164726f672e     # ".gordan-"
+    mov rax, 0x2d6e6f64726f672e     # ".gordon-"
     stosq
     mov rbp, rdi
     mov eax, SYS_getpid

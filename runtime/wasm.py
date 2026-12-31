@@ -43,7 +43,7 @@ def build(zig: str, work: Path, names: list[str], library: bool) -> bytes:
     subprocess.run([*cc, "-std=c11", "-Oz", "-ffreestanding", "-fno-stack-protector",
                     *flags, "-c", HERE / "wasm.c", "-o", obj], check=True)
     exports = ["-Wl,--export=" + name for name in names]
-    # Gordan locals use the VM operand and call stacks. Only the runtime
+    # Gordon locals use the VM operand and call stacks. Only the runtime
     # wrappers have addressable C frames in linear memory.
     subprocess.run([*cc, "-nostdlib", "-Wl,-z,stack-size=65536", "-Wl,--no-entry",
                     "-Wl,--export-memory", *exports, "-s", obj, "-o", output], check=True)
@@ -230,7 +230,7 @@ def generate(literal, declarations: bytes) -> list[str]:
 def main():
     import embed
     sys.path.insert(0, str(HERE.parent / "tools"))
-    from gordan.toolchain import ZIG_VERSION, find_zig
+    from gordon.toolchain import ZIG_VERSION, find_zig
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--zig", default=find_zig(), help=f"Zig {ZIG_VERSION} executable")

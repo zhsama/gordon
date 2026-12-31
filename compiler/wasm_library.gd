@@ -45,7 +45,7 @@ fn wm_library_exports() {
     wm_export_symbol("gd_error", wm_handler("error"));
     var i = 0;
     while i < export_count {
-        wm_export_symbol(concat("gordan_", spelling(export_symbols[i])), WL_USER_BASE + i);
+        wm_export_symbol(concat("gordon_", spelling(export_symbols[i])), WL_USER_BASE + i);
         i = i + 1;
     }
 }
@@ -61,7 +61,7 @@ fn wm_manifest() -> str {
         let f = items[export_names[i]];
         append("{\"name\":");
         json_name(val[f]);
-        append(",\"symbol\":\"gordan_");
+        append(",\"symbol\":\"gordon_");
         append(spelling(export_symbols[i]));
         append("\",\"parameters\":[");
         var p = left[f];

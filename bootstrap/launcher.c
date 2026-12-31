@@ -153,7 +153,7 @@ static char *variable(char **env, const char *key) {
     return 0;
 }
 
-#define SCRATCH "gordan-0000000000000000"
+#define SCRATCH "gordon-0000000000000000"
 
 static long make_directory(long parent, char *path, char *name) {
     copy_string(name, SCRATCH);
@@ -162,7 +162,7 @@ static long make_directory(long parent, char *path, char *name) {
         unsigned long bits;
         r = call(getrandom, &bits, sizeof bits, 0);
         if (r != sizeof bits) fail("getrandom", r < 0 ? r : -EIO);
-        for (char *digit = name + sizeof "gordan-" - 1; *digit; digit++) {
+        for (char *digit = name + sizeof "gordon-" - 1; *digit; digit++) {
             *digit = "0123456789abcdef"[bits & 15];
             bits >>= 4;
         }
@@ -449,7 +449,8 @@ static char *absolute_from(const char *path, char *out, char *cwd, long *cwd_len
     for (char *p = out; *p; p++) {
         if (*p != '/') continue;
         if (p[1] == '/') return 0;
-        char *end = after(p, "/target/gordan");
+        char *end = after(p, "/target/gordon");
+        if (!end) end = after(p, "/target/gordan");
         if (end && (!*end || *end == '/')) return 0;
         base = p + 1;
     }
@@ -483,7 +484,8 @@ static void compile_new(char *native, char **files, long nfiles, char *output, c
     struct stat st, old, self_st;
     if (nfiles < 1 || nfiles > MAX_MULTI_FILES || !name || !*name || length(name) > NAME_MAX ||
         equal(name, ".") || equal(name, "..") ||
-        source_arg(dir) || equal(name, "gordan.toml") || equal(name, "gordan.lock") ||
+        source_arg(dir) || equal(name, "gordon.toml") || equal(name, "gordon.lock") ||
+        equal(name, "gordan.toml") || equal(name, "gordan.lock") ||
         !absolute_from(native, exe, cwd, &cwd_len)) return;
     name[-1] = 0;
     char *parent = *dir ? dir : "/";
@@ -825,7 +827,7 @@ static _Noreturn void python(const char *path, char **args, char **env) {
 }
 
 _Noreturn void launch(long argc, char **argv) {
-    char self[PATH_MAX], setting[sizeof "GORDANC=" + PATH_MAX];
+    char self[PATH_MAX], setting[sizeof "GORDONC=" + PATH_MAX];
     long n = call(readlink, "/proc/self/exe", self, sizeof self);
     if (n < 0) fail("/proc/self/exe", n);
     if (n == sizeof self) fail("/proc/self/exe", -ENAMETOOLONG);
@@ -834,11 +836,11 @@ _Noreturn void launch(long argc, char **argv) {
     char **original = argv + argc + 1;
     long count = 0;
     while (original[count]) count++;
-    char *env[count + 2], *native = variable(original, "GORDANC=");
+    char *env[count + 2], *native = variable(original, "GORDONC=");
     for (long i = 0; i < count; i++) env[i] = original[i];
     if (!native) {
-        native = copy_string(setting, "GORDANC=");
-        join(native, self, n, "gordanc");
+        native = copy_string(setting, "GORDONC=");
+        join(native, self, n, "gordonc");
         env[count++] = setting;
     }
     env[count] = 0;

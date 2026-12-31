@@ -42,7 +42,7 @@ fn ll_extern_signature(f: i64, args: vec) {
 }
 
 fn ll_extern_call(f: i64, first: i64) -> i64 {
-    // Mark the import as used without scheduling a Gordan body.
+    // Mark the import as used without scheduling a Gordon body.
     addresses[val[f]] = 1;
     // All source arguments have already been evaluated in order. Lower them
     // before printing the call so aliases share the original array storage.

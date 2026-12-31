@@ -154,7 +154,7 @@ def generate(literal, declarations: bytes) -> list[str]:
 def main() -> None:
     import embed
     sys.path.insert(0, str(HERE.parent / "tools"))
-    from gordan.toolchain import ZIG_VERSION, find_zig
+    from gordon.toolchain import ZIG_VERSION, find_zig
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--zig", default=find_zig(), help=f"Zig {ZIG_VERSION} executable")

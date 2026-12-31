@@ -193,8 +193,8 @@ fn dbg_unit(f: i64) {
     dbg_field(4, 0);  // abbreviation table offset
     byte(dbg_addr);
     byte(1);
-    dbg_string("Gordan 0.1.0");
-    dbg_field(2, 0x8f47);  // vendor range, no standard DW_LANG for Gordan
+    dbg_string("Gordon 0.1.0");
+    dbg_field(2, 0x8f47);  // vendor range, no standard DW_LANG for Gordon
     dbg_string(arg(location(f) >> 48));
     dbg_field(4, 0);  // line program offset
     dbg_field(dbg_addr, dbg_start[0]);

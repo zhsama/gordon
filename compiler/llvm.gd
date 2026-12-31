@@ -1,4 +1,4 @@
-// Internal calls pass each Gordan value as one i64, including raw binary64 bits.
+// Internal calls pass each Gordon value as one i64, including raw binary64 bits.
 // Reserve b1 for the entry jump before assigning SSA names to worker arguments.
 var ll_next: i64 = 1;
 var ll_here: i64 = 0;

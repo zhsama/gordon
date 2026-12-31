@@ -1,6 +1,6 @@
 fn usage(status: i64) {
     eprintln(
-        "usage: gordanc [--check | --dump-ir | --emit-ir] [--lib] [--emit-c | --emit-extern-header | (--emit-c-lib | --emit-wasm-lib) --header PATH --export NAME ... | --emit-llvm | --emit-wasm | --emit-arm64 | --emit-riscv64 | --emit-arm64-elf | --emit-riscv64-elf | --emit-loongarch64-elf | --emit-powerpc64le-elf | --emit-s390x-elf | --emit-i686-elf | --emit-armv7-elf | --emit-riscv32-elf | --emit-arm64-pe | --emit-x86_64-pe | --emit-arm64-macho | --emit-x86_64-macho | --emit-arm64-macos | --emit-arm64-windows | --emit-x86_64 | --emit-x86_64-macos | --emit-x86_64-windows] [--debug] [--scalar | --workers N] [--sse2 | --avx2] [--stats] [--entry NAME | --test-case NAME BASENAME ...] [-o PATH] FILE.gd ..."
+        "usage: gordonc [--check | --dump-ir | --emit-ir] [--lib] [--emit-c | --emit-extern-header | (--emit-c-lib | --emit-wasm-lib) --header PATH --export NAME ... | --emit-llvm | --emit-wasm | --emit-arm64 | --emit-riscv64 | --emit-arm64-elf | --emit-riscv64-elf | --emit-loongarch64-elf | --emit-powerpc64le-elf | --emit-s390x-elf | --emit-i686-elf | --emit-armv7-elf | --emit-riscv32-elf | --emit-arm64-pe | --emit-x86_64-pe | --emit-arm64-macho | --emit-x86_64-macho | --emit-arm64-macos | --emit-arm64-windows | --emit-x86_64 | --emit-x86_64-macos | --emit-x86_64-windows] [--debug] [--scalar | --workers N] [--sse2 | --avx2] [--stats] [--entry NAME | --test-case NAME BASENAME ...] [-o PATH] FILE.gd ..."
     );
     exit(status);
 }
@@ -271,7 +271,7 @@ fn main() -> i64 {
             }
         } else if s == "--version" {
             println(
-                "gordanc 0.1.0 (x86_64-linux ELF, AArch64/RV64/LoongArch64/PowerPC64LE/s390x ELF, i686/ARMv7/RV32 ELF32, x86-64/AArch64 PE32+ and Mach-O, x86-64/AArch64/RV64 assembly, WebAssembly and WASI Preview 1, LLVM IR, C11)"
+                "gordonc 0.1.0 (x86_64-linux ELF, AArch64/RV64/LoongArch64/PowerPC64LE/s390x ELF, i686/ARMv7/RV32 ELF32, x86-64/AArch64 PE32+ and Mach-O, x86-64/AArch64/RV64 assembly, WebAssembly and WASI Preview 1, LLVM IR, C11)"
             );
             return 0;
         } else if s == "--help" || s == "-h" {

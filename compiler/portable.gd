@@ -265,14 +265,14 @@ fn emit_portable(f: i64, output: str) {
         append(RT_LIBRARY);
         byte('\n');
     } else if parallel_loops != 0 {
-        append("/* gordan-parallel-v1 */\n");
+        append("/* gordon-parallel-v1 */\n");
     }
     append(RT_PORTABLE_CORE);
     if export_count == 0 {
         byte('\n');
         append(RT_PORTABLE_IO);
         if parallel_loops != 0 {
-            append("\n#define GORDAN_PARALLEL_STATIC 1\n");
+            append("\n#define GORDON_PARALLEL_STATIC 1\n");
             append(RT_PARALLEL_C);
         }
     }

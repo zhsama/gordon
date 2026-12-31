@@ -1,5 +1,5 @@
-#ifndef GORDAN_REDUCE_H
-#define GORDAN_REDUCE_H
+#ifndef GORDON_REDUCE_H
+#define GORDON_REDUCE_H
 
 #include <stdint.h>
 

@@ -1,4 +1,4 @@
-// An ILP32D Gordan argument is a pair of integer registers, even for raw
+// An ILP32D Gordon argument is a pair of integer registers, even for raw
 // float bits. t0..t2 are scratch, t3..t6 hold two independent expressions.
 // The five local pairs use s2..s11. s0 points to the caller's stack.
 fn rv32_lo(r: i64) -> i64 {

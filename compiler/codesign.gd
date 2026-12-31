@@ -188,7 +188,7 @@ fn macho_uuid(at: i64) {
 }
 
 // Like lld, align the CodeDirectory to 8 bytes and the hashes to 16.
-// The v0x20400 directory is followed by "gordan" padded to 16 bytes.
+// The v0x20400 directory is followed by "gordon" padded to 16 bytes.
 const CS_DIR_OFFSET: i64 = 24;
 const CS_IDENT_OFFSET: i64 = 88;
 const CS_HEADER_SIZE: i64 = CS_DIR_OFFSET + CS_IDENT_OFFSET + 16;
@@ -211,7 +211,7 @@ fn macho_sign(text_size: i64) {
     while offset < dir + CS_IDENT_OFFSET {
         byte(0);
     }
-    append("gordan");
+    append("gordon");
     while offset < limit + CS_HEADER_SIZE {
         byte(0);
     }

@@ -454,7 +454,7 @@ fn emit_assembly(f: i64, output: str, arch: i64, format: i64, direct: bool) {
     asm_data();
     let unit = text(image, offset);
     if parallel_loops != 0 {
-        write_file(output, concat("/* gordan-parallel-v1 */\n", unit));
+        write_file(output, concat("/* gordon-parallel-v1 */\n", unit));
     } else {
         write_file(output, unit);
     }

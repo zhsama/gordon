@@ -54,7 +54,7 @@ fn check_exports() {
         }
         let name = export_symbols[i];
         if seen[name] != 0 {
-            named_error(f, "duplicate export symbol: gordan_", name);
+            named_error(f, "duplicate export symbol: gordon_", name);
         }
         seen[name] = 1;
         // Proof-only assumptions are unlinked before code generation.
@@ -100,7 +100,7 @@ fn c_public_type(t: i64) {
 }
 
 fn c_public_signature(f: i64, symbol: i64) {
-    append("const char *gordan_");
+    append("const char *gordon_");
     append(spelling(symbol));
     byte('(');
     var p = left[f];

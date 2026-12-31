@@ -1,4 +1,4 @@
-// Only the low quadword of each XMM register holds a Gordan value.
+// Only the low quadword of each XMM register holds a Gordon value.
 // Addresses use its low dword, including pointers above 0x7fffffff.
 fn x32_reg(r: i64) -> i64 {
     if r >= 0 && r < 6 {

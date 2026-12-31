@@ -3,7 +3,7 @@
 typedef uint64_t (*GWorker)(uint64_t);
 
 #ifndef G_POOL
-#define GORDAN_PARALLEL_STATIC
+#define GORDON_PARALLEL_STATIC
 #include "parallel.c"
 
 static G g_dispatch(G lo, G hi, const G *context) {

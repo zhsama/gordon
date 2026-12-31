@@ -1,4 +1,4 @@
-// Keep each Gordan word in one VFPv3-D16 register, including raw f64 bits.
+// Keep each Gordon word in one VFPv3-D16 register, including raw f64 bits.
 // Only d8..d15 survive calls. Core registers are scratch between operations.
 fn a32_reg(r: i64) -> i64 {
     if r >= 0 && r < 6 {

@@ -168,7 +168,7 @@ fn ppc64_binary(op: i64, t: i64) {
     } else if op == '^' {
         emit32(0x7c632278);  // xor
     } else if op == T_SHL || op == T_SHR || op == ASM_LSR {
-        // SLD, SRD and SRAD read seven bits of the count. Gordan uses six.
+        // SLD, SRD and SRAD read seven bits of the count. Gordon uses six.
         emit32(0x7084003f);  // andi. r4,r4,63
         emit32(
             if op == T_SHL { 0x7c632036 } else if op == ASM_LSR { 0x7c632436 } else { 0x7c632634 }

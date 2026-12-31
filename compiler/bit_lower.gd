@@ -143,7 +143,7 @@ fn asm_bitop(id: i64) {
     if bit_counting(id) {
         asm_bit_count(id);
     } else if rotation(id) {
-        // Gordan shifts truncate the count to six bits, including -0.
+        // Gordon shifts truncate the count to six bits, including -0.
         asm_move(4, 0);
         asm_move(5, 1);
         asm_binary(if id == B_ROTL { T_SHL } else { ASM_LSR }, U64);

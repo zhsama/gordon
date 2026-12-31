@@ -361,7 +361,7 @@ static inline void g_write_exe(G path, G data) {
     memcpy(temp, name, prefix * sizeof *temp);
     for (unsigned i = 0; i < 32; ++i) {
 #ifdef _WIN32
-        if (swprintf(temp + prefix, 32, L".gordan-%lu", id + i) < 0) break;
+        if (swprintf(temp + prefix, 32, L".gordon-%lu", id + i) < 0) break;
         if (!_wcsicmp(name, temp)) continue;
         GFile file = CreateFileW(temp, GENERIC_WRITE, 0, NULL, CREATE_NEW, 0, NULL);
         if (file == INVALID_HANDLE_VALUE) {
@@ -375,7 +375,7 @@ static inline void g_write_exe(G path, G data) {
         char *limit = digits + sizeof digits;
         char *start = g_decimal(limit, id + i);
         size_t n = (size_t)(limit - start);
-        memcpy(temp + prefix, ".gordan-", 8);
+        memcpy(temp + prefix, ".gordon-", 8);
         memcpy(temp + prefix + 8, start, n);
         temp[prefix + 8 + n] = 0;
         if (!strcmp(name, temp)) continue;

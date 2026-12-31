@@ -120,7 +120,7 @@ static inline void seed_write_exe(seed_str path, seed_str data) {
     memcpy(info->FileName, name, bytes);
     unsigned long id = GetCurrentProcessId();
     for (unsigned i = 0; i < 32; ++i) {
-        if (swprintf(temp + prefix, 32, L".gordan-%lu", id + i) < 0) break;
+        if (swprintf(temp + prefix, 32, L".gordon-%lu", id + i) < 0) break;
         if (!_wcsicmp(name, temp)) continue;
         HANDLE file = CreateFileW(temp, GENERIC_WRITE | DELETE, 0, NULL, CREATE_NEW, 0, NULL);
         if (file == INVALID_HANDLE_VALUE) {

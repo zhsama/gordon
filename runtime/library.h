@@ -3,7 +3,7 @@
 #include <setjmp.h>
 #include <stdlib.h>
 
-#if defined(_WIN32) && defined(GORDAN_SHARED)
+#if defined(_WIN32) && defined(GORDON_SHARED)
 #define G_EXPORT __declspec(dllexport)
 #elif defined(__GNUC__) || defined(__clang__)
 #define G_EXPORT __attribute__((visibility("default")))

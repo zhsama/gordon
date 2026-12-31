@@ -1,4 +1,4 @@
-// Compact signatures avoid imposing the VM's parameter limit on Gordan.
+// Compact signatures avoid imposing the VM's parameter limit on Gordon.
 // In a wide call the callee unpacks all words before releasing the buffer.
 const WM_MAX_PARAMS: i64 = 64;
 var wm_return_label: i64 = 0;

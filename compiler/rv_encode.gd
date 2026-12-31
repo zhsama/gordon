@@ -1,5 +1,5 @@
 // Direct RV32GC and RV64GC encoders use physical register numbers here.
-// Each backend maps Gordan values to one register or a register pair.
+// Each backend maps Gordon values to one register or a register pair.
 const RV_ZERO: i64 = 0;
 const RV_RA: i64 = 1;
 const RV_SP: i64 = 2;

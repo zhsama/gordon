@@ -1,5 +1,5 @@
-#ifndef GORDAN_SEED_H
-#define GORDAN_SEED_H
+#ifndef GORDON_SEED_H
+#define GORDON_SEED_H
 
 #include <float.h>
 #include <math.h>
@@ -15,7 +15,7 @@
 #endif
 
 // Strings may contain NUL and may point inside other immutable strings.
-// All Gordan allocations live until the compiler process exits.
+// All Gordon allocations live until the compiler process exits.
 typedef struct { int64_t len; const unsigned char *data; } seed_str;
 typedef struct { int64_t len; unsigned char *data; } seed_buffer;
 typedef struct { int64_t len; int64_t *data; } seed_vector;
@@ -23,7 +23,7 @@ typedef struct { int64_t len; uint32_t *data; } seed_vector32;
 
 #define SEED_STR(s) ((seed_str){sizeof(s) - 1, (const unsigned char *)(s)})
 #define seed_len(s) ((s).len)
-// C promotes two boolean arms to int. Recover the Gordan type without
+// C promotes two boolean arms to int. Recover the Gordon type without
 // evaluating the first arm, since this type also selects the print routine.
 #define SEED_CHOICE(test, yes, no) ({ __typeof__(yes) v = (test) ? (yes) : (no); v; })
 
@@ -265,7 +265,7 @@ static inline void seed_write_exe(seed_str path, seed_str data) {
     char *target = seed_path(path);
     const char *slash = strrchr(target, '/');
     size_t prefix = slash ? (size_t)(slash - target + 1) : 0;
-    const char pattern[] = ".gordan-XXXXXX";
+    const char pattern[] = ".gordon-XXXXXX";
     char tmp[PATH_MAX + sizeof(pattern)];
     memcpy(tmp, target, prefix);
     memcpy(tmp + prefix, pattern, sizeof(pattern));

@@ -1,4 +1,4 @@
-"""Prepare the two Darwin runtime images for Gordan's Mach-O writer.
+"""Prepare the two Darwin runtime images for Gordon's Mach-O writer.
 
 Zig fixes the displacements inside the runtime. Moving all its code, constants,
 stubs and imported pointers by the same whole pages preserves those references.
@@ -261,7 +261,7 @@ def generate(literal, declarations):
 def main():
     import embed
     sys.path.insert(0, str(HERE.parent / "tools"))
-    from gordan.toolchain import ZIG_VERSION, find_zig
+    from gordon.toolchain import ZIG_VERSION, find_zig
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--zig", default=find_zig(), help=f"Zig {ZIG_VERSION} executable")

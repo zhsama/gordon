@@ -216,7 +216,7 @@ fn emit_llvm(f: i64, output: str) {
     offset = 0;
     // Leave the triple and data layout to the target driver. No host pointer
     // width, absolute path or target-specific register enters the module.
-    append("source_filename = \"gordan\"\n");
+    append("source_filename = \"gordon\"\n");
     append(RT_LLVM);
     ll_math_decls();
     var d = first_decl;
@@ -259,7 +259,7 @@ fn emit_llvm(f: i64, output: str) {
     }
     var code = text(image, offset);
     if parallel_loops != 0 {
-        code = concat("; gordan-parallel-v1\n", code);
+        code = concat("; gordon-parallel-v1\n", code);
         offset = len(code);
     }
     write_file(output, code);

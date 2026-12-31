@@ -1,4 +1,4 @@
-"""Translate the trusted Gordan compiler sources to a single GNU C11 file."""
+"""Translate the trusted Gordon compiler sources to a single GNU C11 file."""
 
 import re
 import sys
@@ -7,7 +7,7 @@ from graphlib import TopologicalSorter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from gordan.lex import Token, error, tokens
+from gordon.lex import Token, error, tokens
 
 TYPES = {"i64": "int64_t", "f64": "double", "bool": "bool", "str": "seed_str",
          "buf": "seed_buffer", "vec": "seed_vector", "vec32": "seed_vector32", "void": "void"}
