@@ -8,15 +8,15 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
-COMPILER = ROOT / "bin/gordanc"
+CLI = ROOT / "bin/gordon"
+COMPILER = ROOT / "bin/gordonc"
 EXAMPLE = ROOT / "examples/proofs/binary_search.gd"
 
 
-@unittest.skipUnless(CLI.is_file() and COMPILER.is_file(), "build native Gordan first")
+@unittest.skipUnless(CLI.is_file() and COMPILER.is_file(), "build native Gordon first")
 class BinarySearchProofs(unittest.TestCase):
     def setUp(self):
-        directory = tempfile.TemporaryDirectory(prefix="gordan binary search ")
+        directory = tempfile.TemporaryDirectory(prefix="gordon binary search ")
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.source = self.root / "test.gd"

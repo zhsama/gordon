@@ -1,4 +1,4 @@
-"""Exercise the public all-pairs edit-distance protocol and the three Gordan kernels."""
+"""Exercise the public all-pairs edit-distance protocol and the three Gordon kernels."""
 
 import argparse
 from contextlib import redirect_stdout
@@ -76,7 +76,7 @@ def instrument(source):
 class EditDistance(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        folder = tempfile.TemporaryDirectory(prefix="gordan edit distance ")
+        folder = tempfile.TemporaryDirectory(prefix="gordon edit distance ")
         cls.addClassCleanup(folder.cleanup)
         cls.root = Path(folder.name)
         cls.exe = cls.compile("timed", instrument(SOURCE.read_text()))
@@ -86,7 +86,7 @@ class EditDistance(unittest.TestCase):
         path = cls.root / f"{name}.gd"
         path.write_text(source)
         exe = cls.root / name
-        subprocess.run([ROOT / "bin/gordanc", path, "-o", exe, *flags], check=True, timeout=5)
+        subprocess.run([ROOT / "bin/gordonc", path, "-o", exe, *flags], check=True, timeout=5)
         return exe
 
     def test_all_pairs_warmup_timed_allocations_and_medians(self):
@@ -111,7 +111,7 @@ class EditDistance(unittest.TestCase):
                     actual = [tuple(map(int, line.split())) for line in result.stderr.splitlines()]
                     self.assertEqual(actual, [idle, active, active] + [idle, active] * reps)
                     self.assertEqual(result.stdout, (
-                        f"RESULT lang=gordan variant={variant} n={n} reps={reps} threads=1 "
+                        f"RESULT lang=gordon variant={variant} n={n} reps={reps} threads=1 "
                         f"work={work} min_ms={low:.6f} median_ms={middle:.6f} checksum={total}\n"
                     ).encode())
 
@@ -240,11 +240,11 @@ class EditDistance(unittest.TestCase):
 
 class EditDistanceProtocol(unittest.TestCase):
     def test_work_and_checksum_are_both_required_on_a_single_result(self):
-        line = (b"RESULT lang=gordan variant=tworow n=2 reps=7 threads=1 work=125918 "
+        line = (b"RESULT lang=gordon variant=tworow n=2 reps=7 threads=1 work=125918 "
                 b"min_ms=1.002 median_ms=2.345 checksum=198\n")
 
         def parse(raw):
-            return measure.parse_result(raw, "gordan-scalar", "tworow", 2, 7, measure.oracle(2))
+            return measure.parse_result(raw, "gordon-scalar", "tworow", 2, 7, measure.oracle(2))
 
         self.assertEqual(parse(line), {"stdout": line.decode(), "min_ms": 1.002, "median_ms": 2.345})
         for old, new in ((b"work=125918 ", b""), (b"work=125918", b"work=125917"),
@@ -254,7 +254,7 @@ class EditDistanceProtocol(unittest.TestCase):
                 parse(line.replace(old, new))
 
     def test_serial_rounds_reject_short_warmup_and_keep_raw_lines(self):
-        args = argparse.Namespace(tools=["gordan", "rust"], n=2, reps=7, procs=3)
+        args = argparse.Namespace(tools=["gordon", "rust"], n=2, reps=7, procs=3)
         order = []
         elapsed = 1_000_000_000
 
@@ -268,9 +268,9 @@ class EditDistanceProtocol(unittest.TestCase):
 
         with patch.object(measure.run, "timed", side_effect=timed), redirect_stdout(io.StringIO()):
             rows = measure.benchmark(args, "optimized", ROOT, measure.oracle(2))["samples"]
-            self.assertEqual(order, ["gordan", "rust", "rust", "gordan", "gordan", "rust"])
-            self.assertEqual(rows["rust"]["ratio_to_gordan"], 2)
-            self.assertEqual(rows["gordan"]["median_ms"], 1)
+            self.assertEqual(order, ["gordon", "rust", "rust", "gordon", "gordon", "rust"])
+            self.assertEqual(rows["rust"]["ratio_to_gordon"], 2)
+            self.assertEqual(rows["gordon"]["median_ms"], 1)
             self.assertIn("work=125918", rows["rust"]["processes"][0]["stdout"])
             elapsed -= 1
             order.clear()

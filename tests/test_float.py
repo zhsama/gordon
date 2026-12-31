@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CC = ROOT / "bin/gordanc"
+CC = ROOT / "bin/gordonc"
 SIGN = 1 << 63
 NAN = 0x7ff8000000000000
 

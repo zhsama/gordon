@@ -9,17 +9,17 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CC = Path(os.environ.get("GORDANC", ROOT / "bin/gordanc")).resolve()
-ZIG = shutil.which(os.environ.get("GORDAN_ZIG", "zig"))
+CC = Path(os.environ.get("GORDONC", ROOT / "bin/gordonc")).resolve()
+ZIG = shutil.which(os.environ.get("GORDON_ZIG", "zig"))
 QEMU = shutil.which("qemu-riscv64") or shutil.which("qemu-riscv64-static")
 MIN = -(1 << 63)
 MAX = (1 << 63) - 1
 
 
-@unittest.skipUnless(CC.is_file() and ZIG and QEMU, "requires gordanc, Zig and qemu-riscv64")
+@unittest.skipUnless(CC.is_file() and ZIG and QEMU, "requires gordonc, Zig and qemu-riscv64")
 class Riscv64(unittest.TestCase):
     def setUp(self):
-        folder = tempfile.TemporaryDirectory(prefix="gordan riscv64 ")
+        folder = tempfile.TemporaryDirectory(prefix="gordon riscv64 ")
         self.addCleanup(folder.cleanup)
         self.work = Path(folder.name)
         self.asm = self.work / "program.s"

@@ -6,10 +6,10 @@ import subprocess
 import tempfile
 import unittest
 
-from gordan.verify import VerificationError, verify
+from gordon.verify import VerificationError, verify
 
 
-CLI = Path(__file__).resolve().parents[1] / "bin/gordan"
+CLI = Path(__file__).resolve().parents[1] / "bin/gordon"
 
 
 class ConditionalProofs(unittest.TestCase):

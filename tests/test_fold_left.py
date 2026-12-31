@@ -8,8 +8,8 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
-CC = ROOT / "bin/gordanc"
+CLI = ROOT / "bin/gordon"
+CC = ROOT / "bin/gordonc"
 
 
 def signed(x):
@@ -18,7 +18,7 @@ def signed(x):
 
 class FoldLeft(unittest.TestCase):
     def setUp(self):
-        directory = tempfile.TemporaryDirectory(prefix="gordan fold ")
+        directory = tempfile.TemporaryDirectory(prefix="gordon fold ")
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.source = self.root / "main.gd"

@@ -13,7 +13,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CC = Path(os.environ.get("GORDANC", ROOT / "bin/gordanc")).resolve()
+CC = Path(os.environ.get("GORDONC", ROOT / "bin/gordonc")).resolve()
 TARGETS = {"x86_64": "--emit-x86_64-macho", "arm64": "--emit-arm64-macho"}
 Segment = namedtuple("Segment", "addr offset size prot")
 Section = namedtuple("Section", "segment addr size offset flags index stride")
@@ -67,10 +67,10 @@ def references(arch, code, base):
                 yield adrp(base + i, hi) + (lo >> 10 & 4095)
 
 
-@unittest.skipUnless(CC.is_file(), "build bin/gordanc first")
+@unittest.skipUnless(CC.is_file(), "build bin/gordonc first")
 class MachOImages(unittest.TestCase):
     def build(self, arch, source, name, mtime=1_000_000_000):
-        work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan macho ")))
+        work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon macho ")))
         src, exe = work / (name + ".gd"), work / name
         src.write_text(source, encoding="utf-8")
         os.utime(src, (mtime, mtime))

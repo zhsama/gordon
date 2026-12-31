@@ -239,9 +239,9 @@ fn main() { print("🪐"); work(1); lib::run(2); }"""
         dep = self.root / "vendor/lib/src/lib.gd"
         for path in [main, dep]:
             path.parent.mkdir(parents=True)
-        (self.root / "gordan.toml").write_text(
+        (self.root / "gordon.toml").write_text(
             '[package]\nname = "app"\nversion = "0.1.0"\n[dependencies]\nlib = { path = "vendor/lib" }\n')
-        (dep.parents[1] / "gordan.toml").write_text('[package]\nname = "lib"\nversion = "0.1.0"\n')
+        (dep.parents[1] / "gordon.toml").write_text('[package]\nname = "lib"\nversion = "0.1.0"\n')
         dep.write_text("struct lib::Box[T] { value: T }")
         source = """use lib::Box as Item;
 fn get(v: Item[i64]) -> i64 { return v.value; }

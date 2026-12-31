@@ -217,7 +217,7 @@ fn f(n: i64) {
 class WorkspaceReferencesTests(LspSession):
     def cli(self, *args, cwd=None):
         result = subprocess.run([sys.executable, ROOT / "tools/cli.py", *args], cwd=cwd or self.root,
-                                env={**os.environ, "GORDANC": str(COMPILER)}, capture_output=True,
+                                env={**os.environ, "GORDONC": str(COMPILER)}, capture_output=True,
                                 text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -227,7 +227,7 @@ class WorkspaceReferencesTests(LspSession):
         manifest = f'[package]\nname = "{name}"\nversion = "0.1.0"\n[dependencies]\n'
         for key, path in dependencies.items():
             manifest += f'{key} = {{ path = "{path}" }}\n'
-        (root / "gordan.toml").write_text(manifest)
+        (root / "gordon.toml").write_text(manifest)
         path = root / ("src/lib.gd" if library else "src/main.gd")
         path.write_text(source)
         return path
@@ -240,7 +240,7 @@ class WorkspaceReferencesTests(LspSession):
         two = self.package("two", main, mid="../mid")
         self.package("other", "fn answer() {} fn total() {} fn main() { answer(); }")
         self.package("unlisted", main, lib="../lib")
-        (self.root / "gordan.toml").write_text('[workspace]\nmembers = ["one", "two", "other", "lib"]\n')
+        (self.root / "gordon.toml").write_text('[workspace]\nmembers = ["one", "two", "other", "lib"]\n')
         files = [lib, mid, one, two]
         for source in files.copy():
             for suite, directory in (("test", "tests"), ("bench", "benches")):
@@ -250,7 +250,7 @@ class WorkspaceReferencesTests(LspSession):
                 files.append(path)
 
         self.cli("lock", "--workspace")
-        locks = {p: p.read_bytes() for p in self.root.rglob("gordan.lock")}
+        locks = {p: p.read_bytes() for p in self.root.rglob("gordon.lock")}
         self.start(initialize=False, native=COMPILER.is_file())
         self.initialize(rootUri=self.root.as_uri())
         self.uri = lib.as_uri()
@@ -265,7 +265,7 @@ class WorkspaceReferencesTests(LspSession):
                                  newName="total")
         self.assertEqual(from_test["changes"], edits)
         self.stop()
-        self.assertEqual({p: p.read_bytes() for p in self.root.rglob("gordan.lock")}, locks)
+        self.assertEqual({p: p.read_bytes() for p in self.root.rglob("gordon.lock")}, locks)
         for path in files:
             edit, = edits[path.as_uri()]
             start, end = (edit["range"][key]["character"] for key in ("start", "end"))
@@ -304,7 +304,7 @@ class WorkspaceReferencesTests(LspSession):
         self.package("helper", "fn call() { answer(); }", library=True)
         self.package("one", "fn main() { call(); }", lib="../lib", helper="../helper")
         self.package("two", "fn answer() {} fn main() { call(); }", helper="../helper")
-        (self.root / "gordan.toml").write_text('[workspace]\nmembers = ["one", "two"]\n')
+        (self.root / "gordon.toml").write_text('[workspace]\nmembers = ["one", "two"]\n')
         if COMPILER.is_file():
             self.cli("check", "--workspace")
         self.start(initialize=False)
@@ -349,7 +349,7 @@ class WorkspaceReferencesTests(LspSession):
         self.open("fn bench_it() { answer(); }", suite.as_uri())
         edits = self.feature("rename", pos(0, 3), newName="total")["changes"]
         self.assertEqual(set(edits), {self.uri, app.as_uri(), suite.as_uri()})
-        (self.root / "app/gordan.toml").write_text("[invalid")
+        (self.root / "app/gordon.toml").write_text("[invalid")
         self.feature("rename", pos(0, 3), newName="total", error=-32602)
         self.stop()
 
@@ -360,7 +360,7 @@ class WorkspaceReferencesTests(LspSession):
                 app = self.package(name, "fn main() { answer(); }", lib=f"vendor/{folder}")
                 lib = self.root / name / "vendor" / folder
                 (lib / "src").mkdir(parents=True)
-                (lib / "gordan.toml").write_text('[package]\nname = "lib"\nversion = "0.1.0"\n')
+                (lib / "gordon.toml").write_text('[package]\nname = "lib"\nversion = "0.1.0"\n')
                 source = lib / "src/lib.gd"
                 source.write_text("fn answer() {}")
                 self.cli("lock", cwd=app.parents[1])

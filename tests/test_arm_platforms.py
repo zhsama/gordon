@@ -12,8 +12,8 @@ from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CC = Path(os.environ.get("GORDANC", ROOT / "bin/gordanc")).resolve()
-ZIG = shutil.which(os.environ.get("GORDAN_ZIG", "zig"))
+CC = Path(os.environ.get("GORDONC", ROOT / "bin/gordonc")).resolve()
+ZIG = shutil.which(os.environ.get("GORDON_ZIG", "zig"))
 QEMU = shutil.which("qemu-aarch64") or shutil.which("qemu-aarch64-static")
 LLVM = all(shutil.which("llvm-" + tool) for tool in ("readobj", "objdump", "nm", "dwarfdump"))
 TARGETS = {"macos": "aarch64-macos", "windows": "aarch64-windows-gnu"}
@@ -23,10 +23,10 @@ def output(*command):
     return subprocess.check_output(command, text=True, timeout=300)
 
 
-@unittest.skipUnless(CC.is_file(), "requires gordanc")
+@unittest.skipUnless(CC.is_file(), "requires gordonc")
 class ArmPlatforms(unittest.TestCase):
     def setUp(self):
-        folder = tempfile.TemporaryDirectory(prefix="gordan arm platforms ")
+        folder = tempfile.TemporaryDirectory(prefix="gordon arm platforms ")
         self.addCleanup(folder.cleanup)
         self.work = Path(folder.name)
 

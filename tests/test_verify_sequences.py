@@ -7,11 +7,11 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
-COMPILER = ROOT / "bin/gordanc"
+CLI = ROOT / "bin/gordon"
+COMPILER = ROOT / "bin/gordonc"
 
 
-@unittest.skipUnless(CLI.is_file() and COMPILER.is_file(), "build native Gordan first")
+@unittest.skipUnless(CLI.is_file() and COMPILER.is_file(), "build native Gordon first")
 class SequenceProofs(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

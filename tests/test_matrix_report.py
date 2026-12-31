@@ -67,7 +67,7 @@ class MatrixReportTests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.report = self.root / "report.json"
         self.suite = self.root / "rattle-bench-src/matmul"
-        (self.root / "main.gd").write_bytes(b"fixture Gordan")
+        (self.root / "main.gd").write_bytes(b"fixture Gordon")
         self.enterContext(patch.object(measure, "HERE", self.root))
         pins = {}
         for name in measure.PUBLIC_SHA256:
@@ -77,16 +77,16 @@ class MatrixReportTests(unittest.TestCase):
             pins[name] = hashlib.sha256(path.read_bytes()).hexdigest()
         self.enterContext(patch.dict(measure.PUBLIC_SHA256, pins))
         (self.root / "env.sh").write_text("export THREADS=8 BLOOD_THREADS=8 BLOOD_JOBS=8\n")
-        for name in ("bin/gordanc", "bin/rustc"):
+        for name in ("bin/gordonc", "bin/rustc"):
             path = self.root / name
             path.parent.mkdir(exist_ok=True)
             path.write_bytes(b"simulated compiler")
-        self.enterContext(patch.dict(os.environ, GORDANC="override", LANG_LABEL="override",
+        self.enterContext(patch.dict(os.environ, GORDONC="override", LANG_LABEL="override",
                                      THREADS="4", BLOOD_JOBS="4", BLOOD_THREADS="4"))
         self.enterContext(patch.object(measure.signal, "signal"))
         self.enterContext(patch.object(measure.run, "ROOT", self.root))
         self.enterContext(patch.object(measure.run, "machine", return_value={}))
-        self.enterContext(patch.object(measure.run, "executable", return_value=str(self.root / "bin/gordanc")))
+        self.enterContext(patch.object(measure.run, "executable", return_value=str(self.root / "bin/gordonc")))
         self.enterContext(patch.object(measure.run, "output", return_value=str(self.root)))
         self.enterContext(redirect_stdout(io.StringIO()))
         self.order = []
@@ -105,15 +105,15 @@ class MatrixReportTests(unittest.TestCase):
             binary.write_bytes(binary.name.encode())
             return
         self.assertNotIn("LANG_LABEL", environment)
-        self.assertNotIn("GORDANC", environment)
+        self.assertNotIn("GORDONC", environment)
         binary, variant, n, reps = command
         tool = Path(binary).name
         index = self.order.count((variant, tool))
         self.order.append((variant, tool))
         # Give each variant a different denominator, and each process a different outlier.
-        factor = {"naive": 3, "reordered": 2, "optimized": 1}[variant] if tool == "gordan" else 6
+        factor = {"naive": 3, "reordered": 2, "optimized": 1}[variant] if tool == "gordon" else 6
         middle = factor * (9, 1, 2)[index]
-        label = {"rattle": "rattle-rust-dialect", "gordan-scalar": "gordan"}.get(tool, tool)
+        label = {"rattle": "rattle-rust-dialect", "gordon-scalar": "gordon"}.get(tool, tool)
         line = result(label, variant, n, reps, (0.25, 0.5, 0.125)[index], middle, self.total)
         return self.elapsed, subprocess.CompletedProcess(command, 0, stdout=line, stderr=self.stderr)
 
@@ -124,7 +124,7 @@ class MatrixReportTests(unittest.TestCase):
         return json.loads(self.report.read_text())
 
     def test_serial_rounds_keep_raw_output_and_compare_within_each_variant(self):
-        tools = ["gordan", "blood", "rattle", "rust", "gordan-scalar"]
+        tools = ["gordon", "blood", "rattle", "rust", "gordon-scalar"]
         report = self.invoke("--tools", *tools, "--variants", "naive", "reordered", "optimized")
         self.assertEqual(report["input"]["expected_checksum"], self.total)
         self.assertEqual(self.order[:15], [("naive", t) for i in range(3) for t in tools[i:] + tools[:i]])
@@ -132,19 +132,19 @@ class MatrixReportTests(unittest.TestCase):
             self.assertEqual(report["binaries"][tool]["sha256"], hashlib.sha256(tool.encode()).hexdigest())
         for variant, ratio in (("naive", 2), ("reordered", 3), ("optimized", 6)):
             rows = report["workloads"][variant]["samples"]
-            self.assertEqual(rows["gordan"]["ratio_to_gordan"], 1)
+            self.assertEqual(rows["gordon"]["ratio_to_gordon"], 1)
             for tool in tools[1:]:
-                self.assertEqual(rows[tool]["ratio_to_gordan"], ratio)
+                self.assertEqual(rows[tool]["ratio_to_gordon"], ratio)
             self.assertEqual(rows["rust"]["median_min_ms"], 0.25)
             self.assertEqual(rows["rust"]["median_ms"], 12)
             self.assertEqual([p["median_ms"] for p in rows["rust"]["processes"]], [54, 6, 12])
             self.assertEqual(rows["rust"]["processes"][0]["stdout"].encode(),
                              result("rust", variant, 17, 7, 0.25, 54, self.total))
 
-    def test_no_default_gordan_means_no_ratio(self):
-        report = self.invoke("--tools", "gordan-scalar", "rust")
+    def test_no_default_gordon_means_no_ratio(self):
+        report = self.invoke("--tools", "gordon-scalar", "rust")
         for row in report["workloads"]["reordered"]["samples"].values():
-            self.assertNotIn("ratio_to_gordan", row)
+            self.assertNotIn("ratio_to_gordon", row)
 
     def test_changed_public_source_fails_before_build(self):
         (self.suite / "blood/main.blood").write_bytes(b"local changes")

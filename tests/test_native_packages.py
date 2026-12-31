@@ -10,8 +10,8 @@ import tempfile
 import tomllib
 import unittest
 
-from gordan.targets import host_driver
-from gordan.toolchain import find_zig
+from gordon.targets import host_driver
+from gordon.toolchain import find_zig
 
 if __package__:
     from .test_lsp import LspSession
@@ -20,7 +20,7 @@ else:
 
 
 BIN = Path(__file__).resolve().parents[1] / "bin"
-BUILT = (BIN / "gordan").is_file() and (BIN / "gordanc").is_file()
+BUILT = (BIN / "gordon").is_file() and (BIN / "gordonc").is_file()
 CC, AR = shutil.which("cc"), shutil.which("ar")
 SOURCE = "native/value part.c"
 HEADER = "native/value.h"
@@ -43,7 +43,7 @@ def package(root, name, code, *, value=None, deps=(), library=False):
         (path / "native/private.c").write_text("#error undeclared source\n")
         (path / "native/private.h").write_text("#error undeclared header\n")
         code = f'extern "C" fn {name}_value() -> i64;\n' + code
-    (path / "gordan.toml").write_text(manifest)
+    (path / "gordon.toml").write_text(manifest)
     (path / ("src/lib.gd" if library else "src/main.gd")).write_text(code + "\n")
     return path
 
@@ -57,12 +57,12 @@ def libraries(root):
 @unittest.skipUnless(BUILT, "build the CLI first")
 class NativePackages(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan native packages ")))
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon native packages ")))
 
     def cli(self, *args, cwd=None, fail=False, **env):
-        result = subprocess.run([BIN / "gordan", *args], text=True, cwd=cwd or self.root,
+        result = subprocess.run([BIN / "gordon", *args], text=True, cwd=cwd or self.root,
                                 capture_output=True, timeout=120,
-                                env={**os.environ, "GORDANC": BIN / "gordanc", **env})
+                                env={**os.environ, "GORDONC": BIN / "gordonc", **env})
         self.assertIn(result.returncode, (1, 2) if fail else (0,), f"{args}\n{result.stdout}\n{result.stderr}")
         self.assertNotIn("Traceback", result.stderr)
         return result.stderr if fail else result.stdout
@@ -79,13 +79,13 @@ class NativePackages(unittest.TestCase):
             self.assertEqual(pkg["c_sources"], [SOURCE])
             self.assertEqual(pkg["c_headers"], [HEADER])
         self.assertTrue(all(name.endswith(".gd") for name in data["sources"]))
-        self.assertFalse((app / "gordan.lock").exists())
+        self.assertFalse((app / "gordon.lock").exists())
         self.assertEqual(self.cli("-C", "app/src", "run", "--backend=c"), "42\n")
 
     @unittest.skipUnless(host_driver("llvm") or find_zig(), "requires Clang or Zig")
     def test_only_transitive_package_declares_c_and_auto_selects_llvm(self):
         base = package(self.root, "base", 'extern "C" fn answer() -> i64;', library=True)
-        with (base / "gordan.toml").open("a") as manifest:
+        with (base / "gordon.toml").open("a") as manifest:
             manifest.write('\n[native]\nsources = ["wrapper.c", "impl.c"]\n')
         (base / "wrapper.c").write_text("#include <stdint.h>\nint impl(void);\nint64_t answer(void) { return impl(); }")
         (base / "impl.c").write_text("int impl(void) { return 42; }")
@@ -95,13 +95,13 @@ class NativePackages(unittest.TestCase):
         provider = next(record for record in records if record["name"] == "base")
         self.assertEqual(provider["c_sources"], ["wrapper.c", "impl.c"])
         self.assertEqual(provider["c_headers"], [])
-        self.assertEqual(self.cli("run", cwd=app, GORDAN_CC="missing"), "42\n")
+        self.assertEqual(self.cli("run", cwd=app, GORDON_CC="missing"), "42\n")
         self.assertEqual(self.cli("run", "--backend=native", "--locked", cwd=app), "42\n")
 
     @unittest.skipUnless(CC and AR, "requires cc and ar")
     def test_workspace_suites_combine_package_sources_with_explicit_inputs(self):
         app = self.app()
-        (self.root / "gordan.toml").write_text('[workspace]\nmembers = ["bridge", "app"]\n')
+        (self.root / "gordon.toml").write_text('[workspace]\nmembers = ["bridge", "app"]\n')
         (app / "tests").mkdir()
         (app / "tests/calls.gd").write_text("fn test_total() { assert(total() + app_value() == 42); }\n"
                                             "fn test_base() { assert(base_value() == 30); }\n")
@@ -119,13 +119,13 @@ class NativePackages(unittest.TestCase):
         (app / "benches").mkdir()
         (app / "benches/call.gd").write_text("fn bench_call() { assert(total() + app_value() == 47); }")
         bench = self.cli("bench", "--package=app", "--backend=c", "--iterations=1", "--link", "extra file.a",
-                         GORDAN_CC=CC)
+                         GORDON_CC=CC)
         self.assertIn("1 passed", bench)
 
     def test_locked_rebuilds_root_but_requires_review_of_transitive_c_and_headers(self):
         app = self.app()
         self.assertEqual(self.cli("run", "--backend=native", cwd=app), "42\n")
-        lock = app / "gordan.lock"
+        lock = app / "gordon.lock"
         original = lock.read_bytes()
         (app / HEADER).write_text("#define VALUE 5\n")
         self.assertEqual(self.cli("run", "--backend=native", "--locked", cwd=app), "45\n")
@@ -187,7 +187,7 @@ class NativePackages(unittest.TestCase):
 
     def test_only_explicit_portable_regular_files_can_be_declared(self):
         app = self.app()
-        manifest = app / "gordan.toml"
+        manifest = app / "gordon.toml"
         prefix = manifest.read_text().split("[native]")[0] + "[native]\n"
         (app / "native/alias.c").symlink_to(app / SOURCE)
         (app / "alias").symlink_to(app / "native", target_is_directory=True)
@@ -210,14 +210,14 @@ class NativePackages(unittest.TestCase):
             with self.subTest(table=table):
                 manifest.write_text(prefix + table + "\n")
                 self.cli("lock", cwd=app, fail=True)
-                self.assertFalse((app / "gordan.lock").exists())
+                self.assertFalse((app / "gordon.lock").exists())
 
     def test_vendor_and_archive_preserve_only_declared_native_files_and_rebase_dependencies(self):
         app = self.app()
         exported = self.root / "export"
         self.cli("vendor", exported, cwd=app)
         self.cli("package", "--locked", cwd=app)
-        with tarfile.open(app / "target/gordan/app-0.1.0.tar.gz") as archive:
+        with tarfile.open(app / "target/gordon/app-0.1.0.tar.gz") as archive:
             prefix = "app-0.1.0/"
             expected = {folder + name for folder in ("", "vendor/base/", "vendor/bridge/")
                         for name in (SOURCE, HEADER)}
@@ -225,7 +225,7 @@ class NativePackages(unittest.TestCase):
                              expected)
             for path in expected:
                 self.assertEqual(archive.extractfile(prefix + path).read(), (exported / path).read_bytes())
-            for manifest in exported.rglob("gordan.toml"):
+            for manifest in exported.rglob("gordon.toml"):
                 packed = archive.extractfile(prefix + manifest.relative_to(exported).as_posix())
                 metadata = tomllib.loads(packed.read().decode())
                 self.assertEqual(metadata["native"], {"sources": [SOURCE], "headers": [HEADER]})
@@ -242,7 +242,7 @@ class NativePackages(unittest.TestCase):
         self.cli("publish", "--registry", registry, cwd=bridge)
         self.cli("add", "bridge@0.1.0", "--registry", registry, cwd=app)
         (bridge / HEADER).write_text("#define VALUE 11\n")
-        manifest = bridge / "gordan.toml"
+        manifest = bridge / "gordon.toml"
         manifest.write_text(manifest.read_text().replace("0.1.0", "0.2.0"))
         self.cli("publish", "--registry", registry, cwd=bridge)
         for name in ("bridge", "base"):
@@ -261,7 +261,7 @@ class NativePackages(unittest.TestCase):
             output = subprocess.check_output([self.root / prefix / "bin/app"], timeout=5, text=True)
             self.assertEqual(output, "43\n")
 
-    def test_proving_gordan_does_not_certify_an_executable_with_native_dependencies(self):
+    def test_proving_gordon_does_not_certify_an_executable_with_native_dependencies(self):
         libraries(self.root)
         app = package(self.root, "app", "fn main() { assert(true); }", deps=("bridge",))
         self.assertIn("verified main", self.cli("verify", "--function", "main", cwd=app))
@@ -273,7 +273,7 @@ class NativePackages(unittest.TestCase):
 
 @unittest.skipUnless(BUILT, "build the CLI first")
 class NativePackageLsp(LspSession):
-    def test_diagnostics_resolve_gordan_imports_without_compiling_c(self):
+    def test_diagnostics_resolve_gordon_imports_without_compiling_c(self):
         libraries(self.root)
         (self.root / "base" / SOURCE).write_text("#error do not compile during diagnostics\n")
         app = package(self.root, "app", MAIN, value=2, deps=("bridge",))
@@ -282,4 +282,4 @@ class NativePackageLsp(LspSession):
         self.open(main.read_text(), main.as_uri())
         self.assertEqual(self.diagnostics(main.as_uri())["diagnostics"], [])
         self.stop()
-        self.assertFalse((app / "gordan.lock").exists())
+        self.assertFalse((app / "gordon.lock").exists())

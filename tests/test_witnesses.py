@@ -8,11 +8,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from gordan.verify import main
-from gordan.verify.solver import Solver, Unknown
+from gordon.verify import main
+from gordon.verify.solver import Solver, Unknown
 
 
-CLI = Path(__file__).resolve().parents[1] / "bin/gordan"
+CLI = Path(__file__).resolve().parents[1] / "bin/gordon"
 
 
 class BoundsWitnesses(unittest.TestCase):

@@ -6,8 +6,8 @@ import subprocess
 import tempfile
 import unittest
 
-from gordan.verify import VerificationError, require_total, verify
-from gordan.verify.engine import Program
+from gordon.verify import VerificationError, require_total, verify
+from gordon.verify.engine import Program
 
 
 BIN = Path(__file__).resolve().parents[1] / "bin"
@@ -36,7 +36,7 @@ class RecursiveProofs(unittest.TestCase):
 
     def ir(self, source):
         self.source.write_text(source)
-        result = subprocess.run([BIN / "gordanc", "--dump-ir", "--lib", self.source],
+        result = subprocess.run([BIN / "gordonc", "--dump-ir", "--lib", self.source],
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
@@ -45,10 +45,10 @@ class RecursiveProofs(unittest.TestCase):
         # Only second's measure imports floating-point terms into first's proof.
         self.source.write_text(RANKS)
         trace = self.source.parent / "trace"
-        subprocess.run([BIN / "gordan", "verify", self.source, "--function", "main", "--total",
+        subprocess.run([BIN / "gordon", "verify", self.source, "--function", "main", "--total",
                         "--emit-smt", trace], check=True, capture_output=True, timeout=10)
         self.source.unlink()
-        subprocess.run([BIN / "gordan", "replay", trace], check=True, capture_output=True, timeout=10)
+        subprocess.run([BIN / "gordon", "replay", trace], check=True, capture_output=True, timeout=10)
         reports = json.loads((trace / "report.json").read_bytes())["reports"]
         steps = {r["name"]: r["obligations"].get("recursive decrease", 0) for r in reports}
         self.assertEqual(steps, {"main": 0, "first": 1, "second": 1, "rank": 0, "natural": 0})
@@ -66,7 +66,7 @@ class RecursiveProofs(unittest.TestCase):
         for jobs in ("1", "4"):
             directory = self.source.parent / jobs
             directories.append(directory)
-            subprocess.run([BIN / "gordan", "verify", self.source, "--total", "--function", "main",
+            subprocess.run([BIN / "gordon", "verify", self.source, "--total", "--function", "main",
                             "-j", jobs, "--emit-smt", directory], check=True, timeout=15, capture_output=True)
         first, second = ({p.name: p.read_bytes() for p in d.iterdir()} for d in directories)
         self.assertEqual(first.keys(), second.keys())
@@ -74,7 +74,7 @@ class RecursiveProofs(unittest.TestCase):
             self.assertEqual(first[key], second[key], key)
         self.assertEqual(len(json.loads(first["report.json"])["reports"]), 8)
         for jobs, directory in zip(("4", "1"), directories):
-            subprocess.run([BIN / "gordan", "replay", directory, "--jobs", jobs, "--source", self.source],
+            subprocess.run([BIN / "gordon", "replay", directory, "--jobs", jobs, "--source", self.source],
                            check=True, capture_output=True, timeout=15)
 
     def test_parallel_failure_does_not_release_the_caller_or_replace_its_binary(self):
@@ -83,7 +83,7 @@ class RecursiveProofs(unittest.TestCase):
         image = self.source.with_suffix(".out")
         image.write_bytes(b"existing")
         trace = self.source.parent / "failed"
-        run = subprocess.run([BIN / "gordan", "verify", self.source, "--jobs", "3", "-o", image,
+        run = subprocess.run([BIN / "gordon", "verify", self.source, "--jobs", "3", "-o", image,
                               "--emit-smt", trace], capture_output=True, text=True, timeout=15)
         self.assertEqual(run.returncode, 1, run.stderr)
         self.assertIn("second: cannot prove postcondition", run.stderr)

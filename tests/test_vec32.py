@@ -7,8 +7,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
-CC = ROOT / "bin/gordanc"
+CLI = ROOT / "bin/gordon"
+CC = ROOT / "bin/gordonc"
 
 
 def limit_address_space():
@@ -17,7 +17,7 @@ def limit_address_space():
 
 class PackedIntegers(unittest.TestCase):
     def setUp(self):
-        folder = tempfile.TemporaryDirectory(prefix="gordan vec32 ")
+        folder = tempfile.TemporaryDirectory(prefix="gordon vec32 ")
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         self.source = self.root / "data.gd"

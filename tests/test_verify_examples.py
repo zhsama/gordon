@@ -6,15 +6,15 @@ import os
 from pathlib import Path
 import unittest
 
-from gordan.verify import main
+from gordon.verify import main
 
 
 ROOT = Path(__file__).resolve().parents[1]
-COMPILER = Path(os.environ.get("GORDANC", ROOT / "bin/gordanc"))
+COMPILER = Path(os.environ.get("GORDONC", ROOT / "bin/gordonc"))
 PROOFS = ROOT / "examples/proofs"
 
 
-@unittest.skipUnless(COMPILER.is_file(), "build bin/gordanc for source-level proofs")
+@unittest.skipUnless(COMPILER.is_file(), "build bin/gordonc for source-level proofs")
 class SourceProofs(unittest.TestCase):
     def check(self, file, *args, status=0):
         out, err = io.StringIO(), io.StringIO()

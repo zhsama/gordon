@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-COMPILER = Path(__file__).resolve().parents[1] / "bin/gordanc"
+COMPILER = Path(__file__).resolve().parents[1] / "bin/gordonc"
 
 
 class StridedFill(unittest.TestCase):

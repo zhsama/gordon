@@ -14,15 +14,15 @@ from unittest.mock import patch
 import zipfile
 
 import build
-from gordan import sdk, sdk_payload, targets
+from gordon import sdk, sdk_payload, targets
 
 
 @unittest.skipUnless(os.name != "nt" and targets.HOST == targets.NATIVE
-                     and (build.BIN / "gordan").is_file() and (build.BIN / "gordanc").is_file(),
+                     and (build.BIN / "gordon").is_file() and (build.BIN / "gordonc").is_file(),
                      "requires built Linux x86-64 toolchain")
 class SdkLifecycleTests(unittest.TestCase):
     def setUp(self):
-        directory = self.enterContext(tempfile.TemporaryDirectory(prefix="gordan sdk "))
+        directory = self.enterContext(tempfile.TemporaryDirectory(prefix="gordon sdk "))
         self.root = Path(directory).resolve()
         self.source = self.root / "source"
         build.copy_release(self.source)
@@ -51,8 +51,8 @@ class SdkLifecycleTests(unittest.TestCase):
         readme = stage / "README.md"
         readme.write_text(readme.read_text(encoding="utf-8") + f"\n<!-- {marker} -->\n", encoding="utf-8")
         if portable_launcher:
-            shutil.copyfile(stage / "bootstrap/portable.py", stage / "bin/gordan")
-            (stage / "bin/gordan").chmod(0o755)
+            shutil.copyfile(stage / "bootstrap/portable.py", stage / "bin/gordon")
+            (stage / "bin/gordon").chmod(0o755)
         rel = release or build.RELEASE
         archive = self.root / f"{tag}-{rel}.tar.gz"
         files = sorted(p for p in stage.rglob("*") if p.is_file())
@@ -90,23 +90,23 @@ class SdkLifecycleTests(unittest.TestCase):
 
         prefix = self.root / "prefix"
         self._seed_private(prefix)
-        expected_gordan = build.fingerprint(self.source / "bin/gordan")
+        expected_gordon = build.fingerprint(self.source / "bin/gordon")
 
-        with patch.dict(os.environ, {"CC": "/nonexistent-cc", "GORDAN_ZIG": "/nonexistent-zig"}):
+        with patch.dict(os.environ, {"CC": "/nonexistent-cc", "GORDON_ZIG": "/nonexistent-zig"}):
             target = build.install(prefix, source=v1_archive)
         self.assertIn("v1-marker", (target / "README.md").read_text(encoding="utf-8"))
-        self.assertEqual(build.fingerprint(target / "bin/gordan"), expected_gordan)
+        self.assertEqual(build.fingerprint(target / "bin/gordon"), expected_gordon)
         self._assert_private(prefix)
 
         with self.assertRaisesRegex(SystemExit, "already installed"):
             build.install(prefix, source=v2_sdk)
 
         self._chmod_tree(target, writable=False)
-        with patch.dict(os.environ, {"CC": "/nonexistent-cc", "GORDAN_ZIG": "/nonexistent-zig"}):
+        with patch.dict(os.environ, {"CC": "/nonexistent-cc", "GORDON_ZIG": "/nonexistent-zig"}):
             upgraded = build.upgrade(prefix, source=v2_sdk)
         self.assertEqual(upgraded, target)
         self.assertIn("v2-marker", (upgraded / "README.md").read_text(encoding="utf-8"))
-        self.assertEqual([p.name for p in (prefix / "lib").iterdir() if p.name.startswith(".gordan")], [])
+        self.assertEqual([p.name for p in (prefix / "lib").iterdir() if p.name.startswith(".gordon")], [])
         self._assert_private(prefix)
 
         self._chmod_tree(upgraded, writable=False)
@@ -118,8 +118,8 @@ class SdkLifecycleTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertFalse(upgraded.exists())
-        self.assertFalse((prefix / "bin/gordan").exists())
-        self.assertFalse((prefix / "bin/gordanc").exists())
+        self.assertFalse((prefix / "bin/gordon").exists())
+        self.assertFalse((prefix / "bin/gordonc").exists())
         self._assert_private(prefix)
 
     def test_upgrade_and_uninstall_auto_rollback_on_failures_and_missing_cc(self):
@@ -141,9 +141,9 @@ class SdkLifecycleTests(unittest.TestCase):
                 self.assertIn("v1-rollback", (target / "README.md").read_text(encoding="utf-8"))
                 self.assertEqual((target / build.RECEIPT).read_bytes(), v1_receipt)
                 self.assertEqual(sdk.installed_digest(target).encode("ascii"), v1_receipt)
-                self.assertEqual((prefix / "bin/gordan").resolve(), target / "bin/gordan")
-                self.assertEqual((prefix / "bin/gordanc").resolve(), target / "bin/gordanc")
-                self.assertEqual([p.name for p in (prefix / "lib").iterdir() if p.name.startswith(".gordan")], [])
+                self.assertEqual((prefix / "bin/gordon").resolve(), target / "bin/gordon")
+                self.assertEqual((prefix / "bin/gordonc").resolve(), target / "bin/gordonc")
+                self.assertEqual([p.name for p in (prefix / "lib").iterdir() if p.name.startswith(".gordon")], [])
                 self._assert_private(prefix)
 
         missing_cc_prefix = self.root / "missing-cc-new"
@@ -159,8 +159,8 @@ class SdkLifecycleTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             sdk.uninstall(prefix, _inject_failure="retire_rename")
         self.assertTrue(target.is_dir())
-        self.assertEqual((prefix / "bin/gordan").resolve(), target / "bin/gordan")
-        self.assertEqual((prefix / "bin/gordanc").resolve(), target / "bin/gordanc")
+        self.assertEqual((prefix / "bin/gordon").resolve(), target / "bin/gordon")
+        self.assertEqual((prefix / "bin/gordonc").resolve(), target / "bin/gordonc")
 
     def test_refuses_user_edits_custom_commands_and_preserves_external_hardlinks(self):
         v1_archive, _ = self._make_archive("v1", "v1-prot")
@@ -185,7 +185,7 @@ class SdkLifecycleTests(unittest.TestCase):
         self.assertTrue(extra_dir.is_dir())
         extra_dir.rmdir()
 
-        link = prefix / "bin/gordan"
+        link = prefix / "bin/gordon"
         old_dest = link.readlink()
         link.unlink()
         link.write_text("#!/bin/sh\necho custom\n", encoding="utf-8")
@@ -244,8 +244,8 @@ class SdkLifecycleTests(unittest.TestCase):
         sdk.uninstall(sym_parent / "nested")
         for os_sym in (Path("/var/run"), Path("/bin"), Path("/lib")):
             if os_sym.is_symlink() and os_sym.lstat().st_uid == 0:
-                sdk._check_ancestors(os_sym / "gordan-check", uid=0)
-                sdk._check_ancestors(os_sym / "gordan-check", uid=None)
+                sdk._check_ancestors(os_sym / "gordon-check", uid=0)
+                sdk._check_ancestors(os_sym / "gordon-check", uid=None)
                 break
 
         # Legitimate in-prefix symlinked bin/ and lib/ work across install, relocate, upgrade & uninstall.
@@ -290,7 +290,7 @@ class SdkLifecycleTests(unittest.TestCase):
     def test_archive_validation_cross_release_upgrade_and_checksums(self):
         v1_archive, _ = self._make_archive("v1", "v1-x")
         musl_archive, _ = self._make_archive(
-            "musl", "musl-x", release=f"gordan-{build.__version__}-x86_64-linux-musl", portable_launcher=True
+            "musl", "musl-x", release=f"gordon-{build.__version__}-x86_64-linux-musl", portable_launcher=True
         )
 
         # Bad sibling .sha256 rejected before creating non-existent prefix.
@@ -312,7 +312,7 @@ class SdkLifecycleTests(unittest.TestCase):
 
         # Unsafe tar members rejected.
         for name, member_name, kind in (
-            ("wrong-host", "gordan-0.1.0-aarch64-linux/README.md", tarfile.REGTYPE),
+            ("wrong-host", "gordon-0.1.0-aarch64-linux/README.md", tarfile.REGTYPE),
             ("traversal", f"{build.RELEASE}/../escape", tarfile.REGTYPE),
             ("symlink", f"{build.RELEASE}/link", tarfile.SYMTYPE),
             ("hardlink", f"{build.RELEASE}/hlink", tarfile.LNKTYPE),
@@ -348,13 +348,13 @@ class SdkLifecycleTests(unittest.TestCase):
         native_target = self._sdk_install(prefix, source=v1_archive)
         with self.assertRaisesRegex(ValueError, "post-cutover"):
             self._sdk_upgrade(prefix, source=musl_archive, _inject_failure="post_verify")
-        self.assertEqual((prefix / "bin/gordan").resolve(), native_target / "bin/gordan")
+        self.assertEqual((prefix / "bin/gordon").resolve(), native_target / "bin/gordon")
         self.assertTrue(native_target.is_dir())
-        self.assertFalse((prefix / "lib" / f"gordan-{build.__version__}-x86_64-linux-musl").exists())
+        self.assertFalse((prefix / "lib" / f"gordon-{build.__version__}-x86_64-linux-musl").exists())
 
         musl_target = self._sdk_upgrade(prefix, source=musl_archive)
-        self.assertEqual(musl_target.name, f"gordan-{build.__version__}-x86_64-linux-musl")
-        self.assertEqual((prefix / "bin/gordan").resolve(), musl_target / "bin/gordan")
+        self.assertEqual(musl_target.name, f"gordon-{build.__version__}-x86_64-linux-musl")
+        self.assertEqual((prefix / "bin/gordon").resolve(), musl_target / "bin/gordon")
         self.assertFalse(native_target.exists())
         sdk.uninstall(prefix)
         self.assertFalse(musl_target.exists())
@@ -370,7 +370,7 @@ class SdkLifecycleTests(unittest.TestCase):
         for label, member_name, ext_attr, encrypted in (
             ("zip-symlink", f"{build.RELEASE}/link", 0o120777 << 16, False),
             ("zip-traversal", f"{build.RELEASE}/../escape", 0o100644 << 16, False),
-            ("zip-wrong-host", "gordan-0.1.0-x86_64-windows/README.md", 0o100644 << 16, False),
+            ("zip-wrong-host", "gordon-0.1.0-x86_64-windows/README.md", 0o100644 << 16, False),
             ("zip-reserved", f"{build.RELEASE}/CON.txt", 0o100644 << 16, False),
             ("zip-reparse", f"{build.RELEASE}/junction", 0x400, False),
             ("zip-encrypted", f"{build.RELEASE}/README.md", 0o100644 << 16, True),
@@ -392,9 +392,9 @@ class SdkLifecycleTests(unittest.TestCase):
 
         # Simulate Windows host tag matching: rejects Linux archive and accepts x86_64-windows.
         with patch.object(targets, "HOST", "x86_64-windows"):
-            self.assertEqual(sdk_payload.target_for_release("gordan-0.1.0-x86_64-windows"), "x86_64-windows")
+            self.assertEqual(sdk_payload.target_for_release("gordon-0.1.0-x86_64-windows"), "x86_64-windows")
             with self.assertRaisesRegex(ValueError, "does not match host"):
-                sdk_payload.target_for_release("gordan-0.1.0-linux-x86_64")
+                sdk_payload.target_for_release("gordon-0.1.0-linux-x86_64")
 
     def test_cli_dispatch_validation_and_keyboard_interrupt_rollback(self):
         v1_archive, v1_dir = self._make_archive("v1", "v1-cli")
@@ -424,7 +424,7 @@ class SdkLifecycleTests(unittest.TestCase):
                 self._sdk_upgrade(prefix, source=v2_archive)
         self.assertIn("v1-cli", (target / "README.md").read_text(encoding="utf-8"))
         self.assertEqual((target / build.RECEIPT).read_bytes(), v1_receipt)
-        self.assertEqual([p.name for p in (prefix / "lib").iterdir() if p.name.startswith(".gordan")], [])
+        self.assertEqual([p.name for p in (prefix / "lib").iterdir() if p.name.startswith(".gordon")], [])
 
         build.main(["upgrade", "--from", str(v2_archive), "--prefix", str(prefix)])
         self.assertIn("v2-cli", (target / "README.md").read_text(encoding="utf-8"))
@@ -449,7 +449,7 @@ class SdkLifecycleTests(unittest.TestCase):
         v1_archive, v1_dir = self._make_archive("v1", "v1-reg")
         v2_archive, _ = self._make_archive("v2", "v2-reg")
         musl_archive, _ = self._make_archive(
-            "musl", "musl-reg", release=f"gordan-{build.__version__}-x86_64-linux-musl", portable_launcher=True
+            "musl", "musl-reg", release=f"gordon-{build.__version__}-x86_64-linux-musl", portable_launcher=True
         )
         orig_rename = Path.rename
         orig_unlink = Path.unlink
@@ -461,7 +461,7 @@ class SdkLifecycleTests(unittest.TestCase):
 
         def fail_after_rb(self_path, dst):
             res = orig_rename(self_path, dst)
-            if ".gordan-rollback-" in str(dst):
+            if ".gordon-rollback-" in str(dst):
                 raise KeyboardInterrupt("after rollback rename")
             return res
 
@@ -470,12 +470,12 @@ class SdkLifecycleTests(unittest.TestCase):
                 self._sdk_upgrade(p_same, source=v2_archive)
         self.assertTrue(t_same.is_dir())
         self.assertEqual((t_same / build.RECEIPT).read_bytes(), v1_rec)
-        self.assertEqual([p.name for p in (p_same / "lib").iterdir() if p.name.startswith(".gordan")], [])
+        self.assertEqual([p.name for p in (p_same / "lib").iterdir() if p.name.startswith(".gordon")], [])
 
         # 2. Interrupt immediately after staged.rename(new_target) in cross-target upgrade must clean orphan.
         p_cross = self.root / "reg-cross"
         t_old = self._sdk_install(p_cross, source=v1_archive)
-        t_musl = p_cross / "lib" / f"gordan-{build.__version__}-x86_64-linux-musl"
+        t_musl = p_cross / "lib" / f"gordon-{build.__version__}-x86_64-linux-musl"
 
         def fail_after_cross(self_path, dst):
             res = orig_rename(self_path, dst)
@@ -488,7 +488,7 @@ class SdkLifecycleTests(unittest.TestCase):
                 self._sdk_upgrade(p_cross, source=musl_archive)
         self.assertTrue(t_old.is_dir())
         self.assertFalse(t_musl.exists())
-        self.assertEqual((p_cross / "bin/gordan").resolve(), t_old / "bin/gordan")
+        self.assertEqual((p_cross / "bin/gordon").resolve(), t_old / "bin/gordon")
 
         # 3. Interrupt immediately after staged.rename(target) in fresh install must clean orphan & empty prefix.
         p_inst = self.root / "reg-inst"
@@ -505,13 +505,13 @@ class SdkLifecycleTests(unittest.TestCase):
                 self._sdk_install(p_inst, source=v1_archive)
         self.assertFalse(p_inst.exists())
 
-        # 4. Interrupt immediately after unlinking bin/gordan during uninstall must restore both links.
+        # 4. Interrupt immediately after unlinking bin/gordon during uninstall must restore both links.
         p_un = self.root / "reg-un"
         t_un = self._sdk_install(p_un, source=v1_archive)
 
         def fail_after_unlink(self_path, *args, **kwargs):
             res = orig_unlink(self_path, *args, **kwargs)
-            if self_path.name == "gordan" and self_path.parent == p_un / "bin":
+            if self_path.name == "gordon" and self_path.parent == p_un / "bin":
                 raise KeyboardInterrupt("after unlink")
             return res
 
@@ -519,13 +519,13 @@ class SdkLifecycleTests(unittest.TestCase):
             with self.assertRaises(KeyboardInterrupt):
                 sdk.uninstall(p_un)
         self.assertTrue(t_un.is_dir())
-        self.assertEqual((p_un / "bin/gordan").resolve(), t_un / "bin/gordan")
-        self.assertEqual((p_un / "bin/gordanc").resolve(), t_un / "bin/gordanc")
+        self.assertEqual((p_un / "bin/gordon").resolve(), t_un / "bin/gordon")
+        self.assertEqual((p_un / "bin/gordonc").resolve(), t_un / "bin/gordonc")
 
         # 5. Incomplete archive (missing manifest files) & stray unmanifested files rejected, with no prefix leak.
         inc_stage = self.root / "inc-stage"
         shutil.copytree(v1_dir, inc_stage)
-        (inc_stage / "tools/gordan/sdk.py").unlink()
+        (inc_stage / "tools/gordon/sdk.py").unlink()
         inc_tar = self.root / "incomplete.tar.gz"
         with tarfile.open(inc_tar, "w:gz") as tf:
             for p in sorted(inc_stage.rglob("*")):
@@ -573,7 +573,7 @@ class SdkLifecycleTests(unittest.TestCase):
         sdk.uninstall(p_tilde)
 
         p_win = self.root / "win-multiver"
-        (p_win / "lib/gordan-0.1.0-x86_64-windows").mkdir(parents=True)
+        (p_win / "lib/gordon-0.1.0-x86_64-windows").mkdir(parents=True)
         with patch.object(targets, "HOST", "x86_64-windows"), \
                 patch.object(sdk_payload, "SUFFIX", ".exe"), \
                 patch.object(sdk, "SUFFIX", ".exe"), \
@@ -602,7 +602,7 @@ class SdkLifecycleTests(unittest.TestCase):
         v1_archive, v1_dir = self._make_archive("v1", "v1-rc")
         v2_archive, _ = self._make_archive("v2", "v2-rc")
         musl_archive, _ = self._make_archive(
-            "musl", "musl-rc", release=f"gordan-{build.__version__}-x86_64-linux-musl", portable_launcher=True
+            "musl", "musl-rc", release=f"gordon-{build.__version__}-x86_64-linux-musl", portable_launcher=True
         )
         orig_rename = Path.rename
         orig_symlink_to = Path.symlink_to
@@ -624,11 +624,11 @@ class SdkLifecycleTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 self._sdk_install(p_pre, source=v1_archive)
         self.assertEqual(sentinel.read_text(encoding="utf-8"), "user-data\n")
-        self.assertEqual([p.name for p in (p_pre / "lib").iterdir() if p.name.startswith(".gordan")], [])
+        self.assertEqual([p.name for p in (p_pre / "lib").iterdir() if p.name.startswith(".gordon")], [])
 
         p_cross_pre = self.root / "rc-cross-preexist"
         t_cross_old = self._sdk_install(p_cross_pre, source=v1_archive)
-        t_cross_new = p_cross_pre / "lib" / f"gordan-{build.__version__}-x86_64-linux-musl"
+        t_cross_new = p_cross_pre / "lib" / f"gordon-{build.__version__}-x86_64-linux-musl"
         sentinel_c = t_cross_new / "keep-cross.txt"
 
         def fail_cross_rename(self_path, dst):
@@ -643,14 +643,14 @@ class SdkLifecycleTests(unittest.TestCase):
                 self._sdk_upgrade(p_cross_pre, source=musl_archive)
         self.assertEqual(sentinel_c.read_text(encoding="utf-8"), "user-cross\n")
         self.assertTrue(t_cross_old.is_dir())
-        self.assertEqual((p_cross_pre / "bin/gordan").resolve(), t_cross_old / "bin/gordan")
+        self.assertEqual((p_cross_pre / "bin/gordon").resolve(), t_cross_old / "bin/gordon")
 
         # 2. Interrupt immediately after link.symlink_to() in install() must unlink the created link and prefix.
         p_sym_ki = self.root / "rc-sym-ki"
 
         def fail_after_symlink(self_path, dst, *args, **kwargs):
             res = orig_symlink_to(self_path, dst, *args, **kwargs)
-            if self_path.name == "gordan" and self_path.parent == p_sym_ki / "bin":
+            if self_path.name == "gordon" and self_path.parent == p_sym_ki / "bin":
                 raise KeyboardInterrupt("after symlink_to")
             return res
 
@@ -665,7 +665,7 @@ class SdkLifecycleTests(unittest.TestCase):
         t_lock = self._sdk_install(p_lock, source=v1_archive)
 
         def fail_rollback_rm(path, uid):
-            if ".gordan-rollback-" in path.name:
+            if ".gordon-rollback-" in path.name:
                 raise PermissionError("simulated OS lock on retired rollback dir")
             return orig_rm(path, uid)
 
@@ -673,14 +673,14 @@ class SdkLifecycleTests(unittest.TestCase):
             with self.assertRaisesRegex(OSError, r"upgraded .*could not remove retired directory .*manually"):
                 self._sdk_upgrade(p_lock, source=v2_archive)
         self.assertIn("v2-rc", (t_lock / "README.md").read_text(encoding="utf-8"))
-        rb_dirs = [p for p in (p_lock / "lib").iterdir() if p.name.startswith(".gordan-rollback-")]
+        rb_dirs = [p for p in (p_lock / "lib").iterdir() if p.name.startswith(".gordon-rollback-")]
         self.assertEqual(len(rb_dirs), 1)
         # Subsequent upgrade & uninstall still work cleanly despite the leftover retired directory.
         self._sdk_upgrade(p_lock, source=v1_archive)
         self.assertIn("v1-rc", (t_lock / "README.md").read_text(encoding="utf-8"))
 
         def fail_retire_rm(path, uid):
-            if ".gordan-retire-" in path.name:
+            if ".gordon-retire-" in path.name:
                 raise PermissionError("simulated OS lock on retired uninstall dir")
             return orig_rm(path, uid)
 
@@ -688,7 +688,7 @@ class SdkLifecycleTests(unittest.TestCase):
             with self.assertRaisesRegex(OSError, r"uninstalled .*could not remove retired directory .*manually"):
                 sdk.uninstall(p_lock)
         self.assertFalse(t_lock.exists())
-        self.assertFalse((p_lock / "bin/gordan").exists())
+        self.assertFalse((p_lock / "bin/gordon").exists())
         # Re-installing into the prefix succeeds cleanly even while the locked retired dir exists.
         self._sdk_install(p_lock, source=v2_archive)
         self.assertTrue(t_lock.is_dir())
@@ -722,7 +722,7 @@ class SdkLifecycleTests(unittest.TestCase):
         with tarfile.open(ver_tar, "w:gz") as tf:
             for item in sorted(v1_dir.rglob("*")):
                 if item.is_file():
-                    tf.add(item, arcname=f"gordan-0.9.9-linux-x86_64/{item.relative_to(v1_dir).as_posix()}")
+                    tf.add(item, arcname=f"gordon-0.9.9-linux-x86_64/{item.relative_to(v1_dir).as_posix()}")
         p_ver = self.root / "rc-ver-mismatch"
         with self.assertRaisesRegex(ValueError, "does not match SDK version"):
             self._sdk_install(p_ver, source=ver_tar)
@@ -754,17 +754,17 @@ class SdkLifecycleTests(unittest.TestCase):
         b_ready_r, b_ready_w = os.pipe()
         wrong_host = self.root / "wrong-host-race.tar.gz"
         with tarfile.open(wrong_host, "w:gz") as tf:
-            info = tarfile.TarInfo("gordan-0.1.0-aarch64-linux/README.md")
+            info = tarfile.TarInfo("gordon-0.1.0-aarch64-linux/README.md")
             info.size = 1
             tf.addfile(info, io.BytesIO(b"x"))
         env_base = {
             **os.environ,
             "PYTHONPATH": f"{self.source}:{self.source / 'tools'}",
             "CC": "/nonexistent-cc",
-            "GORDAN_ZIG": "/nonexistent-zig",
+            "GORDON_ZIG": "/nonexistent-zig",
         }
         code_a = (
-            "import os, sys; import build; from gordan import sdk\n"
+            "import os, sys; import build; from gordon import sdk\n"
             "orig = sdk.stage_payload\n"
             "def hooked(*a, **kw):\n"
             "    os.write(int(os.environ['A_READY']), b'A')\n"
@@ -805,8 +805,8 @@ class SdkLifecycleTests(unittest.TestCase):
             _, err_b = pb.communicate(timeout=60)
             self.assertNotEqual(pa.returncode, 0, err_a)
             self.assertEqual(pb.returncode, 0, err_b)
-            self.assertTrue((p_race / "lib" / build.RELEASE / "bin/gordan").is_file())
-            self.assertTrue((p_race / "bin/gordan").is_symlink())
+            self.assertTrue((p_race / "lib" / build.RELEASE / "bin/gordon").is_file())
+            self.assertTrue((p_race / "bin/gordon").is_symlink())
         finally:
             os.close(a_ready_r)
             os.close(a_go_w)
@@ -854,14 +854,14 @@ class SdkLifecycleTests(unittest.TestCase):
         # 4. Concurrent prefix removal during _resolve_prefix / before lib_dir.lstat() retries cleanly.
         wrong_host = self.root / "fa-wrong-host.tar.gz"
         with tarfile.open(wrong_host, "w:gz") as tf:
-            info = tarfile.TarInfo("gordan-0.1.0-aarch64-linux/README.md")
+            info = tarfile.TarInfo("gordon-0.1.0-aarch64-linux/README.md")
             info.size = 1
             tf.addfile(info, io.BytesIO(b"x"))
         env_base = {
             **os.environ,
             "PYTHONPATH": f"{self.source}:{self.source / 'tools'}",
             "CC": "/nonexistent-cc",
-            "GORDAN_ZIG": "/nonexistent-zig",
+            "GORDON_ZIG": "/nonexistent-zig",
         }
         for hook_label, hook_src in (
             ("after_resolve",
@@ -895,7 +895,7 @@ class SdkLifecycleTests(unittest.TestCase):
                 b_r, b_w = os.pipe()
                 bg_r, bg_w = os.pipe()
                 code_a = (
-                    "import os; import build; from gordan import sdk\n"
+                    "import os; import build; from gordon import sdk\n"
                     "orig = sdk.stage_payload\n"
                     "def hooked(*a, **kw):\n"
                     "    os.write(int(os.environ['A_READY']), b'A')\n"
@@ -905,7 +905,7 @@ class SdkLifecycleTests(unittest.TestCase):
                     f"build.main(['install', '--from', {str(wrong_host)!r}, '--prefix', {str(p_race)!r}])\n"
                 )
                 code_b = (
-                    "import os; import build; from gordan import sdk\n"
+                    "import os; import build; from gordon import sdk\n"
                     f"{hook_src}"
                     f"build.main(['install', '--from', {str(v1_archive)!r}, '--prefix', {str(p_race)!r}])\n"
                 )
@@ -930,7 +930,7 @@ class SdkLifecycleTests(unittest.TestCase):
                     os.write(bg_w, b"G")
                     _, err_b = pb.communicate(timeout=60)
                     self.assertEqual(pb.returncode, 0, err_b)
-                    self.assertTrue((p_race / "bin/gordan").is_symlink())
+                    self.assertTrue((p_race / "bin/gordon").is_symlink())
                 finally:
                     for fd in (a_r, ag_w, b_r, bg_w):
                         os.close(fd)
@@ -942,7 +942,7 @@ class SdkLifecycleTests(unittest.TestCase):
             (bb_r, bb_w), (bg1_r, bg1_w), (bfl_r, bfl_w), (bst_r, bst_w), (bg2_r, bg2_w), \
             (bi2_r, bi2_w), (bg3_r, bg3_w), (cs_r, cs_w), (cg_r, cg_w) = pipes
         code_a3 = (
-            "import os; from pathlib import Path; import build; from gordan import sdk\n"
+            "import os; from pathlib import Path; import build; from gordon import sdk\n"
             "orig_mkdir = Path.mkdir\n"
             "def hm(self, *a, **kw):\n"
             "    res = orig_mkdir(self, *a, **kw)\n"
@@ -960,7 +960,7 @@ class SdkLifecycleTests(unittest.TestCase):
             f"build.main(['install', '--from', {str(wrong_host)!r}, '--prefix', {str(p3)!r}])\n"
         )
         code_b3 = (
-            "import fcntl, os; from pathlib import Path; import build; from gordan import sdk\n"
+            "import fcntl, os; from pathlib import Path; import build; from gordon import sdk\n"
             "orig_mkdir = Path.mkdir\n"
             "orig_flock = fcntl.flock\n"
             "orig_lstat = Path.lstat\n"
@@ -1007,7 +1007,7 @@ class SdkLifecycleTests(unittest.TestCase):
             f"build.main(['install', '--from', {str(v1_archive)!r}, '--prefix', {str(p3)!r}])\n"
         )
         code_c3 = (
-            "import os; import build; from gordan import sdk\n"
+            "import os; import build; from gordon import sdk\n"
             "orig_st = sdk.stage_payload\n"
             "def hs(*a, **kw):\n"
             "    os.write(int(os.environ['C_ST']), b'1')\n"
@@ -1061,7 +1061,7 @@ class SdkLifecycleTests(unittest.TestCase):
             self.assertEqual(pc3.returncode, 0, err_c3)
             self.assertNotEqual(pb3.returncode, 0)
             self.assertIn("already installed", err_b3)
-            self.assertTrue((p3 / "bin/gordan").is_symlink())
+            self.assertTrue((p3 / "bin/gordon").is_symlink())
         finally:
             for fd in (al_r, ag1_w, alk_r, ag2_w, bb_r, bg1_w, bfl_r, bst_r, bg2_w, bi2_r, bg3_w, cs_r, cg_w):
                 os.close(fd)
@@ -1124,7 +1124,7 @@ class SdkLifecycleTests(unittest.TestCase):
             **os.environ,
             "PYTHONPATH": f"{self.source}:{self.source / 'tools'}",
             "CC": "/nonexistent-cc",
-            "GORDAN_ZIG": "/nonexistent-zig",
+            "GORDON_ZIG": "/nonexistent-zig",
         }
         for sig in (signal.SIGTERM, signal.SIGINT):
             with self.subTest(signal=sig.name):
@@ -1135,7 +1135,7 @@ class SdkLifecycleTests(unittest.TestCase):
                 a1_r, a1_w = os.pipe()
                 ag_r, ag_w = os.pipe()
                 code_b = (
-                    "import fcntl, os, signal, sys; import build; from gordan import sdk\n"
+                    "import fcntl, os, signal, sys; import build; from gordon import sdk\n"
                     "signal.signal(signal.SIGINT, signal.default_int_handler)\n"
                     "orig_res = sdk._resolve_prefix\n"
                     "orig_fl = fcntl.flock\n"
@@ -1165,7 +1165,7 @@ class SdkLifecycleTests(unittest.TestCase):
                     "    sys.exit(130)\n"
                 )
                 code_a = (
-                    "import os; import build; from gordan import sdk\n"
+                    "import os; import build; from gordon import sdk\n"
                     "orig_vc = sdk.verify_candidate\n"
                     "once = False\n"
                     "def hvc(*a, **kw):\n"
@@ -1203,7 +1203,7 @@ class SdkLifecycleTests(unittest.TestCase):
                     os.write(ag_w, b"G")
                     _, err_a = pa.communicate(timeout=60)
                     self.assertEqual(pa.returncode, 0, err_a)
-                    self.assertTrue((p_sig / "bin/gordan").is_symlink())
+                    self.assertTrue((p_sig / "bin/gordon").is_symlink())
                 finally:
                     for fd in (b1_r, bg_w, bblk_r, a1_r, ag_w):
                         os.close(fd)
@@ -1219,7 +1219,7 @@ class SdkLifecycleTests(unittest.TestCase):
         r_c1, w_c1 = os.pipe()
         r_cg, w_cg = os.pipe()
         code_b8 = (
-            "import os; import build; from gordan import sdk\n"
+            "import os; import build; from gordon import sdk\n"
             "orig_res = sdk._resolve_prefix\n"
             "calls = 0\n"
             "def hres(*a, **kw):\n"
@@ -1238,7 +1238,7 @@ class SdkLifecycleTests(unittest.TestCase):
             f"build.main(['install', '--from', {str(v1_archive)!r}, '--prefix', {str(p_r8)!r}])\n"
         )
         code_c8 = (
-            "import os; import build; from gordan import sdk\n"
+            "import os; import build; from gordon import sdk\n"
             "orig_vc = sdk.verify_candidate\n"
             "once = False\n"
             "def hvc(*a, **kw):\n"
@@ -1275,7 +1275,7 @@ class SdkLifecycleTests(unittest.TestCase):
             os.write(w_cg, b"G")
             _, err_c8 = pc8.communicate(timeout=60)
             self.assertEqual(pc8.returncode, 0, err_c8)
-            self.assertTrue((p_r8 / "bin/gordan").is_symlink())
+            self.assertTrue((p_r8 / "bin/gordon").is_symlink())
         finally:
             for fd in (r_b1, w_bg, r_c1, w_cg):
                 os.close(fd)
@@ -1283,3 +1283,42 @@ class SdkLifecycleTests(unittest.TestCase):
                 if proc is not None and proc.poll() is None:
                     proc.kill(); proc.wait()
         sdk.uninstall(p_r8)
+
+    def test_legacy_gordan_archive_rejected_and_existing_gordan_coexists(self):
+        v1_archive, _ = self._make_archive("v1", "v1-gordon")
+        v2_archive, _ = self._make_archive("v2", "v2-gordon")
+
+        # Legacy Gordan archives are rejected without creating the target prefix.
+        legacy_tar = self.root / "gordan-0.1.0-linux-x86_64.tar.gz"
+        with tarfile.open(legacy_tar, "w:gz") as tf:
+            info = tarfile.TarInfo("gordan-0.1.0-linux-x86_64/README.md")
+            info.size = 4
+            tf.addfile(info, io.BytesIO(b"old\n"))
+        p_leg = self.root / "legacy-reject"
+        with self.assertRaisesRegex(ValueError, "unexpected release directory name"):
+            self._sdk_install(p_leg, source=legacy_tar)
+        self.assertFalse(p_leg.exists())
+
+        # Coexistence: Gordon install/upgrade/uninstall never touch legacy Gordan commands or lib dir.
+        prefix = self.root / "coexist-prefix"
+        old_lib = prefix / "lib/gordan-0.1.0-linux-x86_64"
+        (old_lib / "bin").mkdir(parents=True)
+        (prefix / "bin").mkdir(parents=True)
+        for cmd in ("gordan", "gordanc"):
+            (old_lib / "bin" / cmd).write_text("#!/bin/sh\necho legacy\n", encoding="utf-8")
+            (old_lib / "bin" / cmd).chmod(0o755)
+            (prefix / "bin" / cmd).symlink_to(f"../lib/gordan-0.1.0-linux-x86_64/bin/{cmd}")
+        (old_lib / ".gordan-install.sha256").write_text("a" * 64 + "\n", encoding="ascii")
+
+        for fn in (lambda: self._sdk_upgrade(prefix, source=v2_archive), lambda: sdk.uninstall(prefix)):
+            with self.assertRaisesRegex(ValueError, "missing or unrelated command"):
+                fn()
+
+        target = self._sdk_install(prefix, source=v1_archive)
+        self.assertFalse((target / ".gordan-install.sha256").exists())
+        self._sdk_upgrade(prefix, source=v2_archive)
+        sdk.uninstall(prefix)
+        self.assertFalse(target.exists())
+        self.assertEqual((prefix / "bin/gordan").readlink(), Path("../lib/gordan-0.1.0-linux-x86_64/bin/gordan"))
+        self.assertEqual((prefix / "bin/gordanc").readlink(), Path("../lib/gordan-0.1.0-linux-x86_64/bin/gordanc"))
+        self.assertEqual((old_lib / ".gordan-install.sha256").read_text(encoding="ascii"), "a" * 64 + "\n")

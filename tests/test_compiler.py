@@ -10,8 +10,8 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-GORDANC = ROOT / "bin/gordanc"
-CLI = ROOT / "bin/gordan"
+GORDONC = ROOT / "bin/gordonc"
+CLI = ROOT / "bin/gordon"
 
 
 def memory_limit():
@@ -20,7 +20,7 @@ def memory_limit():
 
 class Native(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="gordan native ")
+        tmp = tempfile.TemporaryDirectory(prefix="gordon native ")
         self.addCleanup(tmp.cleanup)
         self.cwd = Path(tmp.name)
         self.main = self.cwd / "main.gd"
@@ -43,7 +43,7 @@ class Native(unittest.TestCase):
         self.assertEqual(self.invoke(program, "你好", status=23, env={}).stdout, "你好\n".encode())
         second = self.cwd / "copy.gd"
         second.write_text(source + '\n// name and line numbers are not part of the image\n')
-        self.invoke(GORDANC, second, "-o", "copy")
+        self.invoke(GORDONC, second, "-o", "copy")
         self.assertEqual((self.cwd / "copy").read_bytes(), data)
         self.assertTrue(data.startswith(b"\x7fELF\x02\x01"))
         etype, machine = struct.unpack_from("<HH", data, 16)
@@ -94,9 +94,9 @@ class Native(unittest.TestCase):
             const BASE: i64 = 13;
         """)
         for inputs in ((self.main, other), (other, self.main)):
-            self.invoke(GORDANC, *inputs, "-o", self.binary)
+            self.invoke(GORDONC, *inputs, "-o", self.binary)
             self.assertEqual(self.invoke(self.binary).stdout, b"true\n")
-            self.invoke(GORDANC, "--entry", "check_even", "-o", self.binary, *inputs)
+            self.invoke(GORDONC, "--entry", "check_even", "-o", self.binary, *inputs)
             self.assertEqual(self.invoke(self.binary).stdout, b"false\n")
 
     def test_qualified_definitions_bind_by_their_entire_path(self):
@@ -120,7 +120,7 @@ class Native(unittest.TestCase):
                        "fn main() { for a::b in 0..2 {} }", "fn f(a::b: i64) {}",
                        "fn missing::() {}", "fn bad::2nd() {}", "fn a::b() {} fn a::b() {}"):
             self.main.write_text(source)
-            self.invoke(GORDANC, "--check", "--lib", self.main, status=1)
+            self.invoke(GORDONC, "--check", "--lib", self.main, status=1)
 
     def test_output_aliases_cannot_replace_a_source_and_missing_file_is_named(self):
         source = "fn main() {}"
@@ -129,11 +129,11 @@ class Native(unittest.TestCase):
         link.symlink_to(self.main)
         self.binary.hardlink_to(self.main)
         for path in (self.main, "./main.gd", link, self.binary):
-            error = self.invoke(GORDANC, "-o", path, self.main, status=1)
+            error = self.invoke(GORDONC, "-o", path, self.main, status=1)
             self.assertIn(b"overwrite", error.stderr)
             self.assertEqual(self.main.read_text(), source)
         self.assertTrue(link.is_symlink())
-        missing = self.invoke(GORDANC, "--check", "missing.gd", status=101)
+        missing = self.invoke(GORDONC, "--check", "missing.gd", status=101)
         self.assertIn(b"missing.gd", missing.stderr)
 
     def test_unrepresentable_global_mapping_is_a_compile_error(self):
@@ -141,7 +141,7 @@ class Native(unittest.TestCase):
             limit = ((1 << 63) - 4136) // (8 if kind == "vec" else 1)
             for n, status in ((limit, 0), (limit + 1, 1), ((1 << 63) - 1, 1)):
                 self.main.write_text(f"var g: {kind} = {kind}({n}); fn main() {{}}")
-                run = self.invoke(GORDANC, "--check", self.main, status=status)
+                run = self.invoke(GORDONC, "--check", self.main, status=status)
                 if status:
                     self.assertIn(b"allocation size", run.stderr)
 
@@ -162,7 +162,7 @@ class Native(unittest.TestCase):
         for rhs, message in (("false || 1/0 == 0", "constant initializer"),
                              ("true || 1", "expected bool")):
             self.main.write_text(f"const OK: bool = {rhs}; fn main() {{}}")
-            run = self.invoke(GORDANC, "--check", self.main, status=1)
+            run = self.invoke(GORDONC, "--check", self.main, status=1)
             self.assertIn(message, run.stderr.decode())
 
     def test_loop_comparisons_preserve_checked_operands_on_the_right_edge(self):
@@ -212,7 +212,7 @@ class Native(unittest.TestCase):
             }
         """)
         for flags in ((), ("--scalar",)):
-            self.invoke(GORDANC, *flags, self.main, "-o", self.binary)
+            self.invoke(GORDONC, *flags, self.main, "-o", self.binary)
             self.assertEqual(self.invoke(self.binary, "0").stdout, b"-9123456789\n")
             for index in ("-1", "1"):
                 failed = self.invoke(self.binary, index, status=101)
@@ -289,7 +289,7 @@ class Native(unittest.TestCase):
             }
         """)
         for flags in ((), ("--scalar",)):
-            self.invoke(GORDANC, *flags, self.main, "-o", self.binary)
+            self.invoke(GORDONC, *flags, self.main, "-o", self.binary)
             self.assertEqual(self.invoke(self.binary).stdout, b"1\n4294967295\n2\n7\n4\n9\n3\n5\n")
 
     def test_scaled_selection_preserves_wrapping_indices_and_guard_effects(self):
@@ -310,7 +310,7 @@ class Native(unittest.TestCase):
             }
         """)
         for flags in ((), ("--scalar",)):
-            self.invoke(GORDANC, *flags, self.main, "-o", self.binary)
+            self.invoke(GORDONC, *flags, self.main, "-o", self.binary)
             self.assertEqual(self.invoke(self.binary, str(-(1 << 63)), "1").stdout, b"1\n2\n")
             self.assertEqual(self.invoke(self.binary, "-1", "-1").stdout, b"-1\n-1\n")
             for i, mode, trap in (("-1", "1", b"index out of bounds"), ("1", "1", b"index out of bounds"),
@@ -404,7 +404,7 @@ class Native(unittest.TestCase):
         """)
         prefix = b"4294967300\n0\n77\n3\n"
         for flags in ((), ("--scalar",)):
-            self.invoke(GORDANC, *flags, self.main, "-o", self.binary)
+            self.invoke(GORDONC, *flags, self.main, "-o", self.binary)
             self.assertEqual(self.invoke(self.binary, "1").stdout, prefix + b"-99\n")
             for delta in ("-1", "2"):
                 failed = self.invoke(self.binary, delta, status=101)
@@ -444,7 +444,7 @@ class Native(unittest.TestCase):
             }
         """)
         for flags in ((), ("--scalar",)):
-            result = self.invoke(GORDANC, *flags, "--stats", self.main, "-o", self.binary)
+            result = self.invoke(GORDONC, *flags, "--stats", self.main, "-o", self.binary)
             stats = dict(item.split(b"=") for item in result.stderr.split())
             self.assertEqual(int(stats[b"inlined"]) > 0, not flags)
             self.assertEqual(self.invoke(self.binary, "1").stdout, b"!10\n!5\n30\n")
@@ -466,7 +466,7 @@ class Native(unittest.TestCase):
         cases = [("", "x", b"Rfalse\n"), ("x", "", b"Ltrue\n"),
                  ("x", "x", b"Rtrue\n"), ("y", "", b"Rfalse\n")]
         for flags in ((), ("--scalar",)):
-            result = self.invoke(GORDANC, *flags, "--stats", self.main, "-o", self.binary)
+            result = self.invoke(GORDONC, *flags, "--stats", self.main, "-o", self.binary)
             stats = dict(item.split(b"=") for item in result.stderr.split())
             self.assertEqual(int(stats[b"inlined"]) > 0, not flags)
             for a, b, output in cases:
@@ -659,7 +659,7 @@ class Native(unittest.TestCase):
         for code in cases:
             with self.subTest(code=code):
                 self.main.write_text(code)
-                diag = self.invoke(GORDANC, "--check", "--lib", self.main, status=1)
+                diag = self.invoke(GORDONC, "--check", "--lib", self.main, status=1)
                 self.assertIn(b"escape", diag.stderr)
 
     def test_contracts_on_early_exits_continue_and_loop_entry(self):
@@ -733,7 +733,7 @@ class Native(unittest.TestCase):
         for count, status in ((367, 0), (368, 1)):
             expr = prefix + "+1" * count
             self.main.write_text(f"fn main() {{ let x=0; let y={expr}; }}")
-            result = self.invoke(GORDANC, "--check", self.main, status=status)
+            result = self.invoke(GORDONC, "--check", self.main, status=status)
             if status:
                 self.assertIn(b"expression too deep", result.stderr)
 
@@ -743,7 +743,7 @@ class Native(unittest.TestCase):
             fn pair(x:vec, y:buf) ensures len(old(y)) == len(y); modifies y,x; {}
             fn main() {}
         """)
-        data = json.loads(self.invoke(GORDANC, "--dump-ir", self.main).stdout)
+        data = json.loads(self.invoke(GORDONC, "--dump-ir", self.main).stdout)
         rules = {fn["name"]: fn.get("modifies") for fn in data["functions"]}
         self.assertEqual(rules, {"one": "x", "pair": ["y", "x"], "main": None})
 
@@ -751,7 +751,7 @@ class Native(unittest.TestCase):
         lib = self.cwd / "lib.gd"
         lib.write_text("fn keep[T](x:T) -> T {\n" + " " * 255 + "return x;\n}")
         self.main.write_text("\n" * 131071 + "fn main() { println(keep[i64](42)); }")
-        run = self.invoke(GORDANC, "--dump-ir", "lib.gd", "main.gd")
+        run = self.invoke(GORDONC, "--dump-ir", "lib.gd", "main.gd")
         data = json.loads(run.stdout)
         funcs = {f["name"]: f for f in data["functions"]}
         main = funcs["main"]
@@ -771,8 +771,8 @@ class Native(unittest.TestCase):
                 print("{payload}");
             }}
         """)
-        run = self.invoke(GORDANC, "--emit-ir", self.main, "-o", self.binary)
-        dump = self.invoke(GORDANC, "--dump-ir", "--stats", self.main)
+        run = self.invoke(GORDONC, "--emit-ir", self.main, "-o", self.binary)
+        dump = self.invoke(GORDONC, "--dump-ir", "--stats", self.main)
         self.assertEqual(dump.stdout, run.stdout)
         self.assertIn(f" bytes={len(dump.stdout)}\n".encode(), dump.stderr)
         body = json.loads(run.stdout)["functions"][0]["body"]
@@ -789,7 +789,7 @@ class Native(unittest.TestCase):
                 return "雪\\x00\\xFF";
             }
         """)
-        output = self.invoke(GORDANC, "--dump-ir", "--lib", self.main).stdout
+        output = self.invoke(GORDONC, "--dump-ir", "--lib", self.main).stdout
         fn, = json.loads(output)["functions"]
         _, loop, ret = fn["body"]
         self.assertEqual(ret["value"]["value"].encode("latin1"), "雪".encode() + b"\0\xff")
@@ -840,7 +840,7 @@ class Native(unittest.TestCase):
         for body, message in cases:
             with self.subTest(body=body):
                 self.main.write_text("enum A { X(i64), Y } enum B { Other } fn main() {" + body + "}")
-                error = self.invoke(GORDANC, "--check", self.main, status=1)
+                error = self.invoke(GORDONC, "--check", self.main, status=1)
                 self.assertIn(message, error.stderr.decode())
 
     def test_range_bounds_run_once_in_order_and_do_not_overflow(self):
@@ -871,7 +871,7 @@ class Native(unittest.TestCase):
     def test_native_compiler_can_rebuild_without_external_commands(self):
         sources = sorted((ROOT / "compiler").glob("*.gd")) + [ROOT / "build/runtime.gd"]
         first, second = self.cwd / "one", self.cwd / "two"
-        for compiler, output in ((GORDANC, first), (first, second)):
+        for compiler, output in ((GORDONC, first), (first, second)):
             self.invoke(compiler, "-o", output, *sources, env={"PATH": "/nonexistent"})
         self.assertEqual(first.read_bytes(), second.read_bytes())
         self.invoke(second, ROOT / "examples/proofs/verified.gd", "-o", self.binary, env={})
@@ -921,5 +921,5 @@ class Native(unittest.TestCase):
                 names[-1] = f"x{dup}"
                 sig = ", ".join(f"{name}: i64" for name in names)
                 self.main.write_text(f"fn bad({sig}) {{}} fn main() {{}}")
-                err = self.invoke(GORDANC, "--check", self.main, status=1).stderr.decode()
+                err = self.invoke(GORDONC, "--check", self.main, status=1).stderr.decode()
                 self.assertIn("duplicate name", err)

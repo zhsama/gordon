@@ -2,8 +2,8 @@
 
 import unittest
 
-from gordan.doc import sections
-from gordan.fmt import format_source
+from gordon.doc import sections
+from gordon.fmt import format_source
 
 if __package__:
     from .test_lsp import COMPILER, LspSession, pos, span
@@ -44,7 +44,7 @@ fn check(x: i64)
 
 Compare two values.
 
-```gordan
+```gordon
 pure fn order::le[T](a: T, b: T) -> bool
 ```""")
         self.assertIn("fn check(x: i64)\n    requires valid(x);", check)

@@ -10,18 +10,18 @@ import tempfile
 import unittest
 
 from tools.check_targets import direct_linux
-from tools.gordan.binary import check_format
+from tools.gordon.binary import check_format
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CC = Path(os.environ.get("GORDANC", ROOT / "bin/gordanc")).resolve()
+CC = Path(os.environ.get("GORDONC", ROOT / "bin/gordonc")).resolve()
 TARGETS = tuple(direct_linux())
 
 
-@unittest.skipUnless(CC.is_file(), "build bin/gordanc first")
+@unittest.skipUnless(CC.is_file(), "build bin/gordonc first")
 class DirectELF(unittest.TestCase):
     def setUp(self):
-        self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan direct ")))
+        self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon direct ")))
 
     def check_image(self, exe, cpu):
         # Also checks class, endianness, machine, ABI, entry point and absence of PT_INTERP.

@@ -7,12 +7,12 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
+CLI = ROOT / "bin/gordon"
 
 
 class Counts(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="gordan counts ")
+        tmp = tempfile.TemporaryDirectory(prefix="gordon counts ")
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.file = self.root / "main.gd"

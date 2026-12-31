@@ -1,4 +1,4 @@
-"""Check the standalone Gordan decimal converter against Python's binary64 parser."""
+"""Check the standalone Gordon decimal converter against Python's binary64 parser."""
 
 from pathlib import Path
 import random
@@ -32,7 +32,7 @@ class DecimalBits(unittest.TestCase):
                 }
             }
         """)
-        subprocess.run([ROOT / "bin/gordanc", ROOT / "runtime/decimal.gd", driver,
+        subprocess.run([ROOT / "bin/gordonc", ROOT / "runtime/decimal.gd", driver,
                         "-o", cls.program], check=True, timeout=10)
 
     def check_cases(self, cases, valid=True):

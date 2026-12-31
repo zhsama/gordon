@@ -23,7 +23,7 @@ class LintDiagnostics(LspSession):
         self.open(text)
         [warning] = self.diagnostics()["diagnostics"]
         self.assertEqual(warning["code"], "self-assignment")
-        self.assertEqual((warning["severity"], warning["source"]), (2, "gordan lint"))
+        self.assertEqual((warning["severity"], warning["source"]), (2, "gordon lint"))
         offset = len(prefix.encode("utf-16-le")) // 2
         self.assertEqual(warning["range"], span(2, offset, offset + 4))
         self.change(2, {"text": text.replace("return item", "return false")})
@@ -45,15 +45,15 @@ class LintDiagnostics(LspSession):
         self.begin("off")
         self.open("fn main() { let unused = helper(); }")
         self.assertEqual(self.diagnostics()["diagnostics"], [])
-        self.send("workspace/didChangeConfiguration", {"settings": {"gordan": {"lint": "unused"}}})
+        self.send("workspace/didChangeConfiguration", {"settings": {"gordon": {"lint": "unused"}}})
         [warning] = self.diagnostics()["diagnostics"]
         self.assertEqual(warning["code"], "unused-binding")
-        self.send("workspace/didChangeConfiguration", {"settings": {"gordan": {"lint": "on"}}})
+        self.send("workspace/didChangeConfiguration", {"settings": {"gordon": {"lint": "on"}}})
         self.assertEqual(self.diagnostics()["diagnostics"], [])
         self.assertEqual(self.pending, [])
         self.open(dep.read_text(), dep.as_uri())
         [warning] = self.diagnostics(dep.as_uri())["diagnostics"]
         self.assertEqual(warning["code"], "self-assignment")
-        self.assertFalse((app / "gordan.lock").exists())
+        self.assertFalse((app / "gordon.lock").exists())
         self.assertEqual(main.read_text(), "fn main() {}")
         self.stop()

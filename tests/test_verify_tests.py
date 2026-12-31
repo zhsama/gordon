@@ -10,12 +10,12 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
+CLI = ROOT / "bin/gordon"
 
 
 class TestEntryProofs(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan tests "))).resolve()
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon tests "))).resolve()
         self.app = self.package("app", "fn helper() {}")
         self.suite = self.app / "tests/nested/cases.gd"
         self.suite.parent.mkdir(parents=True)
@@ -25,7 +25,7 @@ class TestEntryProofs(unittest.TestCase):
         path = self.root / name
         (path / "src").mkdir(parents=True)
         (path / "src/lib.gd").write_text(source)
-        (path / "gordan.toml").write_text(f'[package]\nname = "{name}"\nversion = "1.0.0"\n')
+        (path / "gordon.toml").write_text(f'[package]\nname = "{name}"\nversion = "1.0.0"\n')
         return path
 
     def cli(self, *args, cwd=None, status=0, **env):
@@ -43,7 +43,7 @@ class TestEntryProofs(unittest.TestCase):
         """)
         (dep / "tests").mkdir()
         (dep / "tests/broken.gd").write_text("fn invalid(")
-        with (self.app / "gordan.toml").open("a") as manifest:
+        with (self.app / "gordon.toml").open("a") as manifest:
             manifest.write('[dependencies]\ndep = {path = "../dep"}\n')
         (self.app / "src/main.gd").write_text("""
             fn main() { assert(false); }
@@ -65,7 +65,7 @@ class TestEntryProofs(unittest.TestCase):
         self.assertEqual(report["roots"], entries)
         self.assertCountEqual([r["name"] for r in report["reports"]],
                               [*entries, "helper", "bridge", "dep::answer"])
-        self.assertIn("replayed 5 functions", self.cli("replay", self.trace, GORDANC="missing"))
+        self.assertIn("replayed 5 functions", self.cli("replay", self.trace, GORDONC="missing"))
         self.assertIn("source matched", self.cli("replay", self.trace, "--source", self.app, "--locked"))
         for name in ("helper", "dep::test_hidden", "test_foreign", "test_value"):
             with self.subTest(name=name):
@@ -108,7 +108,7 @@ class TestEntryProofs(unittest.TestCase):
         self.assertIn("--allow-io", self.cli(*args, status=1))
         self.cli(*args, "--allow-io", "--emit-smt", self.trace)
         self.assertFalse((self.app / "target").exists())
-        self.assertFalse((self.app / "gordan.lock").exists())
+        self.assertFalse((self.app / "gordon.lock").exists())
         moved = self.app.rename(self.root / "moved")
         out = self.cli("replay", self.trace, "--source", moved, "-j2", cwd=moved)
         self.assertIn("assumption: standard I/O", out)
@@ -135,7 +135,7 @@ class TestEntryProofs(unittest.TestCase):
     def test_workspace_members_and_package_relative_record(self):
         self.package("other", "fn test_other() { assert(true); }")
         self.suite.write_text("fn test_local() { assert(true); }")
-        (self.root / "gordan.toml").write_text('[workspace]\nmembers = ["app", "other"]\n')
+        (self.root / "gordon.toml").write_text('[workspace]\nmembers = ["app", "other"]\n')
         self.cli("lock", "--workspace")
         out = self.cli("verify", "--workspace", "--tests", "--locked", "--total", "-j2", cwd=self.root)
         self.assertLess(out.index("test_local"), out.index("test_other"))

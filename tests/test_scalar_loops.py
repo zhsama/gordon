@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CC = Path(os.environ.get("GORDANC", str(ROOT / "bin/gordanc")))
+CC = Path(os.environ.get("GORDONC", str(ROOT / "bin/gordonc")))
 U64_MASK = (1 << 64) - 1
 I64_MIN = -(1 << 63)
 

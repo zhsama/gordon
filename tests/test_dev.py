@@ -8,15 +8,15 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from gordan.dev import session
+from gordon.dev import session
 
 
-CLI = Path(__file__).resolve().parents[1] / "bin/gordan"
+CLI = Path(__file__).resolve().parents[1] / "bin/gordon"
 
 
 class DevelopmentSession(unittest.TestCase):
     def setUp(self):
-        work = tempfile.TemporaryDirectory(prefix="gordan dev ")
+        work = tempfile.TemporaryDirectory(prefix="gordon dev ")
         self.addCleanup(work.cleanup)
         self.root = Path(work.name) / "demo"
         subprocess.run([CLI, "new", self.root], capture_output=True, check=True, timeout=10)
@@ -98,13 +98,13 @@ class DevelopmentSession(unittest.TestCase):
     def test_script_stops_on_program_failure_parse_error_or_stale_lock(self):
         self.source.write_text("fn main() -> i64 { return 37; }")
         self.dev("run", "clean", status=37)
-        self.assertTrue((self.root / "target/gordan/demo").is_file())
+        self.assertTrue((self.root / "target/gordon/demo").is_file())
         self.dev("test --no-such-option", "clean", status=2)
         self.dev("run -- 'unfinished", "clean", status=2)
         self.dev("dev", "clean", status=2)
         self.dev("lsp", "clean", status=2)
-        self.assertTrue((self.root / "target/gordan/demo").is_file())
-        lock = self.root / "gordan.lock"
+        self.assertTrue((self.root / "target/gordon/demo").is_file())
+        lock = self.root / "gordon.lock"
         lock.unlink()
         self.assertIn(b"missing or stale", self.dev("check --locked", "lock", status=1).stderr)
         self.assertFalse(lock.exists())

@@ -1,4 +1,4 @@
-"""Check unsigned word proofs, diagnostics and replay against native Gordan."""
+"""Check unsigned word proofs, diagnostics and replay against native Gordon."""
 
 import json
 from pathlib import Path
@@ -6,10 +6,10 @@ import subprocess
 import tempfile
 import unittest
 
-from gordan.verify import VerificationError, verify
+from gordon.verify import VerificationError, verify
 
 
-CLI = Path(__file__).resolve().parents[1] / "bin/gordan"
+CLI = Path(__file__).resolve().parents[1] / "bin/gordon"
 MAX = (1 << 64) - 1
 
 

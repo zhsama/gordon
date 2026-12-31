@@ -1,4 +1,4 @@
-"""Apply Quick Fix edits to unsaved stdio snapshots and check them with gordanc."""
+"""Apply Quick Fix edits to unsaved stdio snapshots and check them with gordonc."""
 
 if __package__:
     from .test_lsp import LspSession
@@ -72,7 +72,7 @@ class CodeActionTests(LspSession):
         self.assertEqual(main.read_text(), "fn main() {}")
         self.assertIn("disk::wrap", dep.read_text())
         self.assertFalse(extra.exists())
-        self.assertFalse((app / "gordan.lock").exists())
+        self.assertFalse((app / "gordon.lock").exists())
 
     def test_generic_type_and_pattern_respect_arity_owner_and_doc_comments(self):
         source = """// Copyright

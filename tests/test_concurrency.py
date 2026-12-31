@@ -11,7 +11,7 @@ from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
-from gordan.artifacts import clean, generate
+from gordon.artifacts import clean, generate
 
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 CLI = [sys.executable, TOOLS / "cli.py"]
@@ -67,10 +67,10 @@ def _readline_timeout(stream, timeout: float = 15.0) -> str:
 
 def _assert_directory_lock_contended(case: unittest.TestCase, directory: Path) -> None:
     if os.name == "nt":
-        from gordan import artifacts
+        from gordon import artifacts
 
         info = directory.lstat()
-        name = rf"Global\Gordan.{info.st_dev:x}.{info.st_ino:x}"
+        name = rf"Global\Gordon.{info.st_dev:x}.{info.st_ino:x}"
         handle = artifacts._kernel32.CreateMutexW(None, False, name)
         case.assertTrue(handle)
         try:
@@ -93,9 +93,9 @@ def _assert_virtual_workspace_does_not_wait_on_root_lock(
 ) -> None:
     ws = root / "ws_locked"
     (ws / "app/src").mkdir(parents=True)
-    (ws / "app/gordan.toml").write_text('[package]\nname = "app"\nversion = "0.1.0"\n')
+    (ws / "app/gordon.toml").write_text('[package]\nname = "app"\nversion = "0.1.0"\n')
     (ws / "app/src/main.gd").write_text("fn main() {}\n")
-    (ws / "gordan.toml").write_text('[workspace]\nmembers = ["app"]\n')
+    (ws / "gordon.toml").write_text('[workspace]\nmembers = ["app"]\n')
     unlisted = ws / "unlisted"
     unlisted.mkdir()
 
@@ -103,7 +103,7 @@ def _assert_virtual_workspace_does_not_wait_on_root_lock(
 import sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-from gordan.artifacts import directory_lock
+from gordon.artifacts import directory_lock
 with directory_lock(Path.cwd()):
     print("locked", flush=True)
     sys.stdin.read(1)
@@ -147,21 +147,21 @@ def _assert_member_manifest_deleted_mid_build(
     ws = root / "ws_member"
     app = ws / "app"
     (app / "src").mkdir(parents=True)
-    manifest = app / "gordan.toml"
+    manifest = app / "gordon.toml"
     manifest.write_text('[package]\nname = "app"\nversion = "0.1.0"\n')
     (app / "src/main.gd").write_text("original")
-    (ws / "gordan.toml").write_text('[workspace]\nmembers = ["app"]\n')
+    (ws / "gordon.toml").write_text('[workspace]\nmembers = ["app"]\n')
 
     run_env = dict(os.environ if env is None else env)
     if os.name == "nt":
-        impl = ws / "gordanc_impl.py"
+        impl = ws / "gordonc_impl.py"
         impl.write_text(COMPILER, encoding="utf-8")
-        shim = ws / "gordanc.cmd"
-        shim.write_bytes(b'@echo off\r\n"%GORDAN_TEST_PY%" "%~dp0gordanc_impl.py" %*\r\n')
-        run_env["GORDANC"] = str(shim)
-        run_env["GORDAN_TEST_PY"] = sys.executable
+        shim = ws / "gordonc.cmd"
+        shim.write_bytes(b'@echo off\r\n"%GORDON_TEST_PY%" "%~dp0gordonc_impl.py" %*\r\n')
+        run_env["GORDONC"] = str(shim)
+        run_env["GORDON_TEST_PY"] = sys.executable
     elif compiler is not None:
-        run_env["GORDANC"] = str(compiler)
+        run_env["GORDONC"] = str(compiler)
 
     with subprocess.Popen([sys.executable, "-c", _CLI_RUNNER, str(TOOLS), "build"], cwd=app,
                           env=run_env | {"PAUSE": "compile"}, text=True,
@@ -174,7 +174,7 @@ def _assert_member_manifest_deleted_mid_build(
             case.assertEqual(build.returncode, 1, out + err)
             case.assertNotIn("Traceback", err)
             case.assertNotIn("is a virtual workspace", err)
-            case.assertIn("gordan.toml", err)
+            case.assertIn("gordon.toml", err)
         finally:
             if build.poll() is None:
                 build.kill()
@@ -183,14 +183,14 @@ def _assert_member_manifest_deleted_mid_build(
 @unittest.skipUnless(os.name == "nt", "Windows directory mutexes")
 class WindowsLockTests(unittest.TestCase):
     def test_directory_lock_waits_for_another_process_and_survives_its_exit(self):
-        from gordan import artifacts
+        from gordon import artifacts
 
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         holder = """
 import sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-from gordan.artifacts import directory_lock
+from gordon.artifacts import directory_lock
 with directory_lock(Path.cwd()):
     print("locked", flush=True)
     sys.stdin.read(1)
@@ -229,14 +229,14 @@ class ConcurrencyTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.compiler = self.root / "gordanc"
+        self.compiler = self.root / "gordonc"
         self.compiler.write_text(COMPILER)
         self.compiler.chmod(0o755)
-        self.env = dict(os.environ, GORDANC=str(self.compiler), PYTHONPATH=str(TOOLS))
+        self.env = dict(os.environ, GORDONC=str(self.compiler), PYTHONPATH=str(TOOLS))
         self.cli("init", "--name", "app")
         self.source = self.root / "src/main.gd"
         self.source.write_text("original")
-        self.output = self.root / "target/gordan/app"
+        self.output = self.root / "target/gordon/app"
 
     def cli(self, *args):
         result = subprocess.run([*CLI, *args], cwd=self.root, env=self.env, capture_output=True,
@@ -269,7 +269,7 @@ class ConcurrencyTests(unittest.TestCase):
         other.write_text(COMPILER.replace("compiler A", "compiler B"))
         other.chmod(0o755)
         with self.paused("compiling", "run", PAUSE="compile") as first:
-            with self.paused("waiting", "run", GORDANC=str(other)) as second:
+            with self.paused("waiting", "run", GORDONC=str(other)) as second:
                 self.assertEqual(self.finish(first), "compiler A: original\n")
                 self.assertEqual(self.finish(second), "compiler B: original\n")
         self.assertEqual(self.cli("run"), "compiler A: original\n")
@@ -309,7 +309,7 @@ class ConcurrencyTests(unittest.TestCase):
     def test_locked_install_rejects_a_dependency_edited_during_compilation(self):
         self.cli("new", "dep", "--lib")
         self.cli("add", "dep")
-        lock = self.root / "gordan.lock"
+        lock = self.root / "gordon.lock"
         original = lock.read_bytes()
         prefix = self.root / "prefix"
         with self.paused("compiling", "install", "--locked", "--root", prefix, PAUSE="compile") as install:

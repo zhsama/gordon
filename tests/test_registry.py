@@ -8,23 +8,23 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from gordan import registry
-from gordan.project import fingerprint, read_package
+from gordon import registry
+from gordon.project import fingerprint, read_package
 
 REPO = Path(__file__).resolve().parents[1]
-CLI = REPO / "bin/gordan"
-COMPILER = REPO / "bin/gordanc"
+CLI = REPO / "bin/gordon"
+COMPILER = REPO / "bin/gordonc"
 
 
 @unittest.skipUnless(CLI.is_file() and COMPILER.is_file(), "native toolchain has not been built")
 class RegistryTests(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory(prefix="gordan registry ")
+        temporary = tempfile.TemporaryDirectory(prefix="gordon registry ")
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.registry = self.root / "local registry"
         self.prefix = self.root / "prefix"
-        self.env = dict(os.environ, GORDANC=str(COMPILER), HOME=str(self.root / "home"),
+        self.env = dict(os.environ, GORDONC=str(COMPILER), HOME=str(self.root / "home"),
                         PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"])
 
     def cli(self, *args, cwd=None, status=0):
@@ -39,7 +39,7 @@ class RegistryTests(unittest.TestCase):
         return self.root / name
 
     def publish_versions(self, project, *versions):
-        manifest = project / "gordan.toml"
+        manifest = project / "gordon.toml"
         template = manifest.read_text()
         current = read_package(project).version
         for version in versions:
@@ -87,7 +87,7 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(self.cli("run", "--locked", cwd=app), "42\n")
         updated = self.cli("update", "numbers@^1.2.3", "--registry", self.registry, cwd=app)
         self.assertIn("1.2.10 -> 1.10.0", updated)
-        for name in ("gordan.toml", "gordan.lock"):
+        for name in ("gordon.toml", "gordon.lock"):
             contents = (app / name).read_text()
             self.assertIn("vendor/numbers-1.10.0", contents)
             self.assertNotIn(self.registry.name, contents)
@@ -110,7 +110,7 @@ class RegistryTests(unittest.TestCase):
         numbers = self.create("numbers", library=True)
         self.publish_versions(numbers, "1.0.0", "1.2.0")
         app = self.create("app")
-        original = (app / "gordan.toml").read_bytes()
+        original = (app / "gordon.toml").read_bytes()
         add = ("add", "numbers@^1.0.0", "--registry", self.registry)
         highest = self.registry / "numbers/1.2.0"
         (highest / "package/src/lib.gd").write_text("fn modified() {}")
@@ -118,8 +118,8 @@ class RegistryTests(unittest.TestCase):
         highest.rename(self.root / "damaged")
         highest.symlink_to(self.registry / "numbers/1.0.0")
         self.assertIn("without symlinks", self.cli(*add, cwd=app, status=1))
-        self.assertEqual((app / "gordan.toml").read_bytes(), original)
-        self.assertFalse((app / "gordan.lock").exists())
+        self.assertEqual((app / "gordon.toml").read_bytes(), original)
+        self.assertFalse((app / "gordon.lock").exists())
         self.assertFalse((app / "vendor").exists())
 
     def test_update_switches_direct_release_and_preserves_format_and_offline_copies(self):
@@ -127,18 +127,18 @@ class RegistryTests(unittest.TestCase):
         other = self.create("other", library=True)
         self.cli("add", "--path", other, cwd=app)
         self.cli("add", "std", cwd=app)
-        manifest = app / "gordan.toml"
+        manifest = app / "gordon.toml"
         before = manifest.read_text().replace(
             'numbers = { path = "vendor/numbers-0.1.0" }',
             """'numbers' = {path='vendor/numbers-0.1.0'} # keep numbers-0.1.0""")
         original = before.replace("\n", "\r\n").encode()
         manifest.write_bytes(original)
-        (self.root / "gordan.toml").write_text('[workspace]\nmembers = ["app", "other"]\n')
+        (self.root / "gordon.toml").write_text('[workspace]\nmembers = ["app", "other"]\n')
         old = app / "vendor/numbers-0.1.0/src/lib.gd"
         source = old.read_bytes()
         self.cli("update", "numbers@0.2.0", "--registry", self.registry.name, "--package", "app")
         self.assertEqual(manifest.read_bytes(), original.replace(b"numbers-0.1.0", b"numbers-0.2.0", 1))
-        self.assertFalse((other / "gordan.lock").exists())
+        self.assertFalse((other / "gordon.lock").exists())
         self.assertEqual(old.read_bytes(), source)
         self.assertIn("(*)", self.cli("tree", "--locked", cwd=app))
         self.assertEqual(self.cli("run", "--locked", cwd=app), "49\n")
@@ -151,8 +151,8 @@ class RegistryTests(unittest.TestCase):
 
     def test_update_requires_valid_release_and_direct_vendored_dependency(self):
         app = self.with_releases()
-        manifest = (app / "gordan.toml").read_bytes()
-        lock = (app / "gordan.lock").read_bytes()
+        manifest = (app / "gordon.toml").read_bytes()
+        lock = (app / "gordon.lock").read_bytes()
         update = ("numbers@0.2.0", "--registry", self.registry)
         for args in (update[:1], update[1:], (*update, "--locked"),
                      ("numbers@^0.2.0", "--registry", self.registry, "--locked")):
@@ -168,8 +168,8 @@ class RegistryTests(unittest.TestCase):
                               ("unknown@0.1.0", "package unknown not found")):
             error = self.cli("update", spec, "--registry", self.registry, cwd=app, status=1)
             self.assertIn(message, error)
-        self.assertEqual((app / "gordan.toml").read_bytes(), manifest)
-        self.assertEqual((app / "gordan.lock").read_bytes(), lock)
+        self.assertEqual((app / "gordon.toml").read_bytes(), manifest)
+        self.assertEqual((app / "gordon.lock").read_bytes(), lock)
         lib = self.create("wrapper", library=True)
         self.cli("add", "numbers@0.1.0", "--registry", self.registry, cwd=lib)
         client = self.create("client")
@@ -184,16 +184,16 @@ class RegistryTests(unittest.TestCase):
         app = self.with_releases()
         client = self.create("client", library=True)
         self.cli("add", "numbers@0.1.0", "--registry", self.registry, cwd=client)
-        (self.root / "gordan.toml").write_text('[workspace]\nmembers = ["app", "client"]\n')
+        (self.root / "gordon.toml").write_text('[workspace]\nmembers = ["app", "client"]\n')
         self.cli("update", "numbers@0.2.0", "--workspace", "--registry", "../local registry", cwd=app)
         for member in (app, client):
             self.assertIn("numbers v0.2.0", self.cli("tree", "--locked", cwd=member))
-        self.assertFalse((self.root / "gordan.lock").exists())
+        self.assertFalse((self.root / "gordon.lock").exists())
 
     def test_update_rejects_modified_copies_and_corrupt_release_without_relocking(self):
         app = self.with_releases()
         update = ("update", "numbers@0.2.0", "--registry", self.registry)
-        files = [app / "gordan.toml", app / "gordan.lock"]
+        files = [app / "gordon.toml", app / "gordon.lock"]
         original = [path.read_bytes() for path in files]
         source = app / "vendor/numbers-0.1.0/src/lib.gd"
         previous = source.read_bytes()
@@ -218,7 +218,7 @@ class RegistryTests(unittest.TestCase):
         (numbers / "src/lib.gd").write_text("fn renamed_answer() -> i64 { return 49; }")
         self.publish_versions(numbers, "0.2.1")
         update = ("update", "numbers@^0.2.0", "--registry", self.registry)
-        files = [app / "gordan.toml", app / "gordan.lock"]
+        files = [app / "gordon.toml", app / "gordon.lock"]
         for conflict in (False, True):
             if conflict:
                 self.cli("add", "--path", REPO / "std", cwd=app)
@@ -232,12 +232,12 @@ class RegistryTests(unittest.TestCase):
     def test_update_restores_both_files_if_lock_replacement_fails(self):
         app = self.with_releases()
         release = registry.lookup(self.registry, "numbers@0.2.0")
-        files = [app / "gordan.toml", app / "gordan.lock"]
+        files = [app / "gordon.toml", app / "gordon.lock"]
         original = [path.read_bytes() for path in files]
         replace = Path.replace
 
         def interrupt(path, destination):
-            if destination == app / "gordan.lock":
+            if destination == app / "gordon.lock":
                 if after:
                     replace(path, destination)
                 raise OSError("interrupted lock replacement")
@@ -276,7 +276,7 @@ class RegistryTests(unittest.TestCase):
         self.cli(*publish, cwd=numbers)
         (numbers / "src/lib.gd").write_text("fn numbers_answer() -> i64 { return 49; }")
         self.assertIn("different content", self.cli(*publish, cwd=numbers, status=1))
-        manifest = numbers / "gordan.toml"
+        manifest = numbers / "gordon.toml"
         manifest.write_text(manifest.read_text().replace('version = "0.1.0"', 'version = "0.2.0"'))
         self.cli("publish", "--registry", self.registry, cwd=numbers)
         moved = self.registry.rename(self.root / "moved")
@@ -295,7 +295,7 @@ class RegistryTests(unittest.TestCase):
         (app / "src/main.gd").write_text("fn main() { println(int_max(numbers_answer(), 2)); }")
         relocated = app.rename(self.root / "relocated")
         self.assertEqual(self.cli("run", "--locked", cwd=relocated), "42\n")
-        self.assertNotIn(str(self.root), (relocated / "gordan.lock").read_text())
+        self.assertNotIn(str(self.root), (relocated / "gordon.lock").read_text())
 
     def test_broken_source_is_not_published_and_no_hooks_run(self):
         app = self.create("app")
@@ -320,7 +320,7 @@ class RegistryTests(unittest.TestCase):
         release = self.registry / "numbers/0.1.0"
         source = release / "package"
         app = self.create("app")
-        original = (app / "gordan.toml").read_bytes()
+        original = (app / "gordon.toml").read_bytes()
         add = ("add", "numbers@0.1.0", "--registry", self.registry)
         file = source / "src/lib.gd"
         file.write_text("fn tampered() {}")
@@ -331,13 +331,13 @@ class RegistryTests(unittest.TestCase):
         file.unlink()
         file.write_text("fn other() {}")
         external = self.create("outside", library=True)
-        with (source / "gordan.toml").open("a") as stream:
+        with (source / "gordon.toml").open("a") as stream:
             stream.write('outside = { path = "' + os.path.relpath(external, source) + '" }\n')
         files = sorted(path for path in source.rglob("*") if path.is_file())
         (release / "sha256").write_text(fingerprint(files, source) + "\n")
         self.assertIn("escapes", self.cli(*add, cwd=app, status=1))
-        self.assertEqual((app / "gordan.toml").read_bytes(), original)
-        self.assertFalse((app / "gordan.lock").exists())
+        self.assertEqual((app / "gordon.toml").read_bytes(), original)
+        self.assertFalse((app / "gordon.lock").exists())
         self.assertFalse((app / "vendor").exists())
 
     def test_conflicting_dependency_preserves_existing_vendor_files(self):
@@ -348,9 +348,9 @@ class RegistryTests(unittest.TestCase):
         self.cli("add", "std", cwd=app)
         source = next((app / "vendor").glob("std-*/src/lib.gd"))
         source.write_text("fn user_customization() {}")
-        before = (app / "gordan.toml").read_bytes()
+        before = (app / "gordon.toml").read_bytes()
         self.cli("add", "numbers@0.1.0", "--registry", self.registry, cwd=app, status=1)
-        self.assertEqual((app / "gordan.toml").read_bytes(), before)
+        self.assertEqual((app / "gordon.toml").read_bytes(), before)
         self.assertFalse((app / "vendor/numbers-0.1.0").exists())
         self.assertEqual(source.read_text(), "fn user_customization() {}")
 
@@ -379,6 +379,120 @@ class RegistryTests(unittest.TestCase):
         binary.write_text("edited")
         self.cli(*uninstall, status=1)
         self.assertEqual(binary.read_text(), "edited")
+
+    def test_legacy_registry_release_and_install_receipt_boundaries(self):
+        # A valid legacy Gordan release (gordan.toml + gordan.lock + sha256) passes add/install verification,
+        # while a tampered lockfile still fails closed.
+        app = self.create("app")
+        release = self.registry / "oldlib/0.1.0"
+        pkg_dir = release / "package"
+        (pkg_dir / "src").mkdir(parents=True)
+        (pkg_dir / "gordan.toml").write_text('[package]\nname = "oldlib"\nversion = "0.1.0"\n\n[dependencies]\n')
+        (pkg_dir / "gordan.lock").write_text(
+            "# Generated by Gordan. Commit this file with your project.\n"
+            'version = 1\n\n[[package]]\nname = "oldlib"\nversion = "0.1.0"\n'
+            'kind = "lib"\npath = "."\ndependencies = []\n'
+        )
+        (pkg_dir / "src/lib.gd").write_text("fn oldlib_answer() -> i64 { return 42; }\n")
+        files = sorted((p for p in pkg_dir.rglob("*") if p.is_file()), key=lambda p: p.parts)
+        (release / "sha256").write_text(fingerprint(files, pkg_dir) + "\n")
+
+        self.assertIn("oldlib@0.1.0 (lib)", self.cli("search", "--registry", self.registry))
+        self.cli("add", "oldlib@0.1.0", "--registry", self.registry, cwd=app)
+        self.assertTrue((app / "vendor/oldlib-0.1.0/gordon.toml").is_file())
+        (app / "src/main.gd").write_text("fn main() { println(oldlib_answer()); }\n")
+        self.assertEqual(self.cli("run", "--locked", cwd=app), "42\n")
+
+        # Legacy installed executable with .<name>.gordan-install receipt:
+        # install refuses to overwrite binary or orphaned legacy receipt;
+        # uninstall refuses modified binary or dual receipts, and safely removes unmodified legacy binary.
+        from gordon.project import file_hash
+
+        bin_dir = self.prefix / "bin"
+        bin_dir.mkdir(parents=True)
+        legacy_bin = bin_dir / "app"
+        legacy_bin.write_text("legacy-exe")
+        legacy_receipt = bin_dir / ".app.gordan-install"
+        legacy_receipt.write_text(f"gordan-install-v1 app {file_hash(legacy_bin)}\n")
+
+        self.cli("install", "--root", self.prefix, cwd=app, status=1)
+        # Modified binary is refused by uninstall.
+        legacy_bin.write_text("tampered")
+        self.cli("uninstall", "app", "--root", self.prefix, status=1)
+        self.assertEqual(legacy_bin.read_text(), "tampered")
+        legacy_bin.write_text("legacy-exe")
+        # Dual receipts are refused.
+        new_receipt = bin_dir / ".app.gordon-install"
+        new_receipt.write_text(f"gordon-install-v1 app {file_hash(legacy_bin)}\n")
+        self.assertIn("conflicting install receipts", self.cli("uninstall", "app", "--root", self.prefix, status=1))
+        new_receipt.unlink()
+        # Unmodified legacy binary + legacy receipt uninstalls cleanly.
+        self.cli("uninstall", "app", "--root", self.prefix)
+        self.assertFalse(legacy_bin.exists())
+        self.assertFalse(legacy_receipt.exists())
+        # Orphaned legacy receipt without binary still blocks install.
+        legacy_receipt.write_text("gordan-install-v1 app " + "0" * 64 + "\n")
+        self.cli("install", "--root", self.prefix, cwd=app, status=1)
+        self.assertFalse(legacy_bin.exists())
+
+    def test_import_reuses_untouched_legacy_vendor_copy_and_rejects_modifications(self):
+        # Publish helper@0.1.0 and helper@0.2.0 that both depend on std.
+        helper = self.create("helper", library=True)
+        self.cli("add", "std", cwd=helper)
+        (helper / "src/lib.gd").write_text("fn helper_val() -> i64 { return int_max(40, 2); }\n")
+        self.cli("publish", "--registry", self.registry, cwd=helper)
+        (helper / "gordon.toml").write_text(
+            (helper / "gordon.toml").read_text().replace('version = "0.1.0"', 'version = "0.2.0"')
+        )
+        (helper / "src/lib.gd").write_text("fn helper_val() -> i64 { return int_max(40, 49); }\n")
+        self.cli("publish", "--registry", self.registry, cwd=helper)
+
+        # Simulate a legacy project whose vendor/std-0.1.0 was created by old Gordan (gordan.toml).
+        app = self.create("legacy_app")
+        self.cli("add", "std", cwd=app)
+        std_dir = app / "vendor/std-0.1.0"
+        (std_dir / "gordon.toml").rename(std_dir / "gordan.toml")
+        (app / "gordon.toml").rename(app / "gordan.toml")
+        (app / "gordon.lock").unlink()
+        self.cli("lock", cwd=app)
+        self.assertTrue((app / "gordan.lock").read_text().startswith("# Generated by Gordan."))
+
+        # Adding a library sharing std-0.1.0, updating it, and re-adding std all reuse the untouched legacy copy.
+        self.cli("add", "helper@0.1.0", "--registry", self.registry, cwd=app)
+        self.assertTrue((std_dir / "gordan.toml").is_file())
+        self.assertFalse((std_dir / "gordon.toml").exists())
+        self.assertTrue((app / "vendor/helper-0.1.0/gordon.toml").is_file())
+        (app / "src/main.gd").write_text("fn main() { println(helper_val()); }\n")
+        self.assertEqual(self.cli("run", "--locked", cwd=app), "40\n")
+
+        self.cli("update", "helper@0.2.0", "--registry", self.registry, cwd=app)
+        self.assertEqual(self.cli("run", "--locked", cwd=app), "49\n")
+
+        self.cli("remove", "std", cwd=app)
+        self.cli("add", "std", cwd=app)
+        self.cli("check", "--locked", cwd=app)
+
+        # Any modification, extra file, or dual-manifest entry in the legacy vendor copy is still rejected.
+        extra = self.create("extra", library=True)
+        self.cli("add", "std", cwd=extra)
+        self.cli("publish", "--registry", self.registry, cwd=extra)
+        before_manifest = (app / "gordan.toml").read_bytes()
+        orig_std_toml = (std_dir / "gordan.toml").read_bytes()
+
+        (std_dir / "gordan.toml").write_bytes(orig_std_toml + b"# edited\n")
+        self.assertIn("different content", self.cli("add", "extra@0.1.0", "--registry", self.registry, cwd=app, status=1))
+        self.assertFalse((app / "vendor/extra-0.1.0").exists())
+        (std_dir / "gordan.toml").write_bytes(orig_std_toml)
+
+        (std_dir / "extra.txt").write_text("untracked")
+        self.assertIn("different content", self.cli("add", "extra@0.1.0", "--registry", self.registry, cwd=app, status=1))
+        (std_dir / "extra.txt").unlink()
+
+        (std_dir / "gordon.toml").mkdir()
+        self.assertIn("different content", self.cli("add", "extra@0.1.0", "--registry", self.registry, cwd=app, status=1))
+        (std_dir / "gordon.toml").rmdir()
+
+        self.assertEqual((app / "gordan.toml").read_bytes(), before_manifest)
 
 
 if __name__ == "__main__":

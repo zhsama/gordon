@@ -8,16 +8,16 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from gordan.verify.quantifiers import bind
-from gordan.verify.solver import Solver
+from gordon.verify.quantifiers import bind
+from gordon.verify.solver import Solver
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
+CLI = ROOT / "bin/gordon"
 
 
 class QuantifiedProgram(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="gordan quantified ")
+        tmp = tempfile.TemporaryDirectory(prefix="gordon quantified ")
         self.addCleanup(tmp.cleanup)
         self.directory = Path(tmp.name)
         self.file = self.directory / "main.gd"

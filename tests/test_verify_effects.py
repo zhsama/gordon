@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
+CLI = ROOT / "bin/gordon"
 
 
 def bounded_memory():
@@ -16,7 +16,7 @@ def bounded_memory():
 
 class ArrayEffects(unittest.TestCase):
     def setUp(self):
-        directory = tempfile.TemporaryDirectory(prefix="gordan modifies ")
+        directory = tempfile.TemporaryDirectory(prefix="gordon modifies ")
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.source = self.root / "program.gd"

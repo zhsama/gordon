@@ -2,9 +2,9 @@
 
 import unittest
 
-from gordan.doc import sections
-from gordan.fmt import format_source
-from gordan.lint import analyze
+from gordon.doc import sections
+from gordon.fmt import format_source
+from gordon.lint import analyze
 
 if __package__:
     from .test_lsp import COMPILER, LspSession, pos, span
@@ -43,7 +43,7 @@ fn send() {
 
 Send text.
 
-```gordan
+```gordon
 extern "C" fn sink(s: str);
 ```''')
         self.assertIn('extern "C" fn score(a: vec, b: vecf, c: vec32,) -> f64;', score)

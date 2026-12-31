@@ -7,13 +7,13 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
-CC = ROOT / "bin/gordanc"
+CLI = ROOT / "bin/gordon"
+CC = ROOT / "bin/gordonc"
 
 
 class Equality(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="gordan equality ")
+        tmp = tempfile.TemporaryDirectory(prefix="gordon equality ")
         self.addCleanup(tmp.cleanup)
         self.source = Path(tmp.name) / "main.gd"
         self.exe = self.source.with_suffix("")

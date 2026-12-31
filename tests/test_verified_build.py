@@ -8,15 +8,15 @@ import subprocess
 import tempfile
 import unittest
 
-from gordan.verify.solver import Solver
+from gordon.verify.solver import Solver
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
+CLI = ROOT / "bin/gordon"
 
 
 class VerifiedBuild(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="verified gordan ")
+        tmp = tempfile.TemporaryDirectory(prefix="verified gordon ")
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.file = self.root / "main.gd"
@@ -97,7 +97,7 @@ class VerifiedBuild(unittest.TestCase):
     def test_codegen_waits_for_driver_and_keeps_the_tree_it_printed(self):
         for response in (b"", b"invalid\n", b"keep-contracts\n", b"erase-contracts\n"):
             self.file.write_text("fn main() -> i64 ensures result == 11; { return 11; }")
-            with subprocess.Popen([ROOT / "bin/gordanc", "--emit-ir", "--await-proof",
+            with subprocess.Popen([ROOT / "bin/gordonc", "--emit-ir", "--await-proof",
                                    self.file, "-o", self.program],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
                 tree = json.loads(process.stdout.readline())
@@ -123,7 +123,7 @@ class VerifiedBuild(unittest.TestCase):
         self.assertEqual(self.program.read_text(), source)
 
     def test_locked_package_requires_matching_lock_before_emitting(self):
-        (self.root / "gordan.toml").write_text('[package]\nname = "proof"\nversion = "0.1.0"\n')
+        (self.root / "gordon.toml").write_text('[package]\nname = "proof"\nversion = "0.1.0"\n')
         (self.root / "src").mkdir()
         (self.root / "src/main.gd").write_text("fn main() { assert(2 * 2 == 4); }")
         self.assertIn("missing or stale", self.verify("--locked", "-o", self.program, status=1))
@@ -157,13 +157,28 @@ class VerifiedBuild(unittest.TestCase):
         subprocess.run([CLI, "add", "--path", "../logic"], cwd=app, check=True, capture_output=True)
         dependency = self.root / "logic"
         alias = self.root / "alias"
-        alias.hardlink_to(dependency / "gordan.toml")
-        (dependency / "gordan.lock").unlink(missing_ok=True)
-        for output in (app / "gordan.toml", app / "gordan.lock",
-                       dependency / "gordan.toml", dependency / "gordan.lock", alias):
+        alias.hardlink_to(dependency / "gordon.toml")
+        (dependency / "gordon.lock").unlink(missing_ok=True)
+        for output in (app / "gordon.toml", app / "gordon.lock",
+                       dependency / "gordon.toml", dependency / "gordon.lock", alias):
             before = output.read_bytes() if output.exists() else None
             self.assertIn("overwrite", self.verify(app, "--locked", "-o", output, status=1))
             self.assertEqual(output.read_bytes() if output.exists() else None, before)
+
+        # Managed new/legacy build caches are also protected for -o and --emit-smt,
+        # while ordinary target/<name> paths outside target/gord[ao]n remain valid.
+        for cache in ("target/gordon", "target/gordan"):
+            sentinel = app / cache / "app"
+            sentinel.parent.mkdir(parents=True)
+            sentinel.write_bytes(b"cached-sentinel")
+            self.assertIn("overwrite", self.verify(app, "--locked", "-o", sentinel, status=1))
+            self.assertEqual(sentinel.read_bytes(), b"cached-sentinel")
+            trace_dir = app / cache / "trace"
+            self.assertIn("overwrite", self.verify(app, "--locked", "--emit-smt", trace_dir, status=1))
+            self.assertFalse(trace_dir.exists())
+        allowed = app / "target/verified_app"
+        self.verify(app, "--locked", "-o", allowed)
+        self.assertTrue(allowed.is_file())
 
     def test_termination_without_a_reachable_loop_backedge(self):
         self.file.write_text("""

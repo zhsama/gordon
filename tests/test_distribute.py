@@ -15,15 +15,15 @@ from unittest.mock import patch
 import zipfile
 
 import build
-from gordan import targets, toolchain
-from gordan.binary import check_format
+from gordon import targets, toolchain
+from gordon.binary import check_format
 from tools import distribute
 
 
-@unittest.skipUnless((build.BIN / "gordanc").is_file(), "build bin/gordanc first")
+@unittest.skipUnless((build.BIN / "gordonc").is_file(), "build bin/gordonc first")
 class PortableDistributionTests(unittest.TestCase):
     def setUp(self):
-        directory = self.enterContext(tempfile.TemporaryDirectory(prefix="gordan portable "))
+        directory = self.enterContext(tempfile.TemporaryDirectory(prefix="gordon portable "))
         self.root = Path(directory).resolve()
         source = self.root / "source"
         build.copy_release(source)
@@ -61,7 +61,7 @@ class PortableDistributionTests(unittest.TestCase):
 
         def direct_compiler(target, flag):
             expected = self.root / (target + targets.TARGETS[target].suffix)
-            subprocess.run([build.BIN / "gordanc", flag, *modules, "build/runtime.gd", "-o", expected],
+            subprocess.run([build.BIN / "gordonc", flag, *modules, "build/runtime.gd", "-o", expected],
                            cwd=build.ROOT, check=True)
             check_format(expected, target)
             return expected.read_bytes()
@@ -82,24 +82,24 @@ class PortableDistributionTests(unittest.TestCase):
                     relative = Path(member.name.removeprefix(prefix))
                     self.assertEqual(member.mode, build.release_mode(relative), member.name)
                     self.assertEqual((member.mtime, member.uid, member.gid), (0, 0, 0))
-                self.assertEqual(package.extractfile(prefix + "bin/gordan").read(),
+                self.assertEqual(package.extractfile(prefix + "bin/gordon").read(),
                                  (build.ROOT / "bootstrap/portable.py").read_bytes())
-                compiler = package.extractfile(prefix + "bin/gordanc").read()
+                compiler = package.extractfile(prefix + "bin/gordonc").read()
                 if flag:
                     self.assertEqual(compiler, direct_compiler(target, flag))
                 else:
                     self.assertTrue(compiler.startswith(b"x86_64-linux-musl "))
 
-        files.difference_update({"bin/gordan", "bin/gordanc"})
-        files.update({"bin/gordan.exe", "bin/gordanc.exe"})
+        files.difference_update({"bin/gordon", "bin/gordonc"})
+        files.update({"bin/gordon.exe", "bin/gordonc.exe"})
         for target, flag in (("x86_64-windows", "--emit-x86_64-pe"), ("aarch64-windows", "--emit-arm64-pe")):
             path = next(path for path in windows if path.stem.endswith(target))
             prefix = path.stem + "/"
             with self.subTest(target=target), zipfile.ZipFile(path) as package:
                 self.assertEqual(package.namelist(), sorted(prefix + name for name in files))
-                self.assertEqual(package.read(prefix + "bin/gordanc.exe"), direct_compiler(target, flag))
-                self.assertTrue(package.read(prefix + "bin/gordan.exe").startswith(f"{target} ".encode()))
-                for name in ("bin/gordanc.exe", "bin/gordan.exe"):
+                self.assertEqual(package.read(prefix + "bin/gordonc.exe"), direct_compiler(target, flag))
+                self.assertTrue(package.read(prefix + "bin/gordon.exe").startswith(f"{target} ".encode()))
+                for name in ("bin/gordonc.exe", "bin/gordon.exe"):
                     self.assertEqual(package.getinfo(prefix + name).external_attr >> 16 & 0o777, 0o755)
 
     def test_all_selects_one_portable_abi_per_host(self):
@@ -115,7 +115,7 @@ class PortableDistributionTests(unittest.TestCase):
 
     def test_direct_host_install_uses_the_bundled_compiler_without_a_linker(self):
         # Simulate host detection only. Inspect the installed executable without running it.
-        launcher = build.BIN / "gordan"
+        launcher = build.BIN / "gordon"
         shutil.copyfile(build.ROOT / "bootstrap/portable.py", launcher)
         invoke = """import platform, runpy, sys
 system, machine = sys.argv[1:3]
@@ -133,28 +133,28 @@ runpy.run_path(sys.argv.pop(1), run_name="__main__")
                 subprocess.run([sys.executable, "-Ic", invoke, system, machine, launcher,
                                 "install", "--locked", "--root", prefix],
                                cwd=build.ROOT / "examples/frequencies", check=True, stdout=subprocess.PIPE,
-                               env={"PATH": "", "GORDAN_CC": "missing", "GORDAN_ZIG": "missing"})
+                               env={"PATH": "", "GORDON_CC": "missing", "GORDON_ZIG": "missing"})
                 installed = prefix / "bin/frequencies"
                 self.assertTrue(os.access(installed, os.X_OK))
                 check_format(installed, target)
 
     def test_symlink_launcher_preserves_cwd_arguments_compiler_and_exit_status(self):
-        shutil.copyfile(build.ROOT / "bootstrap/portable.py", build.BIN / "gordan")
-        link = self.root / "gordan"
-        link.symlink_to((build.BIN / "gordan").relative_to(self.root))
+        shutil.copyfile(build.ROOT / "bootstrap/portable.py", build.BIN / "gordon")
+        link = self.root / "gordon"
+        link.symlink_to((build.BIN / "gordon").relative_to(self.root))
         (self.root / "python3").symlink_to(sys.executable)
         project = self.root / "my project"
         project.mkdir()
         for override in (None, "other compiler"):
             with self.subTest(override=override):
                 env = {"PATH": str(self.root)}
-                compiler = build.BIN / "gordanc"
+                compiler = build.BIN / "gordonc"
                 if override:
-                    env["GORDANC"] = override
+                    env["GORDONC"] = override
                     compiler = project / override
-                compiler.write_text('#!/bin/sh\nprintf "%s\\n" "$GORDANC" "$PWD" "$@"\nexit 37\n')
+                compiler.write_text('#!/bin/sh\nprintf "%s\\n" "$GORDONC" "$PWD" "$@"\nexit 37\n')
                 compiler.chmod(0o755)
-                run = subprocess.run(["gordan", "check", "file name.gd"], cwd=project, env=env,
+                run = subprocess.run(["gordon", "check", "file name.gd"], cwd=project, env=env,
                                      text=True, capture_output=True)
                 self.assertEqual(run.returncode, 37, run.stderr)
                 self.assertEqual(run.stdout.splitlines(),

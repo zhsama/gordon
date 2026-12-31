@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-COMPILER = Path(os.environ.get("GORDANC", ROOT / "bin/gordanc")).resolve()
+COMPILER = Path(os.environ.get("GORDONC", ROOT / "bin/gordonc")).resolve()
 MASK = (1 << 32) - 1
 PROGRAM = """
 fn update(dst:vec32, src:vec32, d:i64, s:i64, lo:i64, hi:i64, factor:i64) {

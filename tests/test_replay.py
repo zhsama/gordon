@@ -12,18 +12,18 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from gordan.replay import _replay
-from gordan.verify.engine import VerificationError, verify
-from gordan.verify.solver import Solver
+from gordon.replay import _replay
+from gordon.verify.engine import VerificationError, verify
+from gordon.verify.solver import Solver
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
+CLI = ROOT / "bin/gordon"
 
 
 class ReplayTests(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="gordan replay ")
+        tmp = tempfile.TemporaryDirectory(prefix="gordon replay ")
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
         self.trace = self.root / "trace"
@@ -35,7 +35,7 @@ class ReplayTests(unittest.TestCase):
     def cli(self, command, *args, status=0):
         env = os.environ.copy()
         if command == "replay" and "--source" not in args:
-            env["GORDANC"] = str(self.root / "missing compiler")
+            env["GORDONC"] = str(self.root / "missing compiler")
         result = subprocess.run([CLI, command, *args], cwd=self.root, env=env,
                                 capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
@@ -229,7 +229,7 @@ class ReplayTests(unittest.TestCase):
         src.write_text(program)
         base_env = os.environ.copy()
         base_env["PYTHONPATH"] = str(ROOT / "tools")
-        base_env["GORDANC"] = str(ROOT / "bin/gordanc")
+        base_env["GORDONC"] = str(ROOT / "bin/gordonc")
         cli_py = str(ROOT / "tools/cli.py")
         traces = {}
         for seed in ("1", "2", "7"):
@@ -352,7 +352,7 @@ class ReplayTests(unittest.TestCase):
         src.write_text(program)
         base_env = os.environ.copy()
         base_env["PYTHONPATH"] = str(ROOT / "tools")
-        base_env["GORDANC"] = str(ROOT / "bin/gordanc")
+        base_env["GORDONC"] = str(ROOT / "bin/gordonc")
         cli_py = str(ROOT / "tools/cli.py")
 
         traces = {}
@@ -449,11 +449,11 @@ class ReplayTests(unittest.TestCase):
         self.cli("verify", project, "--locked", "--allow-io", "-o", self.binary, "--emit-smt", self.trace)
         moved = self.root / "project"
         shutil.copytree(project / "src", moved / "src")
-        for name in ("gordan.toml", "gordan.lock"):
+        for name in ("gordon.toml", "gordon.lock"):
             shutil.copyfile(project / name, moved / name)
         args = ("replay", self.trace, "--source", moved)
         self.assertIn("rebuilt executable SHA-256 matched", self.cli(*args, "--locked"))
-        lock = moved / "gordan.lock"
+        lock = moved / "gordon.lock"
         old = lock.read_bytes() + b"# stale\n"
         lock.write_bytes(old)
         self.assertIn("missing or stale", self.cli(*args, "--locked", status=1))
@@ -505,7 +505,7 @@ class ReplayTests(unittest.TestCase):
             manifest = f'[package]\nname = "{name}"\nversion = "1.0.0"\n'
             if name == "app":
                 manifest += '[dependencies]\nlib = { path = "../lib" }\n'
-            (directory / "gordan.toml").write_text(manifest)
+            (directory / "gordon.toml").write_text(manifest)
         (self.root / "app/src/main.gd").write_text("fn main() { entry(); } fn local() { assert(true); }")
         (self.root / "lib/src/lib.gd").write_text("fn entry() {} fn invalid() { assert(false); }")
         self.cli("verify", "app", "--emit-smt", self.trace)

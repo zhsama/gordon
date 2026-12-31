@@ -7,11 +7,11 @@ import tempfile
 import unittest
 
 from tools.check_targets import direct_linux
-from tools.gordan.targets import DIRECT, NATIVE
+from tools.gordon.targets import DIRECT, NATIVE
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CC = Path(os.environ.get("GORDANC", ROOT / "bin/gordanc")).resolve()
+CC = Path(os.environ.get("GORDONC", ROOT / "bin/gordonc")).resolve()
 
 
 def field(width, order):

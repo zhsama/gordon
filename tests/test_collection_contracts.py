@@ -7,11 +7,11 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
+CLI = ROOT / "bin/gordon"
 SOURCES = [ROOT / "std/src" / name for name in ("lib.gd", "bytes.gd", "collections.gd")]
 
 
-@unittest.skipUnless(CLI.is_file() and (ROOT / "bin/gordanc").is_file(), "build native Gordan first")
+@unittest.skipUnless(CLI.is_file() and (ROOT / "bin/gordonc").is_file(), "build native Gordon first")
 class CollectionContracts(unittest.TestCase):
     def verify_and_run(self, code):
         with tempfile.TemporaryDirectory() as directory:

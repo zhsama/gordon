@@ -21,8 +21,8 @@ from tools import bench_report as report
 LINUX_X64_BUILT = (
     sys.platform == "linux"
     and platform.machine() == "x86_64"
-    and (report.ROOT / "bin/gordan").is_file()
-    and (report.ROOT / "bin/gordanc").is_file()
+    and (report.ROOT / "bin/gordon").is_file()
+    and (report.ROOT / "bin/gordonc").is_file()
 )
 
 
@@ -34,7 +34,7 @@ class BenchmarkReportTests(unittest.TestCase):
         cls.tmp = Path(directory.name)
         if LINUX_X64_BUILT:
             target = cls.tmp / "echo.json"
-            subprocess.run([sys.executable, report.BENCH / "run.py", "--tools", "gordan",
+            subprocess.run([sys.executable, report.BENCH / "run.py", "--tools", "gordon",
                             "--workloads", "echo", "--builds", "2", "--warmups", "0",
                             "--runs", "3", "--output", target], check=True,
                            stdout=subprocess.DEVNULL, timeout=20)
@@ -45,16 +45,16 @@ class BenchmarkReportTests(unittest.TestCase):
         cls.work = raw["workloads"]["echo"]
 
     def setUp(self):
-        self.row = deepcopy(self.work["samples"]["gordan"])
+        self.row = deepcopy(self.work["samples"]["gordon"])
 
     @unittest.skipUnless(LINUX_X64_BUILT, "requires built Linux x86-64 toolchain")
     def test_rebuild_checks_all_artifacts_even_if_sizes_match(self):
         source = report.BENCH / "echo"
-        with patch.dict(os.environ, GORDANC="/cannot-use-ambient-override"):
-            report.verify_binary(source, self.tmp, "gordan", self.row)
+        with patch.dict(os.environ, GORDONC="/cannot-use-ambient-override"):
+            report.verify_binary(source, self.tmp, "gordon", self.row)
         self.row["builds"][0]["stripped_sha256"] = "0" * 64
         with self.assertRaisesRegex(ValueError, "executable differs"):
-            report.verify_binary(source, self.tmp, "gordan", self.row)
+            report.verify_binary(source, self.tmp, "gordon", self.row)
 
     def test_checks_raw_samples_not_just_reported_medians(self):
         report.check_row(self.row, self.protocol, baseline=False)
@@ -67,14 +67,14 @@ class BenchmarkReportTests(unittest.TestCase):
 
     def test_matrix_medians_are_grounded_in_the_parsed_process_outputs(self):
         sample = {
-            "stdout": ("RESULT lang=gordan variant=naive n=7 reps=2 threads=1 "
+            "stdout": ("RESULT lang=gordon variant=naive n=7 reps=2 threads=1 "
                        "min_ms=0.125 median_ms=0.250 checksum=17\n"),
             "min_ms": 0.125, "median_ms": 0.25,
         }
         row = dict(processes=[sample], median_min_ms=0.125, median_ms=0.25)
 
         def check():
-            return report.kernel_row(report.matrix, row, "gordan", "naive", 7, 2, 1, 17)
+            return report.kernel_row(report.matrix, row, "gordon", "naive", 7, 2, 1, 17)
 
         self.assertEqual(check(), 0.25)
         row["median_ms"] = 0.5
@@ -186,7 +186,7 @@ class BenchmarkReportTests(unittest.TestCase):
         edit_meta = base[4][0]
         local_edit = report.BENCH / "levenshtein/main.gd"
         expected_live_strip3 = (
-            (edit_meta.get("sha256") or {}).get("gordan/main.gd") == report.run.digest(local_edit)
+            (edit_meta.get("sha256") or {}).get("gordon/main.gd") == report.run.digest(local_edit)
             and "myers_strip3_" in local_edit.read_text(encoding="utf-8")
         )
         self.assertEqual(report.detect_edit_strip3(edit_meta), expected_live_strip3)
@@ -200,7 +200,7 @@ class BenchmarkReportTests(unittest.TestCase):
 
         # Historical / non-strip3 / non-adaptive data must NEVER receive new algorithm prose (works on both v1 and v2 trees).
         hist = deepcopy(base)
-        hist[4][0]["sha256"]["gordan/main.gd"] = "0" * 64
+        hist[4][0]["sha256"]["gordon/main.gd"] = "0" * 64
         hist[5][0]["sha256"]["std/src/strings.gd"] = "0" * 64
         md = report.render_markdown(hist)
         html = report.render_html(hist)
@@ -210,10 +210,10 @@ class BenchmarkReportTests(unittest.TestCase):
         self.assertIn('"find_adaptive":false', html)
         # Explicit legacy heavy-opt, legacy dev, --scalar ablation, new-output, and cross-target boundaries.
         self.assertIn("旧重优化发布配置对照", md)
-        self.assertIn("旧开发配置对照（Gordan 默认无 DWARF 对比对方开发构建）", md)
+        self.assertIn("旧开发配置对照（Gordon 默认无 DWARF 对比对方开发构建）", md)
         self.assertIn("全新输出文件", md)
         self.assertIn("不是增量重建，也不是覆盖已有输出文件的热重建", md)
-        self.assertIn("`gordan-scalar` 仅作为关闭可选优化（含 `reroll`）的消融参照", md)
+        self.assertIn("`gordon-scalar` 仅作为关闭可选优化（含 `reroll`）的消融参照", md)
         self.assertIn("Linux x86-64 本机", md)
         self.assertIn("跨目标真实执行与模拟边界见[平台表](targets.md)", md)
         self.assertNotIn("/* SUPPLEMENTAL */", html)
@@ -235,7 +235,7 @@ class BenchmarkReportTests(unittest.TestCase):
         fixed_meta = deepcopy(base[0][0])
         scale_meta = deepcopy(base[2][0])
 
-        # Build a valid synthetic supplemental dir using real local size=10 Gordan smoke builds
+        # Build a valid synthetic supplemental dir using real local size=10 Gordon smoke builds
         # (never touching repo bench/results or fabricating unmeasured formal claims).
         with tempfile.TemporaryDirectory() as d:
             tmp = Path(d)
@@ -245,30 +245,30 @@ class BenchmarkReportTests(unittest.TestCase):
                      for p in sorted(src.iterdir())}
             expected = report.scale.expected_stdout(10)
             g_bin = tmp / "g"
-            subprocess.run([report.ROOT / "bin/gordan", "build", src / "main.gd", "-o", g_bin],
+            subprocess.run([report.ROOT / "bin/gordon", "build", src / "main.gd", "-o", g_bin],
                            check=True, timeout=30)
             gd_bin = tmp / "gd"
-            subprocess.run([report.ROOT / "bin/gordan", "build", "-g", src / "main.gd", "-o", gd_bin],
+            subprocess.run([report.ROOT / "bin/gordon", "build", "-g", src / "main.gd", "-o", gd_bin],
                            check=True, timeout=30)
             gd_stripped = tmp / "gd.stripped"
             subprocess.run(["strip", "--strip-all", "-o", gd_stripped, gd_bin], check=True)
 
             supp_dir = tmp / "supp"
             supp_dir.mkdir()
-            g_spec = deepcopy(fixed_meta["tools"]["gordan"])
+            g_spec = deepcopy(fixed_meta["tools"]["gordon"])
             gd_spec = {**g_spec, "expect_user_dwarf": True, "command": [g_spec["compiler"], "build", "-g", "{src}/main.gd", "-o", "{out}"]}
             fair_doc = {
                 "schema_version": 1,
                 "machine": {**fixed_meta["machine"], "affinity": [2]},
-                "tools": {"gordan": {**g_spec, "expect_user_dwarf": False}, "gordan-debug": gd_spec},
+                "tools": {"gordon": {**g_spec, "expect_user_dwarf": False}, "gordon-debug": gd_spec},
                 "unsupported": {"rattle-debug": {"status": "unsupported", "reason": "no DWARF option"}},
                 "runner_sha256": {p.name: report.run.digest(p) for p in report.BENCH.glob("*.py")},
                 "protocol": {"builds": 1, "clock": "perf_counter_ns", "fanout": report.scale.FANOUT,
-                             "tool_order": ["gordan", "gordan-debug"], "workload_order": [10]},
+                             "tool_order": ["gordon", "gordon-debug"], "workload_order": [10]},
                 "workloads": {"10": {
                     "functions": 10, "helpers": helpers, "files": files, "expected_stdout": expected,
                     "samples": {
-                        "gordan": {
+                        "gordon": {
                             "origin": "measured",
                             "builds": [{"build_ns": 700000, "raw_bytes": g_bin.stat().st_size,
                                         "stripped_bytes": g_bin.stat().st_size,
@@ -276,7 +276,7 @@ class BenchmarkReportTests(unittest.TestCase):
                                         "sectionless": True, "needed": []}],
                             "median_build_ns": 700000, "median_stripped_bytes": g_bin.stat().st_size,
                         },
-                        "gordan-debug": {
+                        "gordon-debug": {
                             "origin": "measured",
                             "builds": [{"build_ns": 50000000, "raw_bytes": gd_bin.stat().st_size,
                                         "stripped_bytes": gd_stripped.stat().st_size,
@@ -304,7 +304,7 @@ class BenchmarkReportTests(unittest.TestCase):
             bad_meta = {
                 "smoke_only": False, "valid_for_release_report": True, "cpu_mode": "1cpu",
                 "output_mode": "new-output",
-                "sdk": {"gordan_sha256": g_spec["sha256"], "gordanc_sha256": g_spec["gordanc_sha256"]},
+                "sdk": {"gordon_sha256": g_spec["sha256"], "gordonc_sha256": g_spec["gordonc_sha256"]},
                 "artifacts": {"fair_json_sha256": "0" * 64},
                 "cgroup_before": {"sched_affinity": [2], "effective_quota_cpus": "unlimited (max)"},
                 "cgroup_after": {"sched_affinity": [2], "effective_quota_cpus": "unlimited (max)"},
@@ -316,7 +316,7 @@ class BenchmarkReportTests(unittest.TestCase):
                 report.load_supplemental(fixed_meta, local=False, directory=supp_dir, allow_smoke=False)
             (supp_dir / "fair-scaling-1cpu-meta.json").write_text(json.dumps(fair_meta))
 
-            # 2. Accepted only with explicit allow_smoke=True; local rebuild verifies real `gordan build -g` DWARF.
+            # 2. Accepted only with explicit allow_smoke=True; local rebuild verifies real `gordon build -g` DWARF.
             loaded = report.load_supplemental(fixed_meta, local=True, directory=supp_dir, allow_smoke=True)
             self.assertIn("fair-scaling-1cpu", loaded)
             md_base = report.render_markdown(base)
@@ -328,37 +328,37 @@ class BenchmarkReportTests(unittest.TestCase):
             self.assertIn("rattle-debug", md_supp)
             self.assertIn('"fair-scaling-1cpu":', html_supp)
 
-            # 3. Cross-version gordanc mismatch must be rejected.
+            # 3. Cross-version gordonc mismatch must be rejected.
             bad_ver = deepcopy(fair_doc)
-            bad_ver["tools"]["gordan"]["gordanc_sha256"] = "0" * 64
+            bad_ver["tools"]["gordon"]["gordonc_sha256"] = "0" * 64
             (supp_dir / "fair-scaling-1cpu.json").write_text(json.dumps(bad_ver))
             with self.assertRaisesRegex(ValueError, "cross-version mismatch"):
                 report.load_supplemental(fixed_meta, local=False, directory=supp_dir, allow_smoke=True)
 
-            # 4. Missing DWARF decodedline, flipped expect_user_dwarf, missing origin, direct gordanc,
+            # 4. Missing DWARF decodedline, flipped expect_user_dwarf, missing origin, direct gordonc,
             #    and drifted new-comparator tools (blood-release-default / rust-dev-lines) must all be rejected.
             bad_dwarf = deepcopy(fair_doc)
-            bad_dwarf["workloads"]["10"]["samples"]["gordan-debug"]["builds"][0]["user_source_in_decodedline"] = False
+            bad_dwarf["workloads"]["10"]["samples"]["gordon-debug"]["builds"][0]["user_source_in_decodedline"] = False
             (supp_dir / "fair-scaling-1cpu.json").write_text(json.dumps(bad_dwarf))
             with self.assertRaisesRegex(ValueError, "missing verified user-source DWARF"):
                 report.load_supplemental(fixed_meta, local=False, directory=supp_dir, allow_smoke=True)
 
             bad_expect = deepcopy(fair_doc)
-            bad_expect["tools"]["gordan-debug"]["expect_user_dwarf"] = False
+            bad_expect["tools"]["gordon-debug"]["expect_user_dwarf"] = False
             (supp_dir / "fair-scaling-1cpu.json").write_text(json.dumps(bad_expect))
             with self.assertRaisesRegex(ValueError, "expect_user_dwarf"):
                 report.load_supplemental(fixed_meta, local=False, directory=supp_dir, allow_smoke=True)
 
             bad_origin = deepcopy(fair_doc)
-            del bad_origin["workloads"]["10"]["samples"]["gordan-debug"]["origin"]
+            del bad_origin["workloads"]["10"]["samples"]["gordon-debug"]["origin"]
             (supp_dir / "fair-scaling-1cpu.json").write_text(json.dumps(bad_origin))
             with self.assertRaisesRegex(ValueError, "invalid origin"):
                 report.load_supplemental(fixed_meta, local=False, directory=supp_dir, allow_smoke=True)
 
             bad_direct = deepcopy(fair_doc)
-            bad_direct["tools"]["gordan-debug"]["command"] = [str(report.ROOT / "bin/gordanc"), "--debug", "{src}/main.gd", "-o", "{out}"]
+            bad_direct["tools"]["gordon-debug"]["command"] = [str(report.ROOT / "bin/gordonc"), "--debug", "{src}/main.gd", "-o", "{out}"]
             (supp_dir / "fair-scaling-1cpu.json").write_text(json.dumps(bad_direct))
-            with self.assertRaisesRegex(ValueError, "real bin/gordan launcher"):
+            with self.assertRaisesRegex(ValueError, "real bin/gordon launcher"):
                 report.load_supplemental(fixed_meta, local=False, directory=supp_dir, allow_smoke=True)
 
             bad_comp = deepcopy(fair_doc)
@@ -369,7 +369,7 @@ class BenchmarkReportTests(unittest.TestCase):
                 "command": ["/usr/bin/rustc", "--edition", "2024", "-C", "target-cpu=x86-64-v3",
                             "-C", "opt-level=0", "-C", "debuginfo=line-tables-only", "{src}/main.rs", "-o", "{out}"],
             }
-            bad_comp["workloads"]["10"]["samples"]["rust-dev-lines"] = deepcopy(bad_comp["workloads"]["10"]["samples"]["gordan-debug"])
+            bad_comp["workloads"]["10"]["samples"]["rust-dev-lines"] = deepcopy(bad_comp["workloads"]["10"]["samples"]["gordon-debug"])
             (supp_dir / "fair-scaling-1cpu.json").write_text(json.dumps(bad_comp))
             with self.assertRaisesRegex(ValueError, "comparator rust-dev-lines.rustc_sha256"):
                 report.load_supplemental(fixed_meta, local=False, directory=supp_dir, allow_smoke=True)
@@ -380,7 +380,7 @@ class BenchmarkReportTests(unittest.TestCase):
                 "expect_user_dwarf": False,
                 "command": [fixed_meta["tools"]["blood"]["compiler"], "build", "--release", "--opt", "3", "--lto", "full", "--offline", "-o", "{out}"],
             }
-            bad_lto["workloads"]["10"]["samples"]["blood-release-default"] = deepcopy(bad_lto["workloads"]["10"]["samples"]["gordan"])
+            bad_lto["workloads"]["10"]["samples"]["blood-release-default"] = deepcopy(bad_lto["workloads"]["10"]["samples"]["gordon"])
             (supp_dir / "fair-scaling-1cpu.json").write_text(json.dumps(bad_lto))
             with self.assertRaisesRegex(ValueError, "command flags mismatch"):
                 report.load_supplemental(fixed_meta, local=False, directory=supp_dir, allow_smoke=True)
@@ -400,7 +400,7 @@ class BenchmarkReportTests(unittest.TestCase):
             (supp_dir / "fair-scaling-1cpu.json").unlink()
             (supp_dir / "fair-scaling-1cpu-meta.json").unlink()
 
-            # Valid overwrite track loads, verifies real `gordan build -g` overwrite rebuild, and renders separately.
+            # Valid overwrite track loads, verifies real `gordon build -g` overwrite rebuild, and renders separately.
             (supp_dir / "fair-scaling-1cpu-overwrite.json").write_text(json.dumps(ow_doc))
             (supp_dir / "fair-scaling-1cpu-overwrite-meta.json").write_text(json.dumps(ow_meta))
             loaded_ow = report.load_supplemental(fixed_meta, local=True, directory=supp_dir, allow_smoke=True)
@@ -421,16 +421,16 @@ class BenchmarkReportTests(unittest.TestCase):
 
             # Negative build_ns must be rejected.
             neg_doc = deepcopy(ow_doc)
-            neg_doc["workloads"]["10"]["samples"]["gordan"]["builds"][0]["build_ns"] = -1
-            neg_doc["workloads"]["10"]["samples"]["gordan"]["median_build_ns"] = -1
+            neg_doc["workloads"]["10"]["samples"]["gordon"]["builds"][0]["build_ns"] = -1
+            neg_doc["workloads"]["10"]["samples"]["gordon"]["median_build_ns"] = -1
             (supp_dir / "fair-scaling-1cpu-overwrite.json").write_text(json.dumps(neg_doc))
             with self.assertRaisesRegex(ValueError, "invalid samples for build_ns"):
                 report.load_supplemental(fixed_meta, local=False, directory=supp_dir, allow_smoke=True)
 
             # Unverified reused DWARF probe must be rejected.
             reused_doc = deepcopy(ow_doc)
-            reused_doc["workloads"]["10"]["samples"]["gordan-debug"]["origin"] = "reused"
-            reused_doc["elf_debug_probes"] = {"gordan-debug": {"has_debug_line": True, "user_source_in_decodedline": False}}
+            reused_doc["workloads"]["10"]["samples"]["gordon-debug"]["origin"] = "reused"
+            reused_doc["elf_debug_probes"] = {"gordon-debug": {"has_debug_line": True, "user_source_in_decodedline": False}}
             (supp_dir / "fair-scaling-1cpu-overwrite.json").write_text(json.dumps(reused_doc))
             with self.assertRaisesRegex(ValueError, "reused DWARF missing verified elf_debug_probes"):
                 report.load_supplemental(fixed_meta, local=False, directory=supp_dir, allow_smoke=True)
@@ -482,7 +482,7 @@ class BenchmarkReportTests(unittest.TestCase):
             self.assertIn("HTML chart match", run_main("--check", "--require-html"))
 
             # 4. Intentional HTML drift MUST fail default --check and explicit --html-out --check.
-            html_path.write_text(expected_html.replace("Gordan 0.1 性能对照", "DRIFTED"), encoding="utf-8")
+            html_path.write_text(expected_html.replace("Gordon 0.1 性能对照", "DRIFTED"), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "out of date"):
                 run_main("--check")
             with self.assertRaisesRegex(ValueError, "out of date"):
@@ -522,11 +522,11 @@ class BenchmarkReportTests(unittest.TestCase):
     @staticmethod
     def _make_fair_doc(base, aff, rows_by_size, origins=None, reused_from=None):
         origins, reused_from = origins or {}, reused_from or {}
-        g_spec = {**base[0][0]["tools"]["gordan"], "gordanc_sha256": "f" * 64}
+        g_spec = {**base[0][0]["tools"]["gordon"], "gordonc_sha256": "f" * 64}
         tools_map = {
-            "gordan": g_spec,
-            "gordan-scalar": g_spec,
-            "gordan-debug": {**g_spec, "command": ["gordan", "build", "-g", "{src}/main.gd", "-o", "{out}"]},
+            "gordon": g_spec,
+            "gordon-scalar": g_spec,
+            "gordon-debug": {**g_spec, "command": ["gordon", "build", "-g", "{src}/main.gd", "-o", "{out}"]},
             "blood-release-default": base[0][0]["tools"]["blood"],
             "rattle-release-o3": base[0][0]["tools"]["rattle"],
             "blood-dev": base[0][0]["tools"]["blood-dev"],
@@ -580,11 +580,11 @@ class BenchmarkReportTests(unittest.TestCase):
         fixed_data, streams_data = base[0][1], base[1][1]
         all_progs = fixed_data | streams_data
         min_all_r, min_all_name = min(
-            (r["rust"]["stripped_bytes"] / r["gordan"]["stripped_bytes"], report.NAMES[k])
+            (r["rust"]["stripped_bytes"] / r["gordon"]["stripped_bytes"], report.NAMES[k])
             for k, r in all_progs.items()
         )
         min_fix_r, min_fix_name = min(
-            (r["rust"]["stripped_bytes"] / r["gordan"]["stripped_bytes"], report.NAMES[k])
+            (r["rust"]["stripped_bytes"] / r["gordon"]["stripped_bytes"], report.NAMES[k])
             for k, r in fixed_data.items()
         )
         self.assertIn(f"最低项为{min_all_name} {min_all_r:.2f}×", md_only7)
@@ -595,37 +595,37 @@ class BenchmarkReportTests(unittest.TestCase):
         self.assertNotIn("KVM 共享宿主偶发停顿", md_only7)
         self.assertNotIn("KVM 共享宿主偶发停顿", html_only7)
 
-        # 2. Spike-free & opposite-outcome synthetic dataset + v3 meta.sdk.gordanc_bytes:
+        # 2. Spike-free & opposite-outcome synthetic dataset + v3 meta.sdk.gordonc_bytes:
         #    proves zero hardcoded v2 timings, ratios, pass counts, spikes, or commits.
         clean = self._strip_all_spikes(base)
         live_rattle_rev = base[0][0]["tools"]["rattle"]["version"].splitlines()[0].split()[-1][:9]
-        live_wc_ratio = streams_data["wc"]["rust"]["stripped_bytes"] / streams_data["wc"]["gordan"]["stripped_bytes"]
+        live_wc_ratio = streams_data["wc"]["rust"]["stripped_bytes"] / streams_data["wc"]["gordon"]["stripped_bytes"]
         # Flip outcomes vs typical v2: wc no longer min Rust size, rust-nostd passes 1/5, edit-optimized faster.
-        clean[1][1]["wc"]["rust"]["stripped_bytes"] = clean[1][1]["wc"]["gordan"]["stripped_bytes"] * 999
-        clean[0][1]["echo"]["rust-nostd"]["stripped_bytes"] = clean[0][1]["echo"]["gordan"]["stripped_bytes"] * 12
+        clean[1][1]["wc"]["rust"]["stripped_bytes"] = clean[1][1]["wc"]["gordon"]["stripped_bytes"] * 999
+        clean[0][1]["echo"]["rust-nostd"]["stripped_bytes"] = clean[0][1]["echo"]["gordon"]["stripped_bytes"] * 12
         for t in ("blood", "rattle", "rust"):
-            clean[4][1]["edit-optimized"][t]["edit_ns"] = clean[4][1]["edit-optimized"]["gordan"]["edit_ns"] * 2
+            clean[4][1]["edit-optimized"][t]["edit_ns"] = clean[4][1]["edit-optimized"]["gordon"]["edit_ns"] * 2
         for idx in (0, 3, 4):
             clean[idx][0]["tools"]["rattle"]["version"] = "rattle commit:   deadbeef0123456789"
         clean[0][0]["tools"]["rattle-dev"]["version"] = "rattle commit:   deadbeef0123456789"
 
         # Opposite supplemental outcomes: 8-CPU dev passes 2/2 while 1-CPU dev drops to 1/2; Group A drops to 1/2.
-        # Also exercise v3 meta.sdk.gordanc_bytes hermetic budget calculation (and reject mismatched gordanc_sha256).
+        # Also exercise v3 meta.sdk.gordonc_bytes hermetic budget calculation (and reject mismatched gordonc_sha256).
         opp_1cpu = self._make_fair_doc(clean, [7], {
-            100: {"gordan": 1_000_000, "gordan-debug": 2_000_000, "blood-release-default": 50_000_000,
+            100: {"gordon": 1_000_000, "gordon-debug": 2_000_000, "blood-release-default": 50_000_000,
                   "rattle-release-o3": 20_000_000, "blood-dev": 40_000_000, "rattle-dev": 20_000_000, "rust": 30_000_000},
-            1000: {"gordan": 2_000_000, "gordan-debug": 3_000_000, "blood-release-default": 60_000_000,
+            1000: {"gordon": 2_000_000, "gordon-debug": 3_000_000, "blood-release-default": 60_000_000,
                    "rattle-release-o3": 15_000_000, "blood-dev": 50_000_000, "rattle-dev": 15_000_000, "rust": 40_000_000},
         })
         opp_8cpu = self._make_fair_doc(clean, [0, 1, 2, 3, 4, 5, 6, 7], {
-            100: {"gordan": 1_000_000, "blood-dev": 40_000_000, "rattle-dev": 20_000_000, "rust": 30_000_000},
-            1000: {"gordan": 2_000_000, "blood-dev": 50_000_000, "rattle-dev": 30_000_000, "rust": 40_000_000},
+            100: {"gordon": 1_000_000, "blood-dev": 40_000_000, "rattle-dev": 20_000_000, "rust": 30_000_000},
+            1000: {"gordon": 2_000_000, "blood-dev": 50_000_000, "rattle-dev": 30_000_000, "rust": 40_000_000},
         })
         opp_supp = {
             **self._wrap_fair(opp_1cpu, "fair-scaling-1cpu",
-                              meta={"cgroup_before": {}, "sdk": {"gordanc_sha256": "f" * 64, "gordanc_bytes": 750_000}}),
+                              meta={"cgroup_before": {}, "sdk": {"gordonc_sha256": "f" * 64, "gordonc_bytes": 750_000}}),
             **self._wrap_fair(opp_8cpu, "fair-scaling-8cpu",
-                              meta={"cgroup_before": {}, "sdk": {"gordanc_sha256": "0" * 64, "gordanc_bytes": 999_999}}),
+                              meta={"cgroup_before": {}, "sdk": {"gordonc_sha256": "0" * 64, "gordonc_bytes": 999_999}}),
         }
         md_clean = report.render_markdown(clean, opp_supp)
         html_clean = report.render_html(clean, opp_supp)
@@ -635,12 +635,12 @@ class BenchmarkReportTests(unittest.TestCase):
         if abs(live_wc_ratio - min_fix_r) > 0.01:
             self.assertNotIn(f"{live_wc_ratio:.2f}×", md_clean)
         self.assertIn("相对直接系统调用的 Rust `no_std` 为 **1/5** 项", md_clean)
-        self.assertNotIn("其中 Gordan 慢于对照的档位", md_clean)
+        self.assertNotIn("其中 Gordon 慢于对照的档位", md_clean)
         self.assertIn("为 **1/2**（未达标：1 CPU 新建（1,000 函数））", md_clean)
         self.assertIn("1 CPU 新建 **1/2**（未达标：1,000 函数）", md_clean)
         self.assertIn("8 CPU 新建 **2/2**", md_clean)
         self.assertNotIn("8 CPU 新建 **2/2**（未达标", md_clean)
-        # v3 meta.sdk.gordanc_bytes picked up when SHA matches (1,000,000 + 750,000), ignored when SHA mismatches.
+        # v3 meta.sdk.gordonc_bytes picked up when SHA matches (1,000,000 + 750,000), ignored when SHA mismatches.
         self.assertIn("合计 1,750,000 B", md_clean)
         self.assertIn("合计 1,750,000 B", html_clean)
         self.assertNotIn("999,999 B", md_clean)
@@ -656,18 +656,18 @@ class BenchmarkReportTests(unittest.TestCase):
             self.assertNotIn("1.88 MiB", md_full)
             self.assertIn("共 17 份记录", md_full)
 
-            # Budget note derived strictly from JSON/meta (must never read local bin/gordanc from disk).
+            # Budget note derived strictly from JSON/meta (must never read local bin/gordonc from disk).
             f1_doc, f1_meta = formal_supp["fair-scaling-1cpu"]["report"], formal_supp["fair-scaling-1cpu"]["meta"]
             max_sz = str(max(f1_doc["protocol"]["workload_order"]))
             gd_b = f1_doc["workloads"][max_sz]["files"]["main.gd"]["bytes"]
-            cc_b = (f1_doc["tools"]["gordan"].get("gordanc_bytes")
-                    or ((f1_meta or {}).get("sdk") or {}).get("gordanc_bytes"))
+            cc_b = (f1_doc["tools"]["gordon"].get("gordonc_bytes")
+                    or ((f1_meta or {}).get("sdk") or {}).get("gordonc_bytes"))
             ref_b = gd_b + cc_b if cc_b else gd_b
             expected_size_pair = f"{ref_b / (1024 * 1024):.2f} MiB / {ref_b / 1_000_000:.2f} MB"
             self.assertIn(expected_size_pair, md_full)
             self.assertIn(expected_size_pair, html_full)
             if cc_b is None:
-                self.assertIsNone(report._matching_gordanc_bytes(f1_doc, f1_meta))
+                self.assertIsNone(report._matching_gordonc_bytes(f1_doc, f1_meta))
 
             # Independent Group A & Group B pass counts from raw median_build_ns.
             ga_pass = ga_tot = 0
@@ -679,7 +679,7 @@ class BenchmarkReportTests(unittest.TestCase):
                 gb_miss = []
                 for s in sizes:
                     sm = doc["workloads"][s]["samples"]
-                    g_ns = sm["gordan"]["median_build_ns"]
+                    g_ns = sm["gordon"]["median_build_ns"]
                     ga_tot += 1
                     if sm["blood-release-default"]["median_build_ns"] >= 10 * g_ns and sm["rattle-release-o3"]["median_build_ns"] >= 10 * g_ns:
                         ga_pass += 1
@@ -730,9 +730,9 @@ class BenchmarkReportTests(unittest.TestCase):
             s_doc = base[1][0]
             s_order = s_doc["protocol"]["tool_order"]
             s_runs = s_doc["protocol"]["runs"]
-            g_idx = s_order.index("gordan")
+            g_idx = s_order.index("gordon")
             g_pred = s_order[(g_idx - 1) % len(s_order)]
-            g_vals = s_doc["workloads"]["wc"]["samples"]["gordan"]["run_ns"]
+            g_vals = s_doc["workloads"]["wc"]["samples"]["gordon"]["run_ns"]
             g_first = [v for i, v in enumerate(g_vals) if i % len(s_order) == g_idx]
             g_after = [v for i, v in enumerate(g_vals) if i % len(s_order) != g_idx]
             self.assertIn("轮转顺序披露", md_full)
@@ -774,7 +774,7 @@ class BenchmarkReportTests(unittest.TestCase):
             self.assertIn("build/benchmarks.html", md_full)
             self.assertIn("`--require-html`", md_full)
             for txt in (md_full, html_full):
-                self.assertIn("gordan build --locked", txt)
+                self.assertIn("gordon build --locked", txt)
                 self.assertIn("整组消融", txt)
                 self.assertIn("512", txt)
                 self.assertIn("暂存快照快路径", txt)
@@ -793,8 +793,8 @@ class BenchmarkReportTests(unittest.TestCase):
         live_s = base[1][0]
         live_order = live_s["protocol"]["tool_order"]
         live_runs = live_s["protocol"]["runs"]
-        live_g_idx = live_order.index("gordan")
-        live_g_vals = live_s["workloads"]["wc"]["samples"]["gordan"]["run_ns"]
+        live_g_idx = live_order.index("gordon")
+        live_g_vals = live_s["workloads"]["wc"]["samples"]["gordon"]["run_ns"]
         live_first_ms = f"{median(v for i, v in enumerate(live_g_vals) if i % len(live_order) == live_g_idx) / 1e6:,.3f}"
         live_after_ms = f"{median(v for i, v in enumerate(live_g_vals) if i % len(live_order) != live_g_idx) / 1e6:,.3f}"
 
@@ -811,8 +811,8 @@ class BenchmarkReportTests(unittest.TestCase):
 
         # 2. Synthetic supplemental tracks: zero-reuse, partial per-row reuse, single/multi-source all-reused.
         rows_2sz = {
-            100: {"gordan": 1_000_000, "blood-release-default": 25_000_000, "rust": 15_000_000},
-            1000: {"gordan": 2_000_000, "blood-release-default": 50_000_000, "rust": 30_000_000},
+            100: {"gordon": 1_000_000, "blood-release-default": 25_000_000, "rust": 15_000_000},
+            1000: {"gordon": 2_000_000, "blood-release-default": 50_000_000, "rust": 30_000_000},
         }
         make_fair = lambda origins, rf=None: self._wrap_fair(self._make_fair_doc(syn, [3], rows_2sz, origins, rf))
 
@@ -847,11 +847,11 @@ class BenchmarkReportTests(unittest.TestCase):
         self.assertIn('"reused_from":"custom-src.json"', html_part)
 
         # All-reused single-source & multi-source (cross-window disclosed across distinct sources, no "其余 0/").
-        all_origins = {(sz, t): "reused" for sz in ("100", "1000") for t in ("gordan", "blood-release-default", "rust")}
+        all_origins = {(sz, t): "reused" for sz in ("100", "1000") for t in ("gordon", "blood-release-default", "rust")}
         md_all_one = report.render_markdown(syn, make_fair(all_origins, {k: "/tmp/archive/base.json" for k in all_origins}))
         self.assertIn("全部 6/6 行（表中均标有 `*(复用)*`）均复用自 `base.json`（未在本轨重复采集）", md_all_one)
         self.assertNotIn("其余 0/", md_all_one)
-        multi_srcs = {k: ("/tmp/a/srcA.json" if k[1] == "gordan" else "/tmp/b/srcB.json") for k in all_origins}
+        multi_srcs = {k: ("/tmp/a/srcA.json" if k[1] == "gordon" else "/tmp/b/srcB.json") for k in all_origins}
         md_all_multi = report.render_markdown(syn, make_fair(all_origins, multi_srcs))
         self.assertIn("`srcA.json`、`srcB.json`", md_all_multi)
         self.assertIn("来自不同来源的复用记录分属不同计时窗口、未同轮交错", md_all_multi)
@@ -935,9 +935,9 @@ for (const b of buttons) {
         assert(rows.every(r => r.className.includes('ref') && !r.className.includes('pass')),
           tab + '/' + opt.value + ' must render grey .ref only');
       }
-      if (opt.value === 'gordan-scalar' || tab === 'backend') {
+      if (opt.value === 'gordon-scalar' || tab === 'backend') {
         assert(byId.legend.textContent.includes('不计入跨语言 10 倍主目标'), tab + '/' + opt.value + ' legend');
-        if (opt.value === 'gordan-scalar') assert(byId.score.textContent.includes('整组消融'), tab + ' scalar score');
+        if (opt.value === 'gordon-scalar') assert(byId.score.textContent.includes('整组消融'), tab + ' scalar score');
       }
     } else {
       const sp = suppSpecs[opt.value];
@@ -988,7 +988,7 @@ console.log('NODE_FORMAL_OK:' + views);
         # 2. Synthetic spike-free + opposite-outcome HTML (8-CPU dev passes 2/2, zero outliers across all tabs).
         clean = self._strip_all_spikes(base)
         clean_8cpu = self._make_fair_doc(clean, [0, 1, 2, 3, 4, 5, 6, 7], {
-            sz: {"gordan": 1_000_000, "blood-dev": 50_000_000, "rattle-dev": 20_000_000} for sz in (100, 1000)
+            sz: {"gordon": 1_000_000, "blood-dev": 50_000_000, "rattle-dev": 20_000_000} for sz in (100, 1000)
         })
         clean_html = report.render_html(clean, self._wrap_fair(clean_8cpu, "fair-scaling-8cpu"))
         clean_checks = r"""
@@ -1017,13 +1017,13 @@ console.log('NODE_CLEAN_OK');
         syn_fair = self._make_fair_doc(
             syn, [3],
             {
-                100: {"gordan": 1_000_000, "gordan-scalar": 1_200_000, "gordan-debug": 2_000_000,
+                100: {"gordon": 1_000_000, "gordon-scalar": 1_200_000, "gordon-debug": 2_000_000,
                       "blood-release-default": 25_000_000, "rattle-release-o3": 20_000_000, "rust-debug": 40_000_000},
-                1000: {"gordan": 2_000_000, "gordan-scalar": 2_500_000, "gordan-debug": 3_000_000,
+                1000: {"gordon": 2_000_000, "gordon-scalar": 2_500_000, "gordon-debug": 3_000_000,
                        "blood-release-default": 40_000_000, "rattle-release-o3": 30_000_000, "rust-debug": 80_000_000},
             },
-            origins={("100", "gordan-scalar"): "reused", ("100", "rust-debug"): "reused"},
-            reused_from={("100", "gordan-scalar"): "prev.json", ("100", "rust-debug"): "prev.json"},
+            origins={("100", "gordon-scalar"): "reused", ("100", "rust-debug"): "reused"},
+            reused_from={("100", "gordon-scalar"): "prev.json", ("100", "rust-debug"): "prev.json"},
         )
         syn_html = report.render_html(syn, self._wrap_fair(syn_fair, "fair-scaling-1cpu"))
         syn_checks = r"""

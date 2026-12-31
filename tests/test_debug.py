@@ -10,16 +10,16 @@ import tempfile
 import unittest
 
 from tools.check_targets import direct_linux
-from tools.gordan.binary import check_format
+from tools.gordon.binary import check_format
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CC = Path(os.environ.get("GORDANC", ROOT / "bin/gordanc")).resolve()
+CC = Path(os.environ.get("GORDONC", ROOT / "bin/gordonc")).resolve()
 
 
 class DebugInfo(unittest.TestCase):
     def setUp(self):
-        self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan debug ")))
+        self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon debug ")))
         self.app = self.work / "main.gd"
         self.library = self.work / "递归 example.gd"
         self.app.write_text("fn main() {\n    println(count(3));\n}\n")

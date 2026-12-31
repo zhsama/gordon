@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 
-COMPILER = Path(__file__).resolve().parents[1] / "bin/gordanc"
+COMPILER = Path(__file__).resolve().parents[1] / "bin/gordonc"
 MIN = -(1 << 63)
 MAX = (1 << 63) - 1
 

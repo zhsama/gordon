@@ -36,7 +36,7 @@ class PeriodicBytes(unittest.TestCase):
         if inverse:
             counter = counter.replace("data[k] == needle", "needle != data[k]")
         code.write_text(counter + "fn main() { " + body + " }")
-        command = [ROOT / "bin/gordanc", "--stats", code, "-o", out]
+        command = [ROOT / "bin/gordonc", "--stats", code, "-o", out]
         if scalar:
             command.append("--scalar")
         result = subprocess.run(command, check=True, capture_output=True, timeout=5)

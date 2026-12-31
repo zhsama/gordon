@@ -2,9 +2,9 @@
 
 import unittest
 
-from gordan.doc import sections
-from gordan.fmt import format_source
-from gordan.lex import tokens
+from gordon.doc import sections
+from gordon.fmt import format_source
+from gordon.lex import tokens
 
 if __package__:
     from .test_lsp import COMPILER, LspSession, pos, span

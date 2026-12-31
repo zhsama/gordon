@@ -6,14 +6,14 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
-COMPILER = ROOT / "bin/gordanc"
+CLI = ROOT / "bin/gordon"
+COMPILER = ROOT / "bin/gordonc"
 EXAMPLE = ROOT / "examples/proofs/in_place.gd"
 
 
 class InPlaceProofs(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="gordan in place ")
+        tmp = tempfile.TemporaryDirectory(prefix="gordon in place ")
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.source = self.root / "test.gd"

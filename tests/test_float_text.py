@@ -1,4 +1,4 @@
-"""Compare the standalone Gordan binary64 formatter with Python's repr."""
+"""Compare the standalone Gordon binary64 formatter with Python's repr."""
 
 from pathlib import Path
 import random
@@ -38,7 +38,7 @@ class FloatText(unittest.TestCase):
                 }
             }
         """)
-        subprocess.run([ROOT / "bin/gordanc", ROOT / "runtime/float_text.gd", driver,
+        subprocess.run([ROOT / "bin/gordonc", ROOT / "runtime/float_text.gd", driver,
                         "-o", cls.exe], check=True, timeout=10)
 
     def check_patterns(self, patterns):

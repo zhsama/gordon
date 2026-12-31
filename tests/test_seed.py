@@ -1,4 +1,4 @@
-"""Exercise the bootstrap path without requiring a native Gordan compiler."""
+"""Exercise the bootstrap path without requiring a native Gordon compiler."""
 
 import subprocess
 import sys

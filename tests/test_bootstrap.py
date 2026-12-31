@@ -13,25 +13,25 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @unittest.skipUnless(platform.system() == "Linux" and platform.machine() == "x86_64"
-                     and (ROOT / "bin/gordanc").is_file(), "requires the Linux x86-64 toolchain")
+                     and (ROOT / "bin/gordonc").is_file(), "requires the Linux x86-64 toolchain")
 class BootstrapTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan bootstrap "))).resolve()
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon bootstrap "))).resolve()
         self.install = self.root / "relocated tools"
         for folder in ("tools", "compiler"):
             shutil.copytree(ROOT / folder, self.install / folder, ignore=shutil.ignore_patterns("__pycache__"))
-        for name in ("bin/gordan", "bin/gordanc", "build.py", "build/runtime.gd"):
+        for name in ("bin/gordon", "bin/gordonc", "build.py", "build/runtime.gd"):
             dest = self.install / name
             dest.parent.mkdir(exist_ok=True)
             shutil.copy(ROOT / name, dest)
         (self.root / "python3").symlink_to(sys.executable)
         self.scratch = self.root / "scratch"
         self.scratch.mkdir()
-        self.compiler = self.install / "bin/gordanc"
+        self.compiler = self.install / "bin/gordonc"
         self.output = self.root / "my compiler"
 
     def invoke(self, *args, status=0, **env):
-        result = subprocess.run([self.install / "bin/gordan", "bootstrap", *args], cwd=self.root,
+        result = subprocess.run([self.install / "bin/gordon", "bootstrap", *args], cwd=self.root,
                                 env=dict(PATH=self.root, TMPDIR=self.scratch, **env),
                                 text=True, capture_output=True, timeout=30)
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
@@ -61,11 +61,11 @@ subprocess.run([{str(self.compiler)!r}, *sys.argv[1:]], check=True)
         self.assertIn("stage1 = stage2", result.stdout)
         self.assertEqual(initial.stdout, result.stdout)
         self.assertIn(hashlib.sha256(self.output.read_bytes()).hexdigest(), result.stdout)
-        self.assertIn(b"gordanc ", subprocess.check_output([self.output, "--version"]))
+        self.assertIn(b"gordonc ", subprocess.check_output([self.output, "--version"]))
 
     def test_a_different_first_generation_must_stabilize_by_stage_three(self):
         seed = self.wrapper("with open(sys.argv[sys.argv.index('-o') + 1], 'ab') as f: f.write(b'old')")
-        result = self.invoke("-o", self.output, GORDANC=seed.name)
+        result = self.invoke("-o", self.output, GORDONC=seed.name)
         self.assertIn("stage2 = stage3", result.stdout)
         self.assertIn(hashlib.sha256(self.output.read_bytes()).hexdigest(), self.invoke().stdout)
 
@@ -77,7 +77,7 @@ subprocess.run([{str(self.compiler)!r}, *sys.argv[1:]], check=True)
                 source.write_text('fn main() { if argc() > 2 { '
                                   f'write_exe(arg(2), concat(read_file(arg(0)), "{extra}")); }} }}')
                 subprocess.run([self.compiler, "-o", seed, source], check=True)
-                result = self.invoke("-o", self.output, GORDANC=seed, status=1)
+                result = self.invoke("-o", self.output, GORDONC=seed, status=1)
                 self.assertIn(reason, result.stderr)
                 self.assertFalse(self.output.exists())
 
@@ -86,7 +86,7 @@ subprocess.run([{str(self.compiler)!r}, *sys.argv[1:]], check=True)
         for path in (runtime, self.root / "seed", self.output):
             with self.subTest(path=path):
                 seed = self.wrapper("with open(os.environ['CHANGE'], 'ab') as f: f.write(b'\\n')")
-                result = self.invoke("-o", self.output, GORDANC=seed, CHANGE=path, status=1)
+                result = self.invoke("-o", self.output, GORDONC=seed, CHANGE=path, status=1)
                 if path != self.output:
                     self.assertIn("changed", result.stderr)
                     self.assertFalse(self.output.exists())

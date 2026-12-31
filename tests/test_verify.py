@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from gordan.verify import VerificationError, main, verify
-from gordan.verify.solver import Solver, SolverError
+from gordon.verify import VerificationError, main, verify
+from gordon.verify.solver import Solver, SolverError
 
 MIN = -(1 << 63)
 MAX = (1 << 63) - 1
@@ -337,19 +337,19 @@ class VerifyCLI(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "src").mkdir()
-            (root / "gordan.toml").write_text('[package]\nname = "example"\nversion = "1.0.0"\n')
+            (root / "gordon.toml").write_text('[package]\nname = "example"\nversion = "1.0.0"\n')
             files = [root / "src/lib.gd", root / "src/other.gd"]
             for path in files:
                 path.touch()
             data = program(function(ret("x"), ensures=[binary("result", "==", "x")]))
-            with patch("gordan.verify._compiler", return_value="gordanc"), \
-                 patch("gordan.verify.subprocess.run") as run, \
+            with patch("gordon.verify._compiler", return_value="gordonc"), \
+                 patch("gordon.verify.subprocess.run") as run, \
                  contextlib.redirect_stdout(io.StringIO()) as out, \
                  contextlib.redirect_stderr(io.StringIO()) as err:
                 run.return_value = subprocess.CompletedProcess([], 0, json.dumps(data).encode())
                 for paths in ([root], files):
                     self.assertEqual(main(["--function", "f", *map(str, paths)]), 0, err.getvalue())
-                    self.assertEqual(run.call_args.args[0], ["gordanc", "--dump-ir", "--lib", *files])
+                    self.assertEqual(run.call_args.args[0], ["gordonc", "--dump-ir", "--lib", *files])
                 self.assertIn("verified f", out.getvalue())
                 self.assertEqual(main([str(root), "--function", "unknown"]), 1)
                 self.assertIn("unknown function", err.getvalue())

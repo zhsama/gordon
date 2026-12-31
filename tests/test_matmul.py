@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "bench/matmul/main.gd"
-CC = ROOT / "bin/gordanc"
+CC = ROOT / "bin/gordonc"
 VARIANTS = ("naive", "reordered", "optimized")
 DURATIONS = (2_000_000, 17, 4_295_000_000, 1_999_999, 560_000)
 
@@ -46,7 +46,7 @@ def clock_source():
 class MatrixMultiplication(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        folder = tempfile.TemporaryDirectory(prefix="gordan matmul ")
+        folder = tempfile.TemporaryDirectory(prefix="gordon matmul ")
         cls.addClassCleanup(folder.cleanup)
         cls.root = Path(folder.name)
         cls.source = SOURCE.read_text().replace("monotonic_ns()", "test_time()") + clock_source()
@@ -73,7 +73,7 @@ class MatrixMultiplication(unittest.TestCase):
                                             capture_output=True, timeout=3)
                     self.assertEqual(result.stderr, b"")
                     self.assertEqual(result.stdout, (
-                        f"RESULT lang=gordan variant={variant} n={n} reps={reps} threads=1 "
+                        f"RESULT lang=gordon variant={variant} n={n} reps={reps} threads=1 "
                         f"min_ms={minimum:.6f} median_ms={middle:.6f} checksum={checksum}\n"
                     ).encode())
 

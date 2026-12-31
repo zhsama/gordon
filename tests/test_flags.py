@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import unittest
 
-COMPILER = Path(__file__).resolve().parents[1] / "bin/gordanc"
+COMPILER = Path(__file__).resolve().parents[1] / "bin/gordonc"
 
 
 def memory_limit():
@@ -16,7 +16,7 @@ def memory_limit():
 
 class PrivateFlags(unittest.TestCase):
     def builds(self, source, arrays=1):
-        tmp = tempfile.TemporaryDirectory(prefix="gordan flags ")
+        tmp = tempfile.TemporaryDirectory(prefix="gordon flags ")
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
         file = folder / "flags.gd"

@@ -13,9 +13,9 @@ from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CC = Path(os.environ.get("GORDANC", ROOT / "bin/gordanc")).resolve()
-ZIG = shutil.which(os.environ.get("GORDAN_ZIG", "zig"))
-WINE = shutil.which(os.environ.get("GORDAN_WINE", "wine64")) or shutil.which("wine")
+CC = Path(os.environ.get("GORDONC", ROOT / "bin/gordonc")).resolve()
+ZIG = shutil.which(os.environ.get("GORDON_ZIG", "zig"))
+WINE = shutil.which(os.environ.get("GORDON_WINE", "wine64")) or shutil.which("wine")
 LLVM = all(shutil.which("llvm-" + name) for name in ("readobj", "objdump", "nm", "dwarfdump"))
 TARGETS = {"macos": "x86_64-macos", "windows": "x86_64-windows-gnu"}
 
@@ -24,10 +24,10 @@ def output(*args, **kwargs):
     return subprocess.check_output(args, text=True, timeout=300, **kwargs)
 
 
-@unittest.skipUnless(CC.is_file() and ZIG, "requires gordanc and Zig")
+@unittest.skipUnless(CC.is_file() and ZIG, "requires gordonc and Zig")
 class Amd64Platforms(unittest.TestCase):
     def setUp(self):
-        self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan amd64 ")))
+        self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon amd64 ")))
 
     def programs(self):
         yield "abi", [ROOT / "tests/abi.gd"]
@@ -200,7 +200,7 @@ class Amd64Platforms(unittest.TestCase):
                 ((minimum,), b"", (0, endpoint.encode(), b"")),
             ], env)
 
-    @unittest.skipUnless(WINE, "requires Wine (or GORDAN_WINE)")
+    @unittest.skipUnless(WINE, "requires Wine (or GORDON_WINE)")
     def test_windows_under_wine(self):
         with patch.object(sys, "path", [str(ROOT / "tools"), *sys.path]):
             from check_targets import wine_environment

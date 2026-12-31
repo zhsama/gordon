@@ -2,8 +2,8 @@
 
 import unittest
 
-from gordan.doc import sections
-from gordan.fmt import format_source
+from gordon.doc import sections
+from gordon.fmt import format_source
 
 if __package__:
     from .test_lsp import COMPILER, LspSession, pos, span

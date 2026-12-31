@@ -1,4 +1,4 @@
-// Optional extension-host test. Run after building Gordan and installing the extension dependencies.
+// Optional extension-host test. Run after building Gordon and installing the extension dependencies.
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -6,7 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const repo = path.resolve(__dirname, "..");
-const executable = path.join(repo, "bin/gordan");
+const executable = path.join(repo, "bin/gordon");
 
 if (require.main === module && process.argv[2] === "--grammar") {
     checkGrammar().catch(error => {
@@ -14,7 +14,7 @@ if (require.main === module && process.argv[2] === "--grammar") {
         process.exitCode = 1;
     });
 } else if (require.main === module) {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "gordan editor "));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "gordon editor "));
     try {
         for (const dir of ["first", "second/.vscode", "profile/User"]) {
             fs.mkdirSync(path.join(root, dir), { recursive: true });
@@ -22,24 +22,24 @@ if (require.main === module && process.argv[2] === "--grammar") {
         fs.writeFileSync(path.join(root, "second/.vscode/tasks.json"), JSON.stringify({
             version: "2.0.0",
             tasks: [{
-                label: "gordan custom check",
-                type: "gordan",
+                label: "gordon custom check",
+                type: "gordon",
                 args: ["check"],
                 cwd: "nested project",
             }, {
-                label: "gordan custom verify file",
-                type: "gordan",
+                label: "gordon custom verify file",
+                type: "gordon",
                 args: ["verify", "${file}"],
                 cwd: "${workspaceFolder}/nested project",
             }],
         }));
         fs.writeFileSync(path.join(root, "profile/User/settings.json"), JSON.stringify({
-            "gordan.path": executable,
+            "gordon.path": executable,
         }));
         const workspace = path.join(root, "test.code-workspace");
         fs.writeFileSync(workspace, JSON.stringify({
             folders: [{ path: "first" }, { path: "second" }],
-            settings: { "gordan.path": "/ignored/workspace/override", "task.saveBeforeRun": "never" },
+            settings: { "gordon.path": "/ignored/workspace/override", "task.saveBeforeRun": "never" },
         }));
         execFileSync(process.argv[2] || "code", [
             "--wait", "--disable-workspace-trust", "--skip-welcome", "--skip-release-notes",
@@ -59,7 +59,7 @@ if (require.main === module && process.argv[2] === "--grammar") {
                         stack.push(full);
                     } else if (entry.name === "tasks.log") {
                         const text = fs.readFileSync(full, "utf8");
-                        assert.ok(!text.includes("no registered task type 'gordan'"),
+                        assert.ok(!text.includes("no registered task type 'gordon'"),
                             `Unexpected unregistered task type error in tasks.log:\n${text}`);
                     }
                 }
@@ -75,11 +75,11 @@ async function checkGrammar() {
     const { loadWASM } = require("vscode-textmate/wasm");
     const wasm = fs.readFileSync(require.resolve("vscode-textmate/release/wasm/vscode-textmate.wasm"));
     const tm = await loadWASM(wasm);
-    const file = path.join(repo, "editors/vscode/syntaxes/gordan.tmLanguage.json");
+    const file = path.join(repo, "editors/vscode/syntaxes/gordon.tmLanguage.json");
     const registry = new tm.Registry({
         loadGrammar: async () => tm.parseRawGrammar(fs.readFileSync(file, "utf8"), file),
     });
-    const grammar = await registry.loadGrammar("source.gordan");
+    const grammar = await registry.loadGrammar("source.gordon");
 
     function names(source) {
         let stack = tm.INITIAL;
@@ -103,21 +103,21 @@ geo::math::use; use as::convert // name
 as // alias
 as;
 fn main() { use(as()); }`), [
-        ["use", "keyword.control.import.gordan"], ["geo::math::use", "entity.name.namespace.gordan"],
-        ["use", "keyword.control.import.gordan"], ["as::convert", "entity.name.namespace.gordan"],
-        ["as", "keyword.control.import.gordan"], ["as", "entity.name.alias.gordan"],
-        ["use", "entity.name.function.call.gordan"], ["as", "entity.name.function.call.gordan"],
+        ["use", "keyword.control.import.gordon"], ["geo::math::use", "entity.name.namespace.gordon"],
+        ["use", "keyword.control.import.gordon"], ["as::convert", "entity.name.namespace.gordon"],
+        ["as", "keyword.control.import.gordon"], ["as", "entity.name.alias.gordon"],
+        ["use", "entity.name.function.call.gordon"], ["as", "entity.name.function.call.gordon"],
     ]);
     for (const prefix of ["", "use math::clamp as cap; ", "use math::clamp as\n"]) {
         assert.deepEqual(names(prefix + "fn use() {} fn as() {}").slice(-2), [
-            ["use", "entity.name.function.gordan"], ["as", "entity.name.function.gordan"],
+            ["use", "entity.name.function.gordon"], ["as", "entity.name.function.gordon"],
         ]);
     }
     for (const name of ["count_ones", "leading_zeros", "trailing_zeros", "swap_bytes", "reverse_bits", "rotl", "rotr"]) {
         const args = name.startsWith("rot") ? "x, k" : "x";
         const line = `let ${name} = bits::${name}(${name}(${args}));`;
         const calls = grammar.tokenizeLine(line, tm.INITIAL).tokens
-            .filter(token => token.scopes.at(-1) === "support.function.builtin.gordan");
+            .filter(token => token.scopes.at(-1) === "support.function.builtin.gordon");
         assert.deepEqual(calls.map(token => token.startIndex), [line.lastIndexOf(name)]);
     }
 }
@@ -252,7 +252,7 @@ async function checkLanguageFeatures(vscode, editor, helper) {
     }
 
     // The emoji before sqrt makes the compiler's byte position differ from VS Code's UTF-16 column.
-    const error = () => vscode.languages.getDiagnostics(document.uri).find(d => d.source === "gordanc");
+    const error = () => vscode.languages.getDiagnostics(document.uri).find(d => d.source === "gordonc");
     for (const [range, message] of [
         [span("2.25e0"), /expected f64/], [current, /expected vecf/], [binder, /duplicate local binding/],
     ]) {
@@ -303,7 +303,7 @@ exports.run = async () => {
     const main = path.join(project, "src/main.gd");
     const helper = path.join(project, "src/helper.gd");
     fs.mkdirSync(path.dirname(main), { recursive: true });
-    fs.writeFileSync(path.join(project, "gordan.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n');
+    fs.writeFileSync(path.join(project, "gordon.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n');
     fs.writeFileSync(helper, `fn helper() -> i64 ensures result == 42; { return 42; }
 const acc: i64 = 3;
 pure fn order::le[T](a: T, b: T) -> bool { return a <= b; }
@@ -332,12 +332,12 @@ fn inspect(xs: vecf, flags: buf, n: i64)
 `);
 
     async function run(action, code = 0) {
-        const exit = once(vscode.tasks.onDidEndTaskProcess, e => e.execution.task.definition.type === "gordan");
-        await vscode.commands.executeCommand(`gordan.${action}`);
+        const exit = once(vscode.tasks.onDidEndTaskProcess, e => e.execution.task.definition.type === "gordon");
+        await vscode.commands.executeCommand(`gordon.${action}`);
         const { execution, exitCode } = await exit;
         assert.equal(exitCode, code, action);
         assert.ok(execution.task.execution instanceof vscode.CustomExecution, action);
-        assert.equal(vscode.workspace.getConfiguration("gordan").get("path"), executable);
+        assert.equal(vscode.workspace.getConfiguration("gordon").get("path"), executable);
         return execution.task;
     }
 
@@ -363,17 +363,17 @@ fn inspect(xs: vecf, flags: buf, n: i64)
     await run("test");
 
     const warning = () => vscode.languages.getDiagnostics(editor.document.uri)
-        .some(d => d.source === "gordan lint" && d.code === "self-assignment");
+        .some(d => d.source === "gordon lint" && d.code === "self-assignment");
     const linted = once(vscode.languages.onDidChangeDiagnostics, warning);
     await editor.edit(edit => edit.insert(new vscode.Position(0, 0),
         "fn needs_work() { var x = 3; x = x; }\n"));
     await linted;
     const cleared = once(vscode.languages.onDidChangeDiagnostics, () => !warning());
-    await vscode.workspace.getConfiguration("gordan").update("lint", "off", vscode.ConfigurationTarget.Workspace);
+    await vscode.workspace.getConfiguration("gordon").update("lint", "off", vscode.ConfigurationTarget.Workspace);
     await cleared;
     const started = [];
     const listener = vscode.tasks.onDidStartTask(e => started.push(e.execution.task.name));
-    await vscode.commands.executeCommand("gordan.build");
+    await vscode.commands.executeCommand("gordon.build");
     assert.ok(editor.document.isDirty);
     await editor.document.save();
 
@@ -382,7 +382,7 @@ fn inspect(xs: vecf, flags: buf, n: i64)
     const { document } = await vscode.window.showTextDocument(vscode.Uri.file(bad));
     const marker = once(vscode.languages.onDidChangeDiagnostics, () =>
         vscode.languages.getDiagnostics(document.uri).some(d =>
-            d.source === "gordan" && d.message.includes("counterexample") &&
+            d.source === "gordon" && d.message.includes("counterexample") &&
             d.range.start.isEqual(new vscode.Position(0, 11))));
     const verify = await run("verifyFile", 1);
     assert.equal(verify.scope.uri.fsPath, first.uri.fsPath);
@@ -401,40 +401,40 @@ fn inspect(xs: vecf, flags: buf, n: i64)
     const expectedUtf16Col = mbLine.indexOf("assert");
     const mbMarker = once(vscode.languages.onDidChangeDiagnostics, () =>
         vscode.languages.getDiagnostics(mbEditor.document.uri).some(d =>
-            d.source === "gordan" && d.message.includes("counterexample") &&
+            d.source === "gordon" && d.message.includes("counterexample") &&
             d.range.start.isEqual(new vscode.Position(0, expectedUtf16Col)) &&
             d.range.end.isEqual(new vscode.Position(0, expectedUtf16Col + "assert".length))));
     await run("verifyFile", 1);
     await mbMarker;
-    const gordanDiagPaths = vscode.languages.getDiagnostics()
-        .filter(([, list]) => list.some(d => d.source === "gordan"))
+    const gordonDiagPaths = vscode.languages.getDiagnostics()
+        .filter(([, list]) => list.some(d => d.source === "gordon"))
         .map(([uri]) => uri.fsPath);
-    assert.deepEqual(gordanDiagPaths, [longCjkFile], `Unexpected phantom diagnostic URIs: ${JSON.stringify(gordanDiagPaths)}`);
+    assert.deepEqual(gordonDiagPaths, [longCjkFile], `Unexpected phantom diagnostic URIs: ${JSON.stringify(gordonDiagPaths)}`);
 
     // Fixing the proof and re-running clears previous task diagnostics.
     const fixedRange = mbEditor.document.lineAt(0).range;
     assert.ok(await mbEditor.edit(edit => edit.replace(fixedRange, 'fn mb_bad() { let s = "中文🌱"; assert(true); }')));
     assert.ok(await mbEditor.document.save());
     await run("verifyFile", 0);
-    assert.equal(vscode.languages.getDiagnostics(mbEditor.document.uri).filter(d => d.source === "gordan").length, 0);
+    assert.equal(vscode.languages.getDiagnostics(mbEditor.document.uri).filter(d => d.source === "gordon").length, 0);
 
-    // Custom "type": "gordan" tasks in .vscode/tasks.json resolve relative cwd and VS Code variables (${workspaceFolder}, ${file}).
-    const fetched = await vscode.tasks.fetchTasks({ type: "gordan" });
-    const custom = fetched.find(t => t.name === "gordan custom check");
-    assert.ok(custom, `Custom gordan task not fetched: ${JSON.stringify(fetched.map(t => t.name))}`);
-    const customDone = once(vscode.tasks.onDidEndTaskProcess, e => e.execution.task.name === "gordan custom check");
+    // Custom "type": "gordon" tasks in .vscode/tasks.json resolve relative cwd and VS Code variables (${workspaceFolder}, ${file}).
+    const fetched = await vscode.tasks.fetchTasks({ type: "gordon" });
+    const custom = fetched.find(t => t.name === "gordon custom check");
+    assert.ok(custom, `Custom gordon task not fetched: ${JSON.stringify(fetched.map(t => t.name))}`);
+    const customDone = once(vscode.tasks.onDidEndTaskProcess, e => e.execution.task.name === "gordon custom check");
     await vscode.tasks.executeTask(custom);
     const customResult = await customDone;
-    assert.equal(customResult.exitCode, 0, "custom gordan task failed");
+    assert.equal(customResult.exitCode, 0, "custom gordon task failed");
 
-    const customVar = fetched.find(t => t.name === "gordan custom verify file");
-    assert.ok(customVar, `Custom gordan var task not fetched: ${JSON.stringify(fetched.map(t => t.name))}`);
+    const customVar = fetched.find(t => t.name === "gordon custom verify file");
+    assert.ok(customVar, `Custom gordon var task not fetched: ${JSON.stringify(fetched.map(t => t.name))}`);
     await vscode.window.showTextDocument(vscode.Uri.file(bad));
-    const customVarDone = once(vscode.tasks.onDidEndTaskProcess, e => e.execution.task.name === "gordan custom verify file");
+    const customVarDone = once(vscode.tasks.onDidEndTaskProcess, e => e.execution.task.name === "gordon custom verify file");
     await vscode.tasks.executeTask(customVar);
-    assert.equal((await customVarDone).exitCode, 1, "custom gordan verify ${file} should report counterexample");
+    assert.equal((await customVarDone).exitCode, 1, "custom gordon verify ${file} should report counterexample");
     assert.ok(vscode.languages.getDiagnostics(vscode.Uri.file(bad)).some(d =>
-        d.source === "gordan" && d.message.includes("counterexample") &&
+        d.source === "gordon" && d.message.includes("counterexample") &&
         d.range.start.isEqual(new vscode.Position(0, 11))));
 
     fs.writeFileSync(path.join(first.uri.fsPath, "passed"), "");

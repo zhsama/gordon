@@ -13,12 +13,12 @@ import unittest
 from unittest.mock import patch
 
 import cli
-from gordan import catalog, packages
-from gordan.project import fingerprint
+from gordon import catalog, packages
+from gordon.project import fingerprint
 
 
 REPO = Path(__file__).resolve().parents[1]
-URL = "https://packages.invalid:8443/public/gordan/"
+URL = "https://packages.invalid:8443/public/gordon/"
 
 
 class Response(io.BytesIO):
@@ -49,15 +49,15 @@ def archive(entries):
     return output.getvalue()
 
 
-@unittest.skipUnless((REPO / "bin/gordanc").is_file(), "native compiler has not been built")
+@unittest.skipUnless((REPO / "bin/gordonc").is_file(), "native compiler has not been built")
 class CatalogTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan catalog "))).resolve()
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon catalog "))).resolve()
         self.enterContext(chdir(self.root))
         self.registry = self.root / "local registry"
         self.site = self.root / "static files"
         self.index = self.site / "index.json"
-        self.enterContext(patch.dict(os.environ, GORDANC=str(REPO / "bin/gordanc")))
+        self.enterContext(patch.dict(os.environ, GORDONC=str(REPO / "bin/gordonc")))
         self.enterContext(patch("socket.create_connection", side_effect=AssertionError("unexpected network")))
         self.connect = self.enterContext(patch("http.client.HTTPSConnection"))
         self.connection = self.connect.return_value
@@ -73,8 +73,8 @@ class CatalogTests(unittest.TestCase):
         self.assertGreater(self.connect.call_args.kwargs["timeout"], 0)
         method, path = self.connection.request.call_args.args
         self.assertEqual(method, "GET")
-        self.assertTrue(path.startswith("/public/gordan/"))
-        filename = path.removeprefix("/public/gordan/")
+        self.assertTrue(path.startswith("/public/gordon/"))
+        filename = path.removeprefix("/public/gordon/")
         self.assertNotIn("/", filename)
         self.requests.append(filename)
         data = (self.site / filename).read_bytes()
@@ -95,7 +95,7 @@ class CatalogTests(unittest.TestCase):
         return self.root / name
 
     def publish(self, package, *versions):
-        manifest = package / "gordan.toml"
+        manifest = package / "gordon.toml"
         template = manifest.read_text()
         for version in versions or ["0.1.0"]:
             manifest.write_text(template.replace('version = "0.1.0"', f'version = "{version}"'))
@@ -150,7 +150,7 @@ class CatalogTests(unittest.TestCase):
         self.publish(self.create("numbers"))
         self.export()
         app = self.create("app")
-        (app / "gordan.lock").write_bytes(b"keep")
+        (app / "gordon.lock").write_bytes(b"keep")
         before = contents(app)
         for existing in (False, True):
             if existing:
@@ -185,7 +185,7 @@ class CatalogTests(unittest.TestCase):
         tree = self.cli("tree", "--locked", cwd=app)
         self.assertIn("vendor/numbers-1.2.10", tree)
         self.assertIn("vendor/common-0.1.0", tree)
-        for name in ("gordan.toml", "gordan.lock"):
+        for name in ("gordon.toml", "gordon.lock"):
             self.assertNotIn(URL, (app / name).read_text())
         self.connect.assert_not_called()
 
@@ -195,7 +195,7 @@ class CatalogTests(unittest.TestCase):
         members = [self.create(name) for name in ("first", "second")]
         for root in members:
             self.cli("add", "lib@1.0.0", "--registry", self.registry, cwd=root)
-        (self.root / "gordan.toml").write_text('[workspace]\nmembers = ["first", "second"]\n')
+        (self.root / "gordon.toml").write_text('[workspace]\nmembers = ["first", "second"]\n')
         self.cli("update", "lib@^1.0.1", "--registry", URL, "--workspace", cwd=members[0])
         self.assertEqual(self.requests, ["index.json", "lib-1.10.0.tar.gz"])
         for root in members:
@@ -302,12 +302,12 @@ class CatalogTests(unittest.TestCase):
         before = contents(app)
         doc = json.loads(self.index.read_bytes())
         source = self.registry / "numbers/0.1.0/package"
-        original = (source / "gordan.toml").read_text()
-        for filename, change, error in (("gordan.toml", original.replace("numbers", "another"), "identity"),
-                                        ("gordan.toml", original + 'other = {path = ".."}\n', "escapes"),
-                                        ("gordan.lock", "", "unrecognized")):
+        original = (source / "gordon.toml").read_text()
+        for filename, change, error in (("gordon.toml", original.replace("numbers", "another"), "identity"),
+                                        ("gordon.toml", original + 'other = {path = ".."}\n', "escapes"),
+                                        ("gordon.lock", "", "unrecognized")):
             with self.subTest(filename=filename, change=change):
-                (source / "gordan.toml").write_text(original)
+                (source / "gordon.toml").write_text(original)
                 (source / filename).write_text(change)
                 files = sorted(p for p in source.rglob("*") if p.is_file())
                 data = archive([(f"numbers-0.1.0/{p.relative_to(source)}", tarfile.REGTYPE, p.read_bytes())
@@ -319,6 +319,25 @@ class CatalogTests(unittest.TestCase):
                 failure = self.cli("add", "numbers@0.1.0", "--registry", URL, cwd=app, status=1)
                 self.assertIn(error, failure)
                 self.assertEqual(contents(app), before)
+
+    def test_legacy_catalog_release_verifies_and_imports_canonically(self):
+        release = self.registry / "oldlib/0.1.0"
+        source = release / "package"
+        (source / "src").mkdir(parents=True)
+        (source / "gordan.toml").write_text('[package]\nname = "oldlib"\nversion = "0.1.0"\n\n[dependencies]\n')
+        (source / "gordan.lock").write_text(
+            "# Generated by Gordan. Commit this file with your project.\n"
+            'version = 1\n\n[[package]]\nname = "oldlib"\nversion = "0.1.0"\n'
+            'kind = "lib"\npath = "."\ndependencies = []\n'
+        )
+        (source / "src/lib.gd").write_text("fn oldlib_answer() -> i64 { return 42; }\n")
+        files = sorted((p for p in source.rglob("*") if p.is_file()), key=lambda p: p.parts)
+        (release / "sha256").write_text(fingerprint(files, source) + "\n")
+        self.export()
+        app = self.create("app", binary=True)
+        self.cli("add", "oldlib@0.1.0", "--registry", URL, cwd=app)
+        self.assertTrue((app / "vendor/oldlib-0.1.0/gordon.toml").is_file())
+        self.cli("check", "--locked", cwd=app)
 
 
 class ArchiveTests(unittest.TestCase):

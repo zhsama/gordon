@@ -7,12 +7,12 @@ import subprocess
 import tempfile
 import unittest
 
-from gordan.targets import host_driver
-from gordan.toolchain import find_zig
+from gordon.targets import host_driver
+from gordon.toolchain import find_zig
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
+CLI = ROOT / "bin/gordon"
 NODE = shutil.which("node")
 
 # The spans push the last u64 past the integer argument registers on all
@@ -42,12 +42,12 @@ LIBRARY = """
     }
 """
 CALLER = """
-    #include "gordan.h"
+    #include "gordon.h"
     // Zig cc can predefine NDEBUG for optimized builds.
     #undef NDEBUG
     #include <assert.h>
     int main(void) {
-        const char *(*flip)(uint64_t, int64_t, uint64_t *) = gordan_flip;
+        const char *(*flip)(uint64_t, int64_t, uint64_t *) = gordon_flip;
         uint64_t out = 17;
         assert(flip(UINT64_MAX, 1, &out) && out == 17);
         assert(flip(0, 0, NULL));
@@ -61,12 +61,12 @@ CALLER = """
 
 class UintInterop(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan uint ")))
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon uint ")))
         self.source = self.root / "main.gd"
 
     def invoke(self, *args, script=None):
         env = dict(os.environ)
-        env.setdefault("GORDAN_CC", "cc")
+        env.setdefault("GORDON_CC", "cc")
         result = subprocess.run(args, cwd=self.root, env=env, input=script, text=True,
                                 capture_output=True, timeout=180)
         self.assertEqual(result.returncode, 0, (args, result.stdout, result.stderr))
@@ -86,7 +86,7 @@ class UintInterop(unittest.TestCase):
         self.source.write_text(LIBRARY)
         self.invoke(CLI, "export", "--kind", "object", self.source, "--function", "flip", "-o", "lib")
         (self.root / "caller.c").write_text(CALLER)
-        self.invoke("cc", "-std=c11", "-Werror", "-Ilib", "caller.c", "lib/gordan.o", "-lm", "-o", "caller")
+        self.invoke("cc", "-std=c11", "-Werror", "-Ilib", "caller.c", "lib/gordon.o", "-lm", "-o", "caller")
         self.invoke(self.root / "caller")
 
     @unittest.skipUnless(NODE, "requires Node.js")
@@ -98,8 +98,8 @@ class UintInterop(unittest.TestCase):
         self.invoke(NODE, "--input-type=module", script="""
             import assert from 'node:assert/strict';
             import { readFileSync } from 'node:fs';
-            import { instantiate } from './web/gordan.mjs';
-            const { functions: f } = await instantiate(readFileSync('web/gordan.wasm'));
+            import { instantiate } from './web/gordon.mjs';
+            const { functions: f } = await instantiate(readFileSync('web/gordon.wasm'));
             const high = 1n << 63n, max = (1n << 64n) - 1n;
             for (const n of [0n, (1n << 53n) + 1n, high, max]) {
                 assert.equal(f.flip(n, 0n), n);

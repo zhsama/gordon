@@ -14,20 +14,20 @@ from unittest.mock import patch
 import zipfile
 
 import cli
-from gordan import targets, toolchain, z3
-from gordan.verify import solver
+from gordon import targets, toolchain, z3
+from gordon.verify import solver
 
 
 class ToolchainTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan zig "))).resolve()
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon zig "))).resolve()
         self.enterContext(chdir(self.root))
         self.home = self.root / "user home"
         self.cache = self.home / "toolchains"
         self.archive = self.root / "local archive"
-        self.enterContext(patch.dict(os.environ, GORDAN_HOME=str(self.home), PATH=""))
-        os.environ.pop("GORDAN_ZIG", None)
-        os.environ.pop("GORDAN_Z3", None)
+        self.enterContext(patch.dict(os.environ, GORDON_HOME=str(self.home), PATH=""))
+        os.environ.pop("GORDON_ZIG", None)
+        os.environ.pop("GORDON_Z3", None)
         self.enterContext(patch.dict(z3.WHEELS))
         solver._library.cache_clear()
         self.addCleanup(solver._library.cache_clear)
@@ -125,7 +125,7 @@ class ToolchainTests(unittest.TestCase):
         self.assertIn(b"Copyright (c) Microsoft Corporation", license.read_bytes())
         self.assertIn(b"Permission is hereby granted", license.read_bytes())
         moved = self.home.rename(self.root / "moved")
-        os.environ["GORDAN_HOME"] = str(moved)
+        os.environ["GORDON_HOME"] = str(moved)
         selected = moved / managed.relative_to(self.home)
         self.assertIn(str(selected), self.cli("list"))
         self.archive.unlink()
@@ -137,8 +137,8 @@ class ToolchainTests(unittest.TestCase):
             self.assertIs(solver.Solver(1000).z3, load.return_value)
             load.assert_called_once_with(str(selected))
         for value in ("", str(self.root / "missing")):
-            os.environ["GORDAN_Z3"] = value
-            self.assertIn("GORDAN_Z3", self.cli("path", "z3", status=1))
+            os.environ["GORDON_Z3"] = value
+            self.assertIn("GORDON_Z3", self.cli("path", "z3", status=1))
 
     @patch("os.confstr", return_value="glibc 2.34", create=True)
     def test_missing_z3_suggests_a_supported_install_without_writing(self, _libc):
@@ -148,7 +148,7 @@ class ToolchainTests(unittest.TestCase):
             targets.HOST = "aarch64-windows"
             error = self.cli("path", "z3", status=1)
             self.assertNotIn("toolchain install z3", error)
-            self.assertIn("GORDAN_Z3", error)
+            self.assertIn("GORDON_Z3", error)
         self.assertFalse(self.home.exists())
         self.probe.assert_not_called()
 
@@ -158,7 +158,7 @@ class ToolchainTests(unittest.TestCase):
         with (patch("sys.platform", "win32"),
               patch.object(solver, "find_library", side_effect=KeyError("PATH")),
               patch("ctypes.CDLL", side_effect=OSError("unavailable")) as load):
-            self.assertIn("GORDAN_Z3", self.cli("path", "z3", status=1))
+            self.assertIn("GORDON_Z3", self.cli("path", "z3", status=1))
             load.assert_called_once_with("libz3.dll")
 
     def test_z3_windows_installs_required_runtime_dlls_and_rejects_missing_ones(self):
@@ -210,14 +210,14 @@ class ToolchainTests(unittest.TestCase):
             with self.subTest(host=host), patch("os.confstr", return_value=libc, create=True):
                 targets.HOST = host
                 self.assertNotIn("toolchain install z3", self.cli("list"))
-                self.assertIn("GORDAN_Z3", self.cli("install", "z3", status=1))
+                self.assertIn("GORDON_Z3", self.cli("install", "z3", status=1))
         self.assertFalse(self.home.exists())
         self.probe.assert_not_called()
         with patch("ctypes.CDLL") as load, patch.object(solver, "find_library", return_value="system-z3"):
             load.return_value._name = "system-z3"
             self.assertEqual(self.cli("path", "z3"), "system-z3\n")
             load.assert_called_once_with("system-z3")
-            os.environ["GORDAN_Z3"] = "external-z3"
+            os.environ["GORDON_Z3"] = "external-z3"
             load.return_value._name = "external-z3"
             self.assertEqual(self.cli("path", "z3"), "external-z3\n")
             load.assert_called_with("external-z3")
@@ -231,7 +231,7 @@ class ToolchainTests(unittest.TestCase):
         self.assertIn("toolchain install zig", self.cli("path", "zig", status=1))
         os.environ["PATH"] += os.pathsep + str(external.parent)
         self.assertEqual(self.cli("path", "zig"), f"{external}\n")
-        os.environ["GORDAN_ZIG"] = "." + os.sep + local.name
+        os.environ["GORDON_ZIG"] = "." + os.sep + local.name
         self.assertEqual(toolchain.find_zig(), str(local))
         self.assertFalse(self.home.exists())
         self.probe.assert_not_called()
@@ -259,12 +259,12 @@ class ToolchainTests(unittest.TestCase):
         self.archive.unlink()
         self.assertIn("already installed", self.cli("install", "zig"))
         self.assertEqual(list(self.cache.iterdir()), [managed.parent])
-        os.environ["GORDAN_ZIG"] = external.name
+        os.environ["GORDON_ZIG"] = external.name
         self.assertEqual(self.cli("path", "zig"), f"{external}\n")
         for override in ("missing", "", str(self.root / "missing")):
-            os.environ["GORDAN_ZIG"] = override
+            os.environ["GORDON_ZIG"] = override
             self.assertIsNone(toolchain.find_zig())
-            self.assertIn("GORDAN_ZIG", self.cli("path", "zig", status=1))
+            self.assertIn("GORDON_ZIG", self.cli("path", "zig", status=1))
         self.assertEqual(self.probe.call_count, 2)
 
     def test_only_explicit_install_downloads_the_host_archive(self):
@@ -388,6 +388,34 @@ class ToolchainTests(unittest.TestCase):
             self.cli(*args, status=2)
         self.assertFalse(self.home.exists())
         self.probe.assert_not_called()
+
+    def test_default_home_ignores_legacy_gordan_cache_and_env(self):
+        fake_home = self.root / "user-home-default"
+        legacy_zig = fake_home / ".gordan/toolchains/zig-x86_64-linux-0.17.1"
+        (legacy_zig / "lib/std").mkdir(parents=True)
+        (legacy_zig / "zig").write_bytes(b"legacy-zig")
+        (legacy_zig / "zig").chmod(0o755)
+        (legacy_zig / "lib/std/std.zig").write_bytes(b"legacy-std")
+        legacy_z3 = fake_home / ".gordan/toolchains/z3-x86_64-linux-4.13.3"
+        legacy_z3.mkdir(parents=True)
+        (legacy_z3 / "libz3.so").write_bytes(b"legacy-z3")
+        (legacy_z3 / "LICENSE.txt").write_bytes(z3.LICENSE)
+
+        legacy_env = {
+            "GORDAN_HOME": str(fake_home / ".gordan"),
+            "GORDAN_ZIG": str(legacy_zig / "zig"),
+            "GORDAN_Z3": str(legacy_z3 / "libz3.so"),
+        }
+        with patch.object(Path, "home", return_value=fake_home), patch.dict(os.environ, legacy_env):
+            os.environ.pop("GORDON_HOME", None)
+            self.assertIsNone(toolchain.find_zig())
+            self.assertIsNone(toolchain.find_z3())
+            self.assertIn("not installed", self.cli("list"))
+            self.package()
+            self.cli("install", "zig", "--archive", self.archive)
+            expected = fake_home / ".gordon/toolchains/zig-x86_64-linux-0.17.1/zig"
+            self.assertEqual(toolchain.find_zig(), str(expected))
+            self.assertEqual((legacy_zig / "zig").read_bytes(), b"legacy-zig")
 
 
 if __name__ == "__main__":

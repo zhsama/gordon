@@ -14,7 +14,7 @@ from tools.check_targets import direct_linux
 
 
 ROOT = Path(__file__).resolve().parents[1]
-COMPILER = Path(os.environ.get("GORDANC", ROOT / "bin/gordanc")).resolve()
+COMPILER = Path(os.environ.get("GORDONC", ROOT / "bin/gordonc")).resolve()
 MIN = -(1 << 63)
 MAX = (1 << 63) - 1
 
@@ -41,7 +41,7 @@ def binary_results(x, y):
     return results
 
 
-@unittest.skipUnless(COMPILER.is_file(), "build bin/gordanc for native code generation tests")
+@unittest.skipUnless(COMPILER.is_file(), "build bin/gordonc for native code generation tests")
 class DifferentialTests(unittest.TestCase):
     def output(self, source):
         with tempfile.TemporaryDirectory() as directory:

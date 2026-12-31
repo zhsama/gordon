@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-CC = Path(__file__).resolve().parents[1] / "bin/gordanc"
+CC = Path(__file__).resolve().parents[1] / "bin/gordonc"
 
 
 class Patterns(unittest.TestCase):

@@ -12,13 +12,13 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin" / "gordan"
-COMPILER = ROOT / "bin" / "gordanc"
+CLI = ROOT / "bin" / "gordon"
+COMPILER = ROOT / "bin" / "gordonc"
 
 
 class LibraryExports(unittest.TestCase):
     def setUp(self):
-        directory = tempfile.TemporaryDirectory(prefix="gordan export ")
+        directory = tempfile.TemporaryDirectory(prefix="gordon export ")
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.file = self.root / "functions.gd"
@@ -26,16 +26,16 @@ class LibraryExports(unittest.TestCase):
 
     def invoke(self, *args, status=0):
         env = dict(os.environ)
-        env.setdefault("GORDAN_CC", "cc")
+        env.setdefault("GORDON_CC", "cc")
         result = subprocess.run([CLI, "export", *args, "-o", self.out], cwd=self.root, env=env,
                                 stdin=subprocess.DEVNULL, text=True, capture_output=True, timeout=45)
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
         self.assertNotIn("Traceback", result.stderr)
         return result.stdout if not status else result.stderr
 
-    def caller(self, body, artifact="gordan.c"):
+    def caller(self, body, artifact="gordon.c"):
         path = self.root / "caller.c"
-        path.write_text('#include "gordan.h"\n#include <assert.h>\n#include <string.h>\n'
+        path.write_text('#include "gordon.h"\n#include <assert.h>\n#include <string.h>\n'
                         '#include <math.h>\nint main(void) {\n' + body + '\nreturn 0;\n}\n')
         program = self.root / "consumer"
         subprocess.run(["cc", "-std=c11", "-O2", "-ffp-contract=off", "-fno-strict-aliasing", "-Werror",
@@ -52,15 +52,15 @@ class LibraryExports(unittest.TestCase):
         self.caller("""
             int64_t a[] = {INT64_MIN, 0, INT64_MAX};
             uint8_t b[] = {255, 11};
-            assert(gordan_swap(a, 3, 0, 3));
-            assert(gordan_swap(NULL, 3, 0, 2));
-            assert(gordan_swap(a, SIZE_MAX, 0, 2));
+            assert(gordon_swap(a, 3, 0, 3));
+            assert(gordon_swap(NULL, 3, 0, 2));
+            assert(gordon_swap(a, SIZE_MAX, 0, 2));
             assert(a[0] == INT64_MIN && a[1] == 0 && a[2] == INT64_MAX);
-            assert(!gordan_swap(a, 3, 2, 0));
+            assert(!gordon_swap(a, 3, 2, 0));
             assert(a[0] == INT64_MAX && a[2] == INT64_MIN);
-            assert(!gordan_increment(b, 2, 0));
+            assert(!gordon_increment(b, 2, 0));
             assert(b[0] == 0 && b[1] == 11);
-        """, "gordan.so")
+        """, "gordon.so")
 
     def test_failing_postcondition_drops_snapshots_and_preserves_host(self):
         self.file.write_text("""
@@ -82,13 +82,13 @@ class LibraryExports(unittest.TestCase):
             uint32_t data[] = {2, 3, 4};
             int64_t out = 68;
             for (int i = 0; i < 100; ++i) {
-                const char *error = gordan_update(data, 2, data + 1, 2, 9, &out);
+                const char *error = gordon_update(data, 2, data + 1, 2, 9, &out);
                 assert(error && !strcmp(error, "postcondition failed"));
                 assert(data[0] == 2 && data[1] == 3 && data[2] == 4 && out == 68);
             }
-            assert(gordan_update(data, 2, data + 1, 2, 5, NULL));
+            assert(gordon_update(data, 2, data + 1, 2, 5, NULL));
             assert(data[0] == 2 && data[1] == 3 && data[2] == 4);
-            assert(!gordan_update(data, 2, data + 1, 2, INT64_C(4294967301), &out));
+            assert(!gordon_update(data, 2, data + 1, 2, INT64_C(4294967301), &out));
             assert(data[0] == 3 && data[1] == 4 && data[2] == 5);
             assert(out == INT64_C(4294967301));
         """)
@@ -108,27 +108,27 @@ class LibraryExports(unittest.TestCase):
         self.caller(r'''
             double v = -0.0, out = 42.25;
             uint8_t truth = 9;
-            assert(!gordan_hello());
-            assert(!gordan_empty(NULL, 0, &truth) && truth == 1);
-            assert(!gordan_empty("a", 1, &truth) && truth == 0);
-            assert(gordan_maths_pick(9.5, 1, NULL, 0, "A\0B", 3, &out));
+            assert(!gordon_hello());
+            assert(!gordon_empty(NULL, 0, &truth) && truth == 1);
+            assert(!gordon_empty("a", 1, &truth) && truth == 0);
+            assert(gordon_maths_pick(9.5, 1, NULL, 0, "A\0B", 3, &out));
             assert(out == 42.25);
-            assert(!gordan_maths_pick(9.5, 8, &v, 1, "A\0B", 3, &out));
+            assert(!gordon_maths_pick(9.5, 8, &v, 1, "A\0B", 3, &out));
             assert(signbit(out) && out == 0);
-            assert(!gordan_maths_pick(9.5, 0, NULL, 0, NULL, 0, &out) && out == 9.5);
-            assert(gordan_parse("unreadable", 10, &out) && out == 9.5);
-            assert(!gordan_parse("0.25", 4, &out) && out == 0.25);
-        ''', "gordan.o")
+            assert(!gordon_maths_pick(9.5, 0, NULL, 0, NULL, 0, &out) && out == 9.5);
+            assert(gordon_parse("unreadable", 10, &out) && out == 9.5);
+            assert(!gordon_parse("0.25", 4, &out) && out == 0.25);
+        ''', "gordon.o")
 
     def test_project_and_recursive_measure(self):
         self.file.write_text((ROOT / "examples/proofs/recursion.gd").read_text())
         self.invoke(self.file, "--function", "distance", "--verify")
         self.caller("""
             int64_t out = -1;
-            assert(gordan_distance(-1, 0, &out) && out == -1);
-            assert(!gordan_distance(7, 28, &out) && out == 21);
+            assert(gordon_distance(-1, 0, &out) && out == -1);
+            assert(!gordon_distance(7, 28, &out) && out == 21);
         """)
-        header = self.out / "gordan.h"
+        header = self.out / "gordon.h"
         before = header.read_bytes()
         self.invoke(self.file, "--function", "distance", status=1)
         self.assertEqual(header.read_bytes(), before)
@@ -136,7 +136,7 @@ class LibraryExports(unittest.TestCase):
         self.invoke(ROOT / "std", "--locked", "--function", "int_midpoint", "--verify")
         self.caller("""
             int64_t out = 0;
-            assert(!gordan_int_midpoint(INT64_MIN, INT64_MAX, &out) && out == -1);
+            assert(!gordon_int_midpoint(INT64_MIN, INT64_MAX, &out) && out == -1);
         """)
 
     def test_failed_proof_never_publishes_the_bundle(self):
@@ -150,7 +150,7 @@ class LibraryExports(unittest.TestCase):
                 self.invoke(self.file, "--function", "ok", "--function", target, "--verify", status=1)
                 self.assertFalse(self.out.exists())
         self.invoke(self.file, "--function", "ok", "--verify")
-        self.assertTrue((self.out / "gordan.h").is_file())
+        self.assertTrue((self.out / "gordon.h").is_file())
 
     def test_rejects_ambiguous_symbols_host_effects_and_unsupported_values(self):
         self.file.write_text("""
@@ -185,7 +185,7 @@ Path({str(source)!r}).write_text('fn current() -> i64 {{ return 2; }}')
 subprocess.run(['cc', *sys.argv[1:]], check=True)
 """)
         driver.chmod(0o755)
-        with patch.dict(os.environ, GORDAN_CC=str(driver)):
+        with patch.dict(os.environ, GORDON_CC=str(driver)):
             message = self.invoke(project, "--function", "current", "--locked", "--verify",
                                   "--kind", "object", status=1)
         self.assertIn("source changed during build", message)
@@ -197,7 +197,7 @@ subprocess.run(['cc', *sys.argv[1:]], check=True)
             fn binary::get(x: i64) -> i64 ghost requires x > 0; { return x; }
         """)
         self.invoke(self.file, "--function", "safe", "--function", "binary::get", "--verify")
-        header = (self.out / "gordan.h").read_text()
+        header = (self.out / "gordon.h").read_text()
         self.assertIn("ghost preconditions of binary::get", header)
         self.assertNotIn("ghost preconditions of safe", header)
 
@@ -324,7 +324,7 @@ subprocess.run(['cc', *sys.argv[1:]], check=True)
         build_fail.mkdir()
         with (
             patch.object(check_targets.targets, "HOST", "x86_64-linux"),
-            patch.object(check_exports, "export", side_effect=[[b"c", b"h"], subprocess.CalledProcessError(1, ["gordan"])]),
+            patch.object(check_exports, "export", side_effect=[[b"c", b"h"], subprocess.CalledProcessError(1, ["gordon"])]),
             patch.object(check_exports, "compiler_driver", return_value=(["zig", "cc"], False)),
             patch.object(check_exports, "wine_environment", side_effect=counting_wine_environment),
         ):

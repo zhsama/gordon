@@ -6,8 +6,8 @@ import unittest
 from contextlib import chdir, redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from gordan.fmt import format_source, main
-from gordan.lex import tokens
+from gordon.fmt import format_source, main
+from gordon.lex import tokens
 
 
 class LexerTests(unittest.TestCase):
@@ -366,7 +366,7 @@ class FormatCommandTests(unittest.TestCase):
 
     def test_stdin_and_check_are_distinct(self):
         def invoke(source, *args):
-            return subprocess.run([sys.executable, "-m", "gordan.fmt", *args],
+            return subprocess.run([sys.executable, "-m", "gordon.fmt", *args],
                                   input=source, capture_output=True)
 
         source = b"fn main(){return;}"
@@ -398,7 +398,7 @@ class FormatCommandTests(unittest.TestCase):
 
     def test_package_scope_and_check(self):
         with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
-            Path("gordan.toml").write_text('[package]\nname="app"\nversion="0.1.0"\n'
+            Path("gordon.toml").write_text('[package]\nname="app"\nversion="0.1.0"\n'
                                            '[dependencies]\nlib={path="lib"}\n')
             files = ["src/main.gd", "src/nested/a.gd", "tests/test.gd", "benches/bench.gd"]
             for name in files + ["lib/src/lib.gd"]:
@@ -412,4 +412,4 @@ class FormatCommandTests(unittest.TestCase):
             self.assertEqual(self.command(".", files[0]), (0, "", ""))
             self.assertEqual(self.command("--check"), (0, "", ""))
             self.assertEqual(Path("lib/src/lib.gd").read_bytes(), b"fn x(){}")
-            self.assertFalse(Path("gordan.lock").exists())
+            self.assertFalse(Path("gordon.lock").exists())

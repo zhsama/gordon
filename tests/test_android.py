@@ -13,12 +13,12 @@ import unittest
 from unittest.mock import patch
 
 from check_targets import add_runner_options, runner_for
-from gordan import targets
-from gordan.binary import check_android_library, check_format
+from gordon import targets
+from gordon.binary import check_android_library, check_format
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
-BUILT = CLI.is_file() and (ROOT / "bin/gordanc").is_file()
+CLI = ROOT / "bin/gordon"
+BUILT = CLI.is_file() and (ROOT / "bin/gordonc").is_file()
 DRIVERS = targets.ANDROID_ENV
 TARGETS = ("x86_64-linux-android", "aarch64-linux-android", "armv7-linux-androideabi", "i686-linux-android")
 
@@ -26,7 +26,7 @@ TARGETS = ("x86_64-linux-android", "aarch64-linux-android", "armv7-linux-android
 class AndroidTests(unittest.TestCase):
     def setUp(self):
         self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="android test "))).resolve()
-        self.enterContext(patch.dict(os.environ, GORDAN_ZIG="missing", GORDAN_CC="missing", GORDAN_CLANG="missing"))
+        self.enterContext(patch.dict(os.environ, GORDON_ZIG="missing", GORDON_CC="missing", GORDON_CLANG="missing"))
         for key in DRIVERS:
             os.environ.pop(key, None)
 
@@ -66,10 +66,10 @@ class AndroidTests(unittest.TestCase):
             os.environ["ANDROID_NDK_ROOT"] = "stale"
             with targets.absolute_drivers(), chdir(member):
                 self.assertEqual(targets.android_driver(), [str(clang), f"--sysroot={tools / 'sysroot'}"])
-            os.environ["GORDAN_ANDROID_CLANG"] = "absent"
-            with self.assertRaisesRegex(ValueError, "GORDAN_ANDROID_CLANG"):
+            os.environ["GORDON_ANDROID_CLANG"] = "absent"
+            with self.assertRaisesRegex(ValueError, "GORDON_ANDROID_CLANG"):
                 targets.android_driver()
-            os.environ["GORDAN_ANDROID_CLANG"] = str(clang.relative_to(self.work))
+            os.environ["GORDON_ANDROID_CLANG"] = str(clang.relative_to(self.work))
             with targets.absolute_drivers(), chdir(member):
                 self.assertEqual(targets.android_driver(), [str(clang)])
 
@@ -97,7 +97,7 @@ class AndroidTests(unittest.TestCase):
         driver = self.work / "wrong clang"
         driver.write_text('#!/bin/sh\nwhile [ "$1" != "-o" ]; do shift; done\ncp "$HOST_IMAGE" "$2"\n')
         driver.chmod(0o755)
-        os.environ.update(GORDAN_ANDROID_CLANG=str(driver), HOST_IMAGE=str(CLI))
+        os.environ.update(GORDON_ANDROID_CLANG=str(driver), HOST_IMAGE=str(CLI))
         program = self.work / "main.gd"
         program.write_text("fn main() {} fn id(x:i64) -> i64 { return x; }")
         output = self.work / "app"
@@ -114,7 +114,7 @@ class AndroidTests(unittest.TestCase):
 class NdkTests(unittest.TestCase):
     def setUp(self):
         self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="ndk link "))).resolve()
-        self.enterContext(patch.dict(os.environ, GORDAN_ZIG="missing", GORDAN_CC="missing", GORDAN_CLANG="missing"))
+        self.enterContext(patch.dict(os.environ, GORDON_ZIG="missing", GORDON_CC="missing", GORDON_CLANG="missing"))
         self.enterContext(targets.absolute_drivers())
 
     def cli(self, *args):
@@ -157,18 +157,18 @@ class NdkTests(unittest.TestCase):
         (self.work / "lib.gd").write_text("fn pick(x:f64, a:vecf, i:i64) -> f64 { return x * a[i] - 1.0; }")
         caller = self.work / "caller.c"
         caller.write_text("""
-#include "gordan.h"
+#include "gordon.h"
 #if !defined(__BIONIC__) || __ANDROID_API__ != 21 || defined(__ARM_PCS_VFP)
 #error unexpected Android target
 #endif
 int main(void) {
     double a[] = {1.0 - 0x1p-27}, out;
-    return gordan_pick(1.0 + 0x1p-27, a, 1, 0, &out) || out != 0.0;
+    return gordon_pick(1.0 + 0x1p-27, a, 1, 0, &out) || out != 0.0;
 }
 """)
         for target in TARGETS:
             driver, _ = targets.compiler_driver(target, "c")
-            for kind, name in (("object", "gordan.o"), ("shared", "gordan.so")):
+            for kind, name in (("object", "gordon.o"), ("shared", "gordon.so")):
                 with self.subTest(target=target, kind=kind):
                     bundle = self.work / f"{target}-{kind}"
                     self.cli("export", "lib.gd", "--function", "pick", "--target", target, "--kind", kind,
@@ -178,7 +178,7 @@ int main(void) {
                                     caller, bundle / name, "-lm", "-o", app], check=True, timeout=120)
                     check_format(app, target)
                     if kind == "shared":
-                        self.assertIn(b"gordan.so\0", app.read_bytes())
+                        self.assertIn(b"gordon.so\0", app.read_bytes())
                         self.assertNotIn(os.fsencode(bundle), app.read_bytes())
 
     def test_loader_api_alignment_and_softfp_are_checked_on_real_images(self):

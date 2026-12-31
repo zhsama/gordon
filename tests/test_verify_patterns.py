@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 
-CLI = Path(__file__).resolve().parents[1] / "bin/gordan"
+CLI = Path(__file__).resolve().parents[1] / "bin/gordon"
 
 
 class PatternProofs(unittest.TestCase):

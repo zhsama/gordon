@@ -8,17 +8,17 @@ import subprocess
 import tempfile
 import unittest
 
-from gordan.targets import HOST, NATIVE
+from gordon.targets import HOST, NATIVE
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
-CC = Path(os.environ.get("GORDANC", ROOT / "bin/gordanc")).resolve()
+CLI = ROOT / "bin/gordon"
+CC = Path(os.environ.get("GORDONC", ROOT / "bin/gordonc")).resolve()
 
 
 class ParallelRanges(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan parallel ")))
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon parallel ")))
         self.source = self.root / "work.gd"
         self.out = self.root / "program"
 

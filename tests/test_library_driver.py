@@ -8,11 +8,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from gordan.library import build_library
-from gordan.targets import HOST, TARGETS, WASI
-from gordan.toolchain import find_zig
+from gordon.library import build_library
+from gordon.targets import HOST, TARGETS, WASI
+from gordon.toolchain import find_zig
 
-CC = shutil.which(os.environ.get("GORDAN_CC", "cc"))
+CC = shutil.which(os.environ.get("GORDON_CC", "cc"))
 ZIG = find_zig()
 
 SOURCE = """
@@ -21,7 +21,7 @@ SOURCE = """
 
 static _Thread_local jmp_buf escape;
 
-#if defined(_WIN32) && defined(GORDAN_SHARED)
+#if defined(_WIN32) && defined(GORDON_SHARED)
 __declspec(dllexport)
 #endif
 double probe(double x, double y, double z) {
@@ -32,7 +32,7 @@ double probe(double x, double y, double z) {
 """
 
 CALLER = """
-#if defined(_WIN32) && defined(GORDAN_SHARED)
+#if defined(_WIN32) && defined(GORDON_SHARED)
 __declspec(dllimport)
 #endif
 double probe(double, double, double);
@@ -47,15 +47,15 @@ int main(void) {
 
 class LibraryDriverTests(unittest.TestCase):
     def setUp(self):
-        self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan, library ")))
-        self.source = self.work / "gordan.c"
+        self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon, library ")))
+        self.source = self.work / "gordon.c"
         self.source.write_text(SOURCE)
         self.caller = self.work / "caller.c"
         self.caller.write_text(CALLER)
 
     @unittest.skipUnless(CC and HOST in TARGETS, "requires a host C compiler")
     def test_host_caller_runs_after_relocating_the_export(self):
-        self.enterContext(patch.dict(os.environ, GORDAN_CC=CC, GORDAN_ZIG="missing"))
+        self.enterContext(patch.dict(os.environ, GORDON_CC=CC, GORDON_ZIG="missing"))
         for kind in ("object", "shared"):
             with self.subTest(kind=kind):
                 stage = self.work / kind
@@ -67,7 +67,7 @@ class LibraryDriverTests(unittest.TestCase):
                     if HOST.endswith("-linux"):
                         subprocess.run([CC, "-shared", library, "-lm", "-o", stage / "embedded.so"], check=True)
                 elif HOST.endswith("-windows"):
-                    flags = ["-DGORDAN_SHARED", stage / "gordan.lib"]
+                    flags = ["-DGORDON_SHARED", stage / "gordon.lib"]
                 elif HOST.endswith("-macos"):
                     flags = [library, "-Wl,-rpath,@loader_path"]
                 else:
@@ -78,7 +78,7 @@ class LibraryDriverTests(unittest.TestCase):
 
     @unittest.skipUnless(ZIG, "requires Zig")
     def test_zig_import_library_and_darwin_install_name(self):
-        self.enterContext(patch.dict(os.environ, GORDAN_ZIG=ZIG, GORDAN_CC=""))
+        self.enterContext(patch.dict(os.environ, GORDON_ZIG=ZIG, GORDON_CC=""))
         for target in ("x86_64-windows", "aarch64-macos"):
             with self.subTest(target=target):
                 stage = self.work / target
@@ -86,13 +86,13 @@ class LibraryDriverTests(unittest.TestCase):
                 library = build_library(self.source, stage, target, "shared")
                 windows = target.endswith("-windows")
                 app = stage / ("app" + TARGETS[target].suffix)
-                subprocess.run([ZIG, "cc", "-target", TARGETS[target].triple, "-s", "-DGORDAN_SHARED",
-                                self.caller, stage / "gordan.lib" if windows else library, "-o", app],
+                subprocess.run([ZIG, "cc", "-target", TARGETS[target].triple, "-s", "-DGORDON_SHARED",
+                                self.caller, stage / "gordon.lib" if windows else library, "-o", app],
                                check=True, timeout=300)
-                self.assertIn(b"gordan.dll\0" if windows else b"@rpath/gordan.dylib\0", app.read_bytes())
+                self.assertIn(b"gordon.dll\0" if windows else b"@rpath/gordon.dylib\0", app.read_bytes())
 
     def test_unsupported_targets_explain_the_required_abi(self):
-        with patch.dict(os.environ, GORDAN_ZIG="missing", GORDAN_CC=""):
+        with patch.dict(os.environ, GORDON_ZIG="missing", GORDON_CC=""):
             for kind in ("object", "shared"):
                 with self.assertRaisesRegex(ValueError, "longjmp"):
                     build_library(self.source, self.work, WASI, kind)

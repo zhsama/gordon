@@ -8,13 +8,13 @@ import tempfile
 import unittest
 
 BIN = Path(__file__).resolve().parents[1] / "bin"
-CLI = BIN / "gordan"
+CLI = BIN / "gordon"
 
 
-@unittest.skipUnless(CLI.is_file() and (BIN / "gordanc").is_file(), "native toolchain has not been built")
+@unittest.skipUnless(CLI.is_file() and (BIN / "gordonc").is_file(), "native toolchain has not been built")
 class LintTests(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix="gordan lint ")
+        temp = tempfile.TemporaryDirectory(prefix="gordon lint ")
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
 
@@ -182,10 +182,10 @@ fn sample(ok: bool, param: i64) {
         self.assertIn("input", warnings[-1]["message"])
 
     def workspace(self):
-        self.source('[workspace]\nmembers=["lib","app"]\n', "gordan.toml")
-        self.source('[package]\nname="number"\nversion="0.1.0"\n', "lib/gordan.toml")
+        self.source('[workspace]\nmembers=["lib","app"]\n', "gordon.toml")
+        self.source('[package]\nname="number"\nversion="0.1.0"\n', "lib/gordon.toml")
         self.source('[package]\nname="client"\nversion="0.1.0"\n'
-                    '[dependencies]\nnumber={path="../lib"}\n', "app/gordan.toml")
+                    '[dependencies]\nnumber={path="../lib"}\n', "app/gordon.toml")
         lib = self.source('fn answer() -> i64 { argc(); return 42; }', "lib/src/lib.gd")
         app = self.source('fn main() { var n = answer(); n = n; }', "app/src/main.gd")
         self.source('fn test_unused() { argc(); }', "app/tests/more.gd")
@@ -199,7 +199,7 @@ fn sample(ok: bool, param: i64) {
         self.assertEqual(self.warnings("--package=client", "--package=number"), result)
         self.assertEqual(self.warnings("app"), result[1:])
         self.assertEqual(self.warnings(cwd=app.parent), result[1:])
-        self.assertEqual(list(self.root.rglob("gordan.lock")), [])
+        self.assertEqual(list(self.root.rglob("gordon.lock")), [])
         self.assertEqual(list(self.root.rglob("target")), [])
         self.assertIn("--workspace", self.cli("lint", "--json", status=1).stderr)
         self.cli("lint", "--workspace", app, status=2)
@@ -209,9 +209,9 @@ fn sample(ok: bool, param: i64) {
     def test_locked_checks_dependency_contents_and_never_updates_locks(self):
         lib, app = self.workspace()
         self.assertIn("missing", self.cli("lint", "app", "--locked", status=1).stderr)
-        self.assertFalse((self.root / "app/gordan.lock").exists())
+        self.assertFalse((self.root / "app/gordon.lock").exists())
         self.cli("lock", "--workspace")
-        lock = self.root / "app/gordan.lock"
+        lock = self.root / "app/gordon.lock"
         original = lock.read_bytes()
         self.assertEqual(len(self.warnings("--locked", "--workspace")), 2)
         lib.write_text("fn answer() -> i64 { return 23; }")
@@ -229,11 +229,11 @@ fn sample(ok: bool, param: i64) {
         source = self.source("fn f() {}")
         compiler = self.source("#!/bin/sh\nexit 23\n", "custom")
         compiler.chmod(0o755)
-        failed = self.cli("lint", "--json", source, GORDANC="./custom", status=23)
+        failed = self.cli("lint", "--json", source, GORDONC="./custom", status=23)
         self.assertEqual(failed.stdout, "")
         compiler.write_text("""#!/bin/sh
 echo '{"version":2,"functions":[]}'
 """)
-        result = self.cli("lint", "--json", source, GORDANC="./custom", status=1)
+        result = self.cli("lint", "--json", source, GORDONC="./custom", status=1)
         self.assertIn("compiler IR", result.stderr)
         self.assertEqual(result.stdout, "")

@@ -162,7 +162,7 @@ fn unfinished() { target('''
         self.stop()
         self.assertFalse(new.exists())
         self.assertEqual(main.read_text(), "fn main() {}")
-        self.assertFalse((app / "gordan.lock").exists())
+        self.assertFalse((app / "gordon.lock").exists())
 
     def test_workspace_path_dependencies_use_each_callers_own_graph(self):
         app, lib = self.package_with_library()
@@ -170,18 +170,18 @@ fn unfinished() { target('''
         dep.write_text("fn answer() {}")
         mid = self.root / "mid"
         (mid / "src").mkdir(parents=True)
-        (mid / "gordan.toml").write_text(
+        (mid / "gordon.toml").write_text(
             '[package]\nname="mid"\nversion="0.1.0"\n[dependencies]\nlib={path="../lib"}\n')
-        (app / "gordan.toml").write_text(
+        (app / "gordon.toml").write_text(
             '[package]\nname="app"\nversion="0.1.0"\n[dependencies]\nmid={path="../mid"}\n')
         bridge = mid / "src/lib.gd"
         bridge.write_text("fn forward() { answer(); supplied(); }")
         main.write_text("fn main() { forward(); answer(); }\nfn supplied() {}")
         other = self.root / "other"
         (other / "src").mkdir(parents=True)
-        (other / "gordan.toml").write_text('[package]\nname="other"\nversion="0.1.0"\n')
+        (other / "gordon.toml").write_text('[package]\nname="other"\nversion="0.1.0"\n')
         (other / "src/main.gd").write_text("fn answer() {} fn main() { answer(); }")
-        (self.root / "gordan.toml").write_text('[workspace]\nmembers=["app", "other"]\n')
+        (self.root / "gordon.toml").write_text('[workspace]\nmembers=["app", "other"]\n')
         suites = [mid / "tests/use.gd", mid / "benches/use.gd", app / "tests/use.gd"]
         for path in suites:
             path.parent.mkdir()

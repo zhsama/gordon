@@ -24,7 +24,7 @@ BINUTILS = (sys.platform == "linux" and platform.machine() == "x86_64"
 
 class X86SnapshotTests(unittest.TestCase):
     def setUp(self):
-        self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan x86 ")))
+        self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon x86 ")))
         self.runtime = self.work / "runtime 源码"
         shutil.copytree(x86.HERE, self.runtime, ignore=shutil.ignore_patterns("__pycache__"))
         self.output = self.work / "runtime 输出.gd"

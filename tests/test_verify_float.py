@@ -1,4 +1,4 @@
-"""Cross-check binary64 proofs, runtime traps and replay against native Gordan."""
+"""Cross-check binary64 proofs, runtime traps and replay against native Gordon."""
 
 import json
 from pathlib import Path
@@ -7,11 +7,11 @@ import subprocess
 import tempfile
 import unittest
 
-from gordan.verify import VerificationError, verify
-from gordan.verify.solver import Solver
+from gordon.verify import VerificationError, verify
+from gordon.verify.solver import Solver
 
 
-CLI = Path(__file__).resolve().parents[1] / "bin/gordan"
+CLI = Path(__file__).resolve().parents[1] / "bin/gordon"
 
 
 class FloatProofs(unittest.TestCase):

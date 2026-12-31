@@ -1,4 +1,4 @@
-"""Black-box stdio sessions through the same CLI dispatcher used by gordan lsp."""
+"""Black-box stdio sessions through the same CLI dispatcher used by gordon lsp."""
 
 import json
 import os
@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-COMPILER = Path(os.environ.get("GORDANC", ROOT / "bin/gordanc")).resolve()
+COMPILER = Path(os.environ.get("GORDONC", ROOT / "bin/gordonc")).resolve()
 CHECKER = r'''
 import sys
 from pathlib import Path
@@ -46,7 +46,7 @@ def span(line, start, end):
 
 class LspSession(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix="gordan lsp 测试 ")
+        temp = tempfile.TemporaryDirectory(prefix="gordon lsp 测试 ")
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.file = self.root / "with #colon:.gd"
@@ -62,10 +62,10 @@ class LspSession(unittest.TestCase):
     def start(self, *, initialize=True, native=False):
         command = [sys.executable, str(ROOT / "tools/cli.py"), "lsp"]
         env = os.environ.copy()
-        if native and "GORDANC" not in env and (ROOT / "bin/gordan").is_file():
-            command = [str(ROOT / "bin/gordan"), "lsp"]
+        if native and "GORDONC" not in env and (ROOT / "bin/gordon").is_file():
+            command = [str(ROOT / "bin/gordon"), "lsp"]
         else:
-            env["GORDANC"] = str(COMPILER if native else self.compiler)
+            env["GORDONC"] = str(COMPILER if native else self.compiler)
         self.first_response = True
         self.proc = subprocess.Popen(
             command, cwd=self.root, env=env, stdin=subprocess.PIPE,
@@ -73,7 +73,7 @@ class LspSession(unittest.TestCase):
         )
         self.addCleanup(self.close_process)
         if initialize:
-            self.initialize()
+            self.assertEqual(self.initialize()["serverInfo"], {"name": "Gordon"})
 
     def initialize(self, **params):
         capabilities = {"textDocument": {"documentSymbol": {"hierarchicalDocumentSymbolSupport": True}}}
@@ -144,7 +144,7 @@ class LspSession(unittest.TestCase):
             self.pending.append(self.receive())
 
     def open(self, text, uri=None):
-        doc = {"uri": uri or self.uri, "languageId": "gordan", "text": text, "version": 1}
+        doc = {"uri": uri or self.uri, "languageId": "gordon", "text": text, "version": 1}
         self.send("textDocument/didOpen", {"textDocument": doc})
 
     def change(self, version, *changes, uri=None):
@@ -170,13 +170,13 @@ class LspSession(unittest.TestCase):
             manifest = '[package]\nname = "' + directory.name + '"\nversion = "0.1.0"\n'
             if directory == app:
                 manifest += '[dependencies]\nlib = { path = "../lib" }\n'
-            (directory / "gordan.toml").write_text(manifest)
+            (directory / "gordon.toml").write_text(manifest)
         return app, lib
 
 
 class LspTests(LspSession):
     def test_local_file_uris_preserve_drive_and_escaped_filename(self):
-        from gordan.lsp_document import file_path
+        from gordon.lsp_document import file_path
 
         source = (self.root / "with #100%3A.gd").resolve()
         uri = source.as_uri()
@@ -195,7 +195,7 @@ class LspTests(LspSession):
         self.assertEqual(self.receive()["error"]["code"], -32700)
         self.write_body(b'{"id":1}')
         self.assertEqual(self.receive()["error"]["code"], -32600)
-        self.initialize()
+        self.assertEqual(self.initialize()["serverInfo"], {"name": "Gordon"})
         self.call("initialize", {}, error=-32600)
         self.send("unknownNotification", {})
         self.call("unknownRequest", {}, error=-32601)
@@ -319,7 +319,7 @@ class LspTests(LspSession):
         edits = self.feature("rename", pos(0, 13), newName="execute")["changes"]
         self.assertEqual(set(edits), {self.uri, test.as_uri(), dep.as_uri()})
         self.assertEqual(edits[self.uri], [{"range": span(0, 12, 15), "newText": "execute"}])
-        self.assertFalse((app / "gordan.lock").exists())
+        self.assertFalse((app / "gordon.lock").exists())
         self.assertEqual(dep.read_text(), "fn call() { missing(); }")
         self.stop()
 
@@ -445,17 +445,17 @@ fn f(input: str) {
         self.assertEqual(draw["location"], {"uri": dep.as_uri(), "range": span(0, 27, 36)})
         self.assertEqual(self.call("workspace/symbol", {"query": "Point"}), [])
         self.call("workspace/symbol", {"query": None}, error=-32602)
-        self.assertFalse((app / "gordan.lock").exists())
+        self.assertFalse((app / "gordon.lock").exists())
         self.stop()
 
     def test_workspace_symbol_virtual_members_and_folder_changes(self):
         app, lib = self.package_with_library()
         (app / "src/main.gd").write_text("fn same() {}")
         (lib / "src/lib.gd").write_text("fn same() {}")
-        (self.root / "gordan.toml").write_text('[workspace]\nmembers = ["lib", "app"]\n')
+        (self.root / "gordon.toml").write_text('[workspace]\nmembers = ["lib", "app"]\n')
         hidden = self.root / "other"
         (hidden / "src").mkdir(parents=True)
-        (hidden / "gordan.toml").write_text('[package]\nname="other"\nversion="0.1.0"\n')
+        (hidden / "gordon.toml").write_text('[package]\nname="other"\nversion="0.1.0"\n')
         (hidden / "src/lib.gd").write_text("fn unrelated() {}")
         self.start(initialize=False)
         folder = {"uri": self.root.as_uri(), "name": "root"}
@@ -484,7 +484,7 @@ fn f(input: str) {
         self.open("fn standalone() {}")
         self.open("fn edited() {}", main.as_uri())
         self.assertEqual(names(), ["edited", "helper", "standalone"])
-        (app / "gordan.toml").write_text("[invalid")
+        (app / "gordon.toml").write_text("[invalid")
         self.change(2, {"text": "fn updated() {}"}, uri=main.as_uri())
         self.assertEqual(names(), ["standalone", "updated"])
         self.send("textDocument/didClose", {"textDocument": {"uri": main.as_uri()}})
@@ -578,7 +578,7 @@ fn main() {
 
     def test_cross_file_enum_patterns_and_unsaved_payload_types(self):
         self.start(native=COMPILER.is_file())
-        (self.root / "gordan.toml").write_text('[package]\nname="app"\nversion="0.1.0"\n')
+        (self.root / "gordon.toml").write_text('[package]\nname="app"\nversion="0.1.0"\n')
         main, types = self.root / "src/main.gd", self.root / "src/types.gd"
         main.parent.mkdir()
         main.write_text("")
@@ -649,7 +649,7 @@ fn main() {
         self.assertEqual(self.feature("documentSymbol")[0]["name"], "ok")
         self.stop()
 
-    @unittest.skipUnless(COMPILER.is_file(), "requires gordanc")
+    @unittest.skipUnless(COMPILER.is_file(), "requires gordonc")
     def test_native_cli_compiler(self):
         self.start(native=True)
         self.open('fn f() { print("🪐"); missing(); }')
@@ -659,10 +659,10 @@ fn main() {
         self.assertEqual(self.diagnostics()["diagnostics"], [])
         self.stop()
 
-    @unittest.skipUnless(COMPILER.is_file(), "requires gordanc")
+    @unittest.skipUnless(COMPILER.is_file(), "requires gordonc")
     def test_compiler_checks_unsaved_files_with_the_same_basename(self):
         self.start(native=True)
-        (self.root / "gordan.toml").write_text('[package]\nname="app"\nversion="0.1.0"\n')
+        (self.root / "gordon.toml").write_text('[package]\nname="app"\nversion="0.1.0"\n')
         main = self.root / "src/main.gd"
         other = self.root / "src/nested/main.gd"
         other.parent.mkdir(parents=True)
@@ -677,4 +677,23 @@ fn main() {
         self.assertEqual(self.feature("definition", pos(0, 26))["uri"], other.as_uri())
         self.send("textDocument/didClose", {"textDocument": {"uri": other.as_uri()}})
         self.assertIn("i64", self.diagnostics()["diagnostics"][0]["message"])
+        self.stop()
+
+    def test_legacy_manifest_watch_refresh_and_no_legacy_config_fallback(self):
+        self.start(native=COMPILER.is_file())
+        legacy_dir = self.root / "legacy"
+        main = legacy_dir / "src/main.gd"
+        main.parent.mkdir(parents=True)
+        (legacy_dir / "gordan.toml").write_text("[invalid\n")
+        main.write_text("fn main() { var x = 1; x = x; }\n")
+        self.uri = main.as_uri()
+        self.open(main.read_text())
+        initial = self.diagnostics()["diagnostics"]
+        self.assertEqual(len(initial), 1)
+        # Legacy configuration section must not silently configure Gordon LSP.
+        self.send("workspace/didChangeConfiguration", {"settings": {"gordan": {"lint": "unused"}}})
+        (legacy_dir / "gordan.toml").unlink()
+        (legacy_dir / "gordon.toml").write_text('[package]\nname = "legacy"\nversion = "0.1.0"\n')
+        self.send("workspace/didChangeWatchedFiles", {"changes": []})
+        self.assertEqual(self.diagnostics()["diagnostics"], [])
         self.stop()

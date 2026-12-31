@@ -9,14 +9,14 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
-CC = ROOT / "bin/gordanc"
+CLI = ROOT / "bin/gordon"
+CC = ROOT / "bin/gordonc"
 
 
 @unittest.skipUnless(CC.is_file(), "build the Linux toolchain first")
 class BackendPlugin(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan plugin ")))
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon plugin ")))
         self.path = self.root / "custom generator"
         self.main = self.root / "main.gd"
         self.main.write_text("fn select_answer() -> i64 { return 23; } fn main() -> i64 { return 42; }")
@@ -29,7 +29,7 @@ from pathlib import Path
 import json, os, sys
 protocol, target, kind, entry = sys.argv[1:5]
 tree, base, out = map(Path, sys.argv[5:])
-assert protocol == "--gordan-backend-v1" and tree.is_absolute() and base.is_file()
+assert protocol == "--gordon-backend-v1" and tree.is_absolute() and base.is_file()
 assert out.is_absolute() and not out.exists()
 ir = json.loads(tree.read_bytes())
 assert ir['version'] == 1
@@ -39,7 +39,7 @@ assert ir['version'] == 1
 
     def cli(self, *args, status=0, **env):
         result = subprocess.run([CLI, *args], capture_output=True, cwd=self.root, timeout=30,
-                                env={**os.environ, "GORDANC": str(CC), **env})
+                                env={**os.environ, "GORDONC": str(CC), **env})
         self.assertEqual(result.returncode, status, result.stderr)
         self.assertNotIn(b"Traceback", result.stderr)
         return result
@@ -51,7 +51,7 @@ expr = decl['body'][0]['value']
 assert expr['kind'] == 'int'
 out.write_text('int main(void) {return %d;}' % (expr['value'] + 1))""")
         self.cli("build", *self.plugin, "--backend", "c", "--entry", "select_answer", self.main,
-                 "-o", self.exe, GORDAN_CC=shutil.which("cc"))
+                 "-o", self.exe, GORDON_CC=shutil.which("cc"))
         run = subprocess.run([self.exe], timeout=5)
         self.assertEqual(run.returncode, 24)
 
@@ -66,8 +66,8 @@ out.write_text('int main(void) {return %d;}' % (expr['value'] + 1))""")
                 self.driver(f"""assert kind == {kind!r} and target == {name!r}
 out.write_bytes(base.read_bytes())""")
                 args = ["--target", name, "--backend", "native", self.main]
-                self.cli("build", *args, "-o", "base", GORDAN_ZIG="missing")
-                self.cli("build", *args, *self.plugin, "-o", self.exe, GORDAN_ZIG="missing")
+                self.cli("build", *args, "-o", "base", GORDON_ZIG="missing")
+                self.cli("build", *args, *self.plugin, "-o", self.exe, GORDON_ZIG="missing")
                 self.assertEqual(self.exe.read_bytes(), (self.root / "base").read_bytes())
                 if kind != "wasm":
                     self.assertTrue(os.access(self.exe, os.X_OK))
@@ -77,7 +77,7 @@ out.write_bytes(base.read_bytes())""")
 out.write_bytes(base.read_bytes() + os.environ['EXTRA'].encode())""")
         self.cli("init", "--name", "demo")
         self.cli("build", "--emit-llvm")
-        normal = self.root / "target/gordan/demo.ll"
+        normal = self.root / "target/gordon/demo.ll"
         other = normal.with_name("demo.plugin.ll")
         original = normal.read_bytes()
         for marker in ("; first", "; second"):
@@ -116,11 +116,11 @@ out.write_bytes(base.read_bytes() + os.environ['EXTRA'].encode())""")
         self.assertFalse((self.root / "invoked").exists())
         self.assertEqual(self.path.read_bytes(), script)
 
-    def test_gordan_llvm_instrumentation_for_output_and_execution(self):
+    def test_gordon_llvm_instrumentation_for_output_and_execution(self):
         self.cli("build", ROOT / "examples/backends/calls.gd", "-o", self.path)
         self.main.write_text("fn f(n: i64) -> i64 { return n + 1; } fn main() { println(f(f(40))); }")
         self.cli("build", *self.plugin, "--emit-llvm", self.main, "-o", "profile.ll")
-        if not (os.environ.get("GORDAN_CLANG") or shutil.which("clang-19") or shutil.which("clang")):
+        if not (os.environ.get("GORDON_CLANG") or shutil.which("clang-19") or shutil.which("clang")):
             self.skipTest("requires Clang to execute instrumented output")
         self.cli("link", "profile.ll", "-o", self.exe)
         self.cli("build", *self.plugin, "--backend", "llvm", self.main, "-o", "single")

@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CC = ROOT / "bin/gordanc"
+CC = ROOT / "bin/gordonc"
 MASK = 0xffffffff
 
 

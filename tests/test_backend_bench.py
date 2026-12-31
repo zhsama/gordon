@@ -34,11 +34,11 @@ else:
 '''
 
 
-@unittest.skipUnless(backends.GORDAN.is_file() and shutil.which("readelf") and shutil.which("strip"),
+@unittest.skipUnless(backends.GORDON.is_file() and shutil.which("readelf") and shutil.which("strip"),
                      "requires the Linux release launcher and binutils")
 class BackendBenchmark(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="gordan backend ")
+        tmp = tempfile.TemporaryDirectory(prefix="gordon backend ")
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.output = self.root / "result.json"
@@ -47,15 +47,15 @@ class BackendBenchmark(unittest.TestCase):
         self.zig.chmod(0o755)
 
     def invoke(self, version=backends.ZIG_VERSION):
-        env = dict(os.environ, TEST_ZIG_VERSION=version, GORDAN_CC="unwanted-cc", GORDAN_CLANG="unwanted-clang",
-                   GORDANC="unwanted-compiler", GORDAN_ZIG="unwanted-zig")
+        env = dict(os.environ, TEST_ZIG_VERSION=version, GORDON_CC="unwanted-cc", GORDON_CLANG="unwanted-clang",
+                   GORDONC="unwanted-compiler", GORDON_ZIG="unwanted-zig")
         env.pop("ZIG_GLOBAL_CACHE_DIR", None)
         return subprocess.run([sys.executable, backends.__file__, "--workloads", "echo", "--zig", self.zig,
                                "--builds", "2", "--warmups", "1", "--runs", "3", "--output", self.output],
                               cwd=self.root, capture_output=True, text=True, env=env, timeout=30)
 
     def fixture(self, source):
-        subprocess.run([backends.GORDAN.with_name("gordanc"), source, "-o", self.root / "fixture"],
+        subprocess.run([backends.GORDON.with_name("gordonc"), source, "-o", self.root / "fixture"],
                        check=True, timeout=5)
 
     def test_both_translations_use_one_driver_and_exclude_preflight_from_medians(self):

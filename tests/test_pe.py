@@ -9,18 +9,18 @@ import tempfile
 import unittest
 
 from tools.check_targets import wine_environment
-from tools.gordan.binary import check_format
+from tools.gordon.binary import check_format
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CC = Path(os.environ.get("GORDANC", ROOT / "bin/gordanc")).resolve()
+CC = Path(os.environ.get("GORDONC", ROOT / "bin/gordonc")).resolve()
 TARGETS = {"x86_64": "--emit-x86_64-pe", "aarch64": "--emit-arm64-pe"}
 
 
-@unittest.skipUnless(CC.is_file(), "build bin/gordanc first")
+@unittest.skipUnless(CC.is_file(), "build bin/gordonc first")
 class WindowsImages(unittest.TestCase):
     def setUp(self):
-        self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan pe ")))
+        self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon pe ")))
 
     def build(self, arch, source):
         src = self.work / "input.gd"
@@ -119,8 +119,8 @@ class WindowsImages(unittest.TestCase):
                 size = self.check_tables(arch, exe)
                 if arch == "aarch64":
                     self.assertGreater(size, 1 << 20)
-                runner = (shutil.which(os.environ.get("GORDAN_WINE", "wine64")) if arch == "x86_64"
-                          else shutil.which(os.environ.get("GORDAN_WINE_ARM64", "wine-arm64")))
+                runner = (shutil.which(os.environ.get("GORDON_WINE", "wine64")) if arch == "x86_64"
+                          else shutil.which(os.environ.get("GORDON_WINE_ARM64", "wine-arm64")))
                 if not runner:
                     continue
                 work = self.work / arch

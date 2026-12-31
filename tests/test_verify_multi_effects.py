@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
-from gordan.verify import VerificationError, verify
+from gordon.verify import VerificationError, verify
 
 
 BIN = Path(__file__).resolve().parents[1] / "bin"
@@ -21,14 +21,14 @@ class MultiEffects(unittest.TestCase):
 
     def ir(self, source):
         self.source.write_text(source)
-        result = subprocess.run([BIN / "gordanc", "--dump-ir", "--lib", self.source],
+        result = subprocess.run([BIN / "gordonc", "--dump-ir", "--lib", self.source],
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
     def check(self, source, *flags):
         self.source.write_text(source)
-        result = subprocess.run([BIN / "gordan", "verify", self.source, "-o", self.binary, *flags],
+        result = subprocess.run([BIN / "gordon", "verify", self.source, "-o", self.binary, *flags],
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         subprocess.run([self.binary], check=True, timeout=5)
@@ -124,7 +124,7 @@ class MultiEffects(unittest.TestCase):
         """
         trace = self.source.parent / "trace"
         self.check(source, "--emit-smt", trace)
-        subprocess.run([BIN / "gordan", "replay", trace, "--binary", self.binary],
+        subprocess.run([BIN / "gordon", "replay", trace, "--binary", self.binary],
                        capture_output=True, check=True, timeout=30)
         self.check(source, "--erase-contracts")
         self.reject(source.replace("q.a[0]==old(p).a", "q.a[0]==old(p).b"),

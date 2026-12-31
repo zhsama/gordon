@@ -8,16 +8,16 @@ import tempfile
 import unittest
 
 from tools.check_targets import WASI, runner_prefix
-from tools.gordan.binary import check_format
+from tools.gordon.binary import check_format
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CC = Path(os.environ.get("GORDANC", ROOT / "bin/gordanc")).resolve()
+CC = Path(os.environ.get("GORDONC", ROOT / "bin/gordonc")).resolve()
 MIN = -(1 << 63)
 MAX = (1 << 63) - 1
 
 
-@unittest.skipUnless(CC.is_file(), "build bin/gordanc first")
+@unittest.skipUnless(CC.is_file(), "build bin/gordonc first")
 class Wasm(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -29,7 +29,7 @@ class Wasm(unittest.TestCase):
                 cls.node = None
 
     def setUp(self):
-        self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan wasm ")))
+        self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon wasm ")))
         self.wasm = self.work / "program.wasm"
         self.native = self.work / "program"
 
@@ -84,8 +84,8 @@ class Wasm(unittest.TestCase):
             fn test_input() { assert(read_file("input file") == "abc"); }
         """)
         (self.work / "input file").write_bytes(b"abc")
-        cli = ROOT / "bin/gordan"
-        env = dict(os.environ, GORDAN_ZIG="missing")
+        cli = ROOT / "bin/gordon"
+        env = dict(os.environ, GORDON_ZIG="missing")
         args = [source, "--target", "wasm32-wasip1"]
         run = subprocess.run([cli, "run", *args, "--", "input file"], cwd=self.work, env=env,
                              input=b"\0\xff", capture_output=True, timeout=20)

@@ -5,8 +5,8 @@ from contextlib import chdir, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from gordan import doc
-from gordan.fmt import format_source
+from gordon import doc
+from gordon.fmt import format_source
 
 
 class DocumentationTests(unittest.TestCase):
@@ -77,14 +77,14 @@ enum Maybe[T] {
         self.assertEqual(sections, doc.sections(format_source(source)))
         self.assertEqual(sections, ["""## `Entry`
 
-```gordan
+```gordon
 struct Entry[K, V] { pair: data::Pair[K, V], other: Maybe[V] }
 ```
 
 - `pair` — Stored pair.
 - `other` — Fallback.""", """## `Maybe`
 
-```gordan
+```gordon
 enum Maybe[T] { Some(T), None }
 ```
 
@@ -114,13 +114,13 @@ enum data::Maybe[T]{data::Some(T),data::None}"""
             Path("types.gd").write_text(types)
             status, output, errors = self.command("api.gd", "types.gd")
         self.assertEqual((status, errors), (0, ""))
-        self.assertEqual(output, """# Gordan API
+        self.assertEqual(output, """# Gordon API
 
 ## `api::wrap`
 
 Wrap a pair.
 
-```gordan
+```gordon
 fn api::wrap[K, V](
     pair: data::Pair[K, V],
     fallback: data::Maybe[data::Pair[K, V]],
@@ -131,13 +131,13 @@ fn api::wrap[K, V](
 
 ## `data::Pair`
 
-```gordan
+```gordon
 struct data::Pair[K, V] { left: K, right: V }
 ```
 
 ## `data::Maybe`
 
-```gordan
+```gordon
 enum data::Maybe[T] { data::Some(T), data::None }
 ```
 """)
@@ -164,14 +164,14 @@ fn show(reply:Reply){match reply{
 
 The result.
 
-```gordan
+```gordon
 enum Reply { Missing, Message(str, i64), }
 ```
 
 - `Missing` — No value.
 - `Message` — Text and count.""", """## `show`
 
-```gordan
+```gordon
 fn show(reply: Reply)
 ```"""])
 
@@ -196,7 +196,7 @@ pure fn valid(v:Opt[Point])->bool{return match v{Hit(item)=>{item.x<x}Miss=>{tru
 
 Read the x coordinate.
 
-```gordan
+```gordon
 fn read(v: data::Maybe[data::Point], fallback: data::Point) -> i64
     requires match v {
         data::Some(p) => { p.x < limits::max }
@@ -210,7 +210,7 @@ fn read(v: data::Maybe[data::Point], fallback: data::Point) -> i64
 
 Check the limit.
 
-```gordan
+```gordon
 pure fn valid(v: data::Maybe[data::Point]) -> bool
 ```"""])
 
@@ -236,7 +236,7 @@ Take the larger of `a` and `b`.
 
 Preserves **nonnegative** inputs.
 
-```gordan
+```gordon
 fn larger(a: i64, b: i64) -> i64
     requires a >= 0;
     ensures result >= a && result >= b;
@@ -276,7 +276,7 @@ fn two(){}""".replace("\n", "\r\n")
 
     def test_package_output_order_scope_and_stdin(self):
         with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
-            Path("gordan.toml").write_text('[package]\nname="api"\nversion="0.1.0"\n'
+            Path("gordon.toml").write_text('[package]\nname="api"\nversion="0.1.0"\n'
                                            '[dependencies]\nlib={path="lib"}\n')
             Path("src").mkdir()
             Path("tests").mkdir()
@@ -288,7 +288,7 @@ fn two(){}""".replace("\n", "\r\n")
             self.assertIn("文档", output)
             self.assertLess(output.index("first"), output.index("last"))
             self.assertNotIn("test_one", output)
-            self.assertFalse(Path("gordan.lock").exists())
+            self.assertFalse(Path("gordon.lock").exists())
             self.assertEqual(self.command(".", "src/a.gd"), (0, output, ""))
             self.assertEqual(self.command("-", stdin="fn first(){}\n/// 文档\nfn last(){}"),
                              (0, output, ""))

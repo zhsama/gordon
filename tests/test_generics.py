@@ -8,13 +8,13 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
-COMPILER = ROOT / "bin/gordanc"
+CLI = ROOT / "bin/gordon"
+COMPILER = ROOT / "bin/gordonc"
 
 
 class Generics(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="gordan generic ")
+        tmp = tempfile.TemporaryDirectory(prefix="gordon generic ")
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
         self.source = self.dir / "app.gd"

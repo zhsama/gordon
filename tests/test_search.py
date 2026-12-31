@@ -12,7 +12,7 @@ from tools.check_targets import direct_linux
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CC = Path(os.environ.get("GORDANC", ROOT / "bin/gordanc")).resolve()
+CC = Path(os.environ.get("GORDONC", ROOT / "bin/gordonc")).resolve()
 
 
 class Search(unittest.TestCase):

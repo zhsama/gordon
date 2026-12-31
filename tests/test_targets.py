@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 BIN = Path(__file__).resolve().parents[1] / "bin"
-CLI = BIN / "gordan"
+CLI = BIN / "gordon"
 
 # Return only a target header and a source fingerprint, never runnable code.
 ZIG = r'''#!/usr/bin/env python3
@@ -84,10 +84,10 @@ output.chmod(0o755)
 '''
 
 
-@unittest.skipUnless(CLI.is_file() and (BIN / "gordanc").is_file(), "native toolchain has not been built")
+@unittest.skipUnless(CLI.is_file() and (BIN / "gordonc").is_file(), "native toolchain has not been built")
 class TargetTests(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix="gordan targets ")
+        temp = tempfile.TemporaryDirectory(prefix="gordon targets ")
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.zig = self.root / "zig"
@@ -98,9 +98,9 @@ class TargetTests(unittest.TestCase):
 
     def cli(self, *args, cwd=None, status=0, **env):
         environment = dict(os.environ, PATH=f"{self.root}:{os.environ['PATH']}")
-        for name in ("GORDAN_ZIG", "GORDAN_CLANG", "GORDAN_CC"):
+        for name in ("GORDON_ZIG", "GORDON_CLANG", "GORDON_CC"):
             environment.pop(name, None)
-        environment["GORDAN_HOME"] = str(self.root / "tools")
+        environment["GORDON_HOME"] = str(self.root / "tools")
         result = subprocess.run([CLI, *args], cwd=cwd or self.root, text=True,
                                 capture_output=True, timeout=20,
                                 env={**environment, **env})
@@ -113,7 +113,7 @@ class TargetTests(unittest.TestCase):
         example = BIN.parent / "examples/proofs/affine.gd"
         (self.root / "src/main.gd").write_bytes(example.read_bytes())
         target = "--target=aarch64-linux"
-        cached = self.root / "target/gordan/demo.aarch64-linux"
+        cached = self.root / "target/gordon/demo.aarch64-linux"
         self.cli("build", target)
         optimized = cached.read_bytes()
         for _ in range(2):
@@ -141,15 +141,15 @@ class TargetTests(unittest.TestCase):
         self.cli("build", "main.gd", "--target=x86_64-linux")
         self.assertEqual((self.root / "a.out").read_bytes(), (self.root / "direct").read_bytes())
         failed = self.cli("build", "--target", "x86_64-linux-musl", "main.gd",
-                          status=1, GORDAN_ZIG=str(self.zig))
-        self.assertIn("GORDAN_ZIG", failed.stderr)
+                          status=1, GORDON_ZIG=str(self.zig))
+        self.assertIn("GORDON_ZIG", failed.stderr)
         self.assertFalse((self.root / "a.x86_64-linux-musl").exists())
 
     def test_entry_and_multiple_files_feed_the_same_c_to_path_zig(self):
         self.source.write_text("fn alternate() -> i64 { return answer(); }")
         (self.root / "other.gd").write_text("fn answer() -> i64 { return 5; }")
         inputs = ("main.gd", "other.gd", "--entry", "alternate")
-        self.cli("build", *inputs, "--emit-c", GORDAN_ZIG="missing")
+        self.cli("build", *inputs, "--emit-c", GORDON_ZIG="missing")
         c = self.root / "a.c"
         digest = hashlib.sha256(c.read_bytes()).hexdigest()
         self.cli("build", *inputs, "--target=x86_64-pc-windows-gnu", "--backend", "c")
@@ -159,7 +159,7 @@ class TargetTests(unittest.TestCase):
 
     def test_llvm_ir_is_portable_and_the_linker_sees_the_exact_same_program(self):
         self.source.write_text("fn main() { println(checked_add(argc(), 42)); }")
-        self.cli("build", "main.gd", "--emit-llvm", GORDAN_ZIG="unavailable")
+        self.cli("build", "main.gd", "--emit-llvm", GORDON_ZIG="unavailable")
         llvm = (self.root / "a.ll").read_bytes()
         self.assertIn(b"@llvm.sadd.with.overflow.i64", llvm)
         self.assertNotIn(str(self.root).encode(), llvm)
@@ -173,7 +173,7 @@ class TargetTests(unittest.TestCase):
 
     def test_direct_build_and_proof_replay_without_zig(self):
         with patch.object(sys, "path", [str(BIN.parent / "tools"), *sys.path]):
-            from gordan.binary import check_format
+            from gordon.binary import check_format
 
         self.source.write_text("fn main() { assert(true); }")
         for alias, target, suffix in (
@@ -190,23 +190,23 @@ class TargetTests(unittest.TestCase):
             ("aarch64-apple-darwin", "aarch64-macos", ""),
         ):
             with self.subTest(target=target):
-                self.cli("build", "main.gd", "--target", target, "--backend=native", GORDAN_ZIG="missing")
+                self.cli("build", "main.gd", "--target", target, "--backend=native", GORDON_ZIG="missing")
                 image = self.root / f"a.{target}{suffix}"
                 check_format(image, target)
                 trace = self.root / target
                 verified = self.root / ("verified" + suffix)
                 self.cli("verify", "main.gd", "--target", alias, "--emit-smt", trace, "-o", verified,
-                         GORDAN_ZIG="missing")
+                         GORDON_ZIG="missing")
                 data = json.loads((trace / "report.json").read_bytes())
                 self.assertEqual((data["target"], data["backend"]), (target, "native"))
                 self.assertEqual(verified.read_bytes(), image.read_bytes())
-                self.cli("replay", trace, "--source", "main.gd", "--binary", image, GORDAN_ZIG="missing")
+                self.cli("replay", trace, "--source", "main.gd", "--binary", image, GORDON_ZIG="missing")
 
     def test_wasi_bootstrap_skips_outputs_that_require_write_exe(self):
         with patch.object(sys, "path", [str(BIN.parent / "tools"), *sys.path]):
             from check_targets import bootstrap_outputs
 
-        inputs = ([BIN / "gordanc"], {"app": [self.source]}, self.root, os.environ)
+        inputs = ([BIN / "gordonc"], {"app": [self.source]}, self.root, os.environ)
         host = dict(bootstrap_outputs(*inputs))
         wasi = dict(bootstrap_outputs(*inputs, write_exe=False))
         self.assertTrue(wasi["app.wasm"].startswith(b"\0asm"))
@@ -271,7 +271,7 @@ class TargetTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 self.cli("build", "main.gd", mode)
                 image = self.root / "linked"
-                self.cli("link", name, "--target", target, "-o", image, GORDANC="missing")
+                self.cli("link", name, "--target", target, "-o", image, GORDONC="missing")
                 self.assertIn(hashlib.sha256((self.root / name).read_bytes()).hexdigest().encode(),
                               image.read_bytes())
                 # Direct Windows and macOS builds bypass the external assembler and its runtime.
@@ -297,13 +297,13 @@ class TargetTests(unittest.TestCase):
     def test_backend_selection_and_project_outputs_do_not_alias(self):
         self.cli("new", "app")
         app = self.root / "app"
-        target = app / "target/gordan"
+        target = app / "target/gordon"
         self.cli("build", "--backend", "native", cwd=app)
         native = (target / "app").read_bytes()
         self.cli("build", "--emit-llvm", cwd=app)
         self.cli("build", "--emit-c", cwd=app)
-        self.cli("build", "--backend=llvm", GORDAN_ZIG=str(self.zig), cwd=app)
-        self.cli("build", "--backend=c", GORDAN_ZIG=str(self.zig), cwd=app)
+        self.cli("build", "--backend=llvm", GORDON_ZIG=str(self.zig), cwd=app)
+        self.cli("build", "--backend=c", GORDON_ZIG=str(self.zig), cwd=app)
         for suffix, text in ((".llvm", ".ll"), (".c-bin", ".c")):
             digest = hashlib.sha256((target / ("app" + text)).read_bytes()).hexdigest()
             self.assertIn(digest.encode(), (target / ("app" + suffix)).read_bytes())
@@ -324,7 +324,7 @@ class TargetTests(unittest.TestCase):
         data = json.loads(report.read_bytes())
         self.assertEqual((data["target"], data["backend"]), ("riscv64-linux", "llvm"))
         self.cli("replay", "proof", "--source", "main.gd", "--binary", image)
-        self.cli("replay", "proof", "--binary", image, GORDAN_ZIG="missing", GORDANC="missing")
+        self.cli("replay", "proof", "--binary", image, GORDON_ZIG="missing", GORDONC="missing")
         for backend in ("auto", "native", "../unknown", "c"):
             report.write_text(json.dumps({**data, "backend": backend}))
             digest = hashlib.sha256(report.read_bytes()).hexdigest()
@@ -354,7 +354,7 @@ class TargetTests(unittest.TestCase):
         self.source.write_text("fn main() {} fn test_ok() {}")
         for command in ("run", "test"):
             result = self.cli(command, "main.gd", "--target=aarch64-linux", status=2,
-                              GORDANC="missing", GORDAN_RUNNER=sys.executable)
+                              GORDONC="missing", GORDON_RUNNER=sys.executable)
             self.assertIn("--runner", result.stderr)
             for flags in (("--runner-arg=-L",), ("--runner", sys.executable, "--runner", sys.executable),
                           ("--target=i686-unknown-linux-musl", "--backend=native", "--runner", sys.executable),
@@ -364,7 +364,7 @@ class TargetTests(unittest.TestCase):
             self.cli(command, "main.gd", "--runner", self.source, status=1)
             self.cli(command, "main.gd", "--locked", "--runner", sys.executable, status=1)
         self.cli("bench", "main.gd", "--runner", sys.executable, status=2)
-        listing = self.cli("test", "--target=aarch64-linux", "--list", "main.gd", GORDANC="missing")
+        listing = self.cli("test", "--target=aarch64-linux", "--list", "main.gd", GORDONC="missing")
         self.assertEqual(listing.stdout, "test_ok\n")
 
     def test_runner_keeps_literal_arguments_and_program_status(self):
@@ -395,19 +395,19 @@ sys.exit(int(status))
                                ("x86_64-windows", ".exe"), ("aarch64-windows", ".exe"),
                                ("x86_64-macos", ""), ("aarch64-macos", "")):
             flags = (f"--target={target}", "--backend=native")
-            self.cli("build", f"--target={target}", cwd=app, GORDAN_ZIG="missing")
-            image = app / f"target/gordan/app.{target}{suffix}"
+            self.cli("build", f"--target={target}", cwd=app, GORDON_ZIG="missing")
+            image = app / f"target/gordon/app.{target}{suffix}"
             with self.subTest(target=target), image.open("rb") as original:
                 for status in (0, 23):
                     self.cli("run", "--locked", *flags, "--runner", sys.executable,
                              "--runner-arg=-c", "--runner-arg=" + probe, f"--runner-arg={status}",
-                             "--", image, cwd=app, status=status, GORDAN_ZIG="missing")
+                             "--", image, cwd=app, status=status, GORDON_ZIG="missing")
                     self.assertTrue(os.path.samestat(os.fstat(original.fileno()), image.stat()))
 
     def test_cross_workspace_runner_uses_caller_path_and_member_cwd(self):
         self.cli("new", "lib", "--lib")
         self.cli("new", "app")
-        (self.root / "gordan.toml").write_text('[workspace]\nmembers = ["lib", "app"]\n')
+        (self.root / "gordon.toml").write_text('[workspace]\nmembers = ["lib", "app"]\n')
         (self.root / "app/src/main.gd").write_text("fn main() {} fn test_a_bad() {} fn test_answer() {}")
         runner = self.root / "my runner"
         runner.write_text(f"""#!{sys.executable}
@@ -433,18 +433,18 @@ sys.exit(19 if "bad" in image.name else 0)
 
     def test_loongarch_workspace_keeps_native_and_musl_outputs_separate(self):
         self.cli("new", "app")
-        (self.root / "gordan.toml").write_text('[workspace]\nmembers = ["app"]\n')
+        (self.root / "gordon.toml").write_text('[workspace]\nmembers = ["app"]\n')
         self.cli("lock", "--workspace")
         build = ("build", "--workspace", "--locked", "--target")
-        self.cli(*build, "loongarch64-linux", GORDAN_ZIG="missing")
-        image = self.root / "app/target/gordan/app.loongarch64-linux"
+        self.cli(*build, "loongarch64-linux", GORDON_ZIG="missing")
+        image = self.root / "app/target/gordon/app.loongarch64-linux"
         native = image.read_bytes()
         self.assertEqual(int.from_bytes(native[18:20], "little"), 258)
         for backend, suffix in (("llvm", ".llvm"), ("c", ".c-bin")):
-            self.cli(*build, "loongarch64-linux", "--backend", backend, GORDAN_ZIG="./zig")
+            self.cli(*build, "loongarch64-linux", "--backend", backend, GORDON_ZIG="./zig")
             linked = image.with_name(image.name + suffix).read_bytes()
             self.assertIn(b"loongarch64-linux-musl ", linked)
-        self.cli(*build, "loongarch64-unknown-linux-musl", GORDAN_ZIG="./zig")
+        self.cli(*build, "loongarch64-unknown-linux-musl", GORDON_ZIG="./zig")
         self.assertEqual(image.with_name("app.loongarch64-linux-musl").read_bytes(),
                          image.with_name("app.loongarch64-linux.llvm").read_bytes())
         self.assertEqual(image.read_bytes(), native)
@@ -472,14 +472,14 @@ sys.exit(19 if "bad" in image.name else 0)
         app = self.root / "app"
         self.cli("add", "../lib", cwd=app)
         (app / "src/main.gd").write_text("fn main() { println(lib_answer()); }")
-        (self.root / "gordan.toml").write_text('[workspace]\nmembers = ["lib", "app"]\n')
+        (self.root / "gordon.toml").write_text('[workspace]\nmembers = ["lib", "app"]\n')
         self.cli("lock", "--workspace")
         self.cli("build", "--workspace", "--locked")
-        target = app / "target/gordan"
+        target = app / "target/gordon"
         native = (target / "app").read_bytes()
         flags = ("build", "--workspace", "--locked", "--target", "aarch64-unknown-linux-musl")
         self.cli(*flags, "-o", "shared", status=1)
-        self.cli(*flags, GORDAN_ZIG="./zig")
+        self.cli(*flags, GORDON_ZIG="./zig")
         cross = target / "app.aarch64-linux-musl"
         self.assertIn(b"aarch64-linux-musl", cross.read_bytes())
         original = cross.read_bytes()
@@ -493,11 +493,11 @@ sys.exit(19 if "bad" in image.name else 0)
         self.assertEqual((target / "app").read_bytes(), native)
         self.cli("build", "--emit-c", "--package", "app", "-o", "export.c")
         self.assertTrue((app / "export.c").is_file())
-        lock = (app / "gordan.lock").read_bytes()
+        lock = (app / "gordon.lock").read_bytes()
         (self.root / "lib/src/lib.gd").write_text("fn lib_answer() -> i64 { return 9; }")
         self.assertIn("stale", self.cli(*flags, status=1).stderr)
         self.assertEqual(cross.read_bytes(), original)
-        self.assertEqual((app / "gordan.lock").read_bytes(), lock)
+        self.assertEqual((app / "gordon.lock").read_bytes(), lock)
         self.cli("clean", "--workspace")
         self.assertFalse(target.exists())
         self.assertTrue((app / "export.c").is_file())
@@ -508,9 +508,9 @@ sys.exit(19 if "bad" in image.name else 0)
         app = self.root / "app"
         self.cli("add", "../lib", cwd=app)
         self.cli("build", cwd=app)
-        (app / "alias").hardlink_to(self.root / "lib/gordan.toml")
-        for name in ("gordan.lock", "../lib/gordan.lock", "../lib/gordan.toml",
-                     "../lib/src/lib.gd", "alias", "target/gordan/app"):
+        (app / "alias").hardlink_to(self.root / "lib/gordon.toml")
+        for name in ("gordon.lock", "../lib/gordon.lock", "../lib/gordon.toml",
+                     "../lib/src/lib.gd", "alias", "target/gordon/app"):
             path = app / name
             before = path.read_bytes() if path.exists() else None
             self.cli("build", "--emit-c", "-o", name, cwd=app, status=1)

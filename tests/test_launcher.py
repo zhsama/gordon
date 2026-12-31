@@ -12,21 +12,21 @@ import tempfile
 import unittest
 
 BIN = Path(__file__).resolve().parents[1] / "bin"
-PROBE = r"""printf '%s\0' "$GORDANC" "$MARKER" "$@"
+PROBE = r"""printf '%s\0' "$GORDONC" "$MARKER" "$@"
 exit 23
 """
 
 
 class LauncherTests(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="gordan launcher ")
+        tmp = tempfile.TemporaryDirectory(prefix="gordon launcher ")
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
         self.bin = self.root / "install/bin"
         self.bin.mkdir(parents=True)
-        shutil.copy(BIN / "gordan", self.bin)
+        shutil.copy(BIN / "gordon", self.bin)
         self.command = self.root / "alias"
-        self.command.symlink_to("install/bin/gordan")
+        self.command.symlink_to("install/bin/gordon")
 
     def invoke(self, *args, status=0, input=None, **env):
         result = subprocess.run([self.command, *args], cwd=self.root, env=env,
@@ -45,14 +45,14 @@ class LauncherTests(unittest.TestCase):
         self.assertNotIn("(NEEDED)", headers)
 
     def test_build_and_check_find_adjacent_compiler_without_python(self):
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         (self.root / "my file.gd").write_text("fn main() { println(42); }")
         self.invoke("check", "my file.gd", PATH="missing")
         self.invoke("build", "my file.gd", "-o", "out", PATH="missing")
         self.assertEqual(subprocess.check_output([self.root / "out"]), b"42\n")
 
     def test_directory_option_keeps_the_python_free_route_and_program_arguments(self):
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         work = self.root / "项目" / "nested dir"
         work.mkdir(parents=True)
         (work / "one.gd").write_text('fn main() { println(arg(1)); }')
@@ -64,7 +64,7 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(result.stdout, b"-C\n")
 
     def test_selected_builds_match_python_without_needing_it_on_path(self):
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         source = self.root / "my file.gd"
         source.write_text("fn main() { println(42); }")
         (self.root / "sub dir").mkdir()
@@ -116,12 +116,12 @@ class LauncherTests(unittest.TestCase):
                 actual = path.read_bytes(), path.stat().st_mode
                 path.unlink()
                 subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", "build", *args],
-                               cwd=self.root, env={"GORDANC": self.bin / "gordanc"}, check=True, timeout=10)
+                               cwd=self.root, env={"GORDONC": self.bin / "gordonc"}, check=True, timeout=10)
                 self.assertEqual(actual, (path.read_bytes(), path.stat().st_mode))
                 path.unlink()
 
     def test_direct_build_rejects_a_non_executable_like_the_python_cli(self):
-        compiler = self.bin / "gordanc"
+        compiler = self.bin / "gordonc"
         compiler.write_text('#!/bin/sh\necho partial > "$3"\n')
         compiler.chmod(0o755)
         (self.root / "main.gd").write_text("fn main() {}")
@@ -131,13 +131,13 @@ class LauncherTests(unittest.TestCase):
                 native = self.invoke(*args, PATH="missing", status=1)
                 self.assertFalse((self.root / "custom").exists())
                 cli = subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", *args],
-                                     cwd=self.root, env={"GORDANC": compiler}, capture_output=True, timeout=10)
+                                     cwd=self.root, env={"GORDONC": compiler}, capture_output=True, timeout=10)
                 self.assertEqual((native.returncode, native.stderr), (cli.returncode, cli.stderr))
                 self.assertIn(b"executable", native.stderr)
                 self.assertFalse((self.root / "custom").exists())
 
     def test_build_leaves_ambiguous_options_and_unsafe_paths_to_python(self):
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         python = self.bin / "python3"
         python.write_text("#!/bin/sh\n" + PROBE)
         python.chmod(0o755)
@@ -148,6 +148,7 @@ class LauncherTests(unittest.TestCase):
         (self.root / "sub").mkdir()
         (self.root / "sub/file.gd").touch()
         (self.root / "alias-dir").symlink_to("sub")
+        (self.root / "target/gordon").mkdir(parents=True)
         (self.root / "target/gordan").mkdir(parents=True)
         (self.root / "link").symlink_to(source)
         (self.root / "dangling").symlink_to("absent")
@@ -180,7 +181,8 @@ class LauncherTests(unittest.TestCase):
         ):
             fallback(source.name, *flags)
         fallback("--backend=native")
-        for output in ("main.gd", "new.gd", ".gd", "gordan.toml", "gordan.lock", "target/gordan/result",
+        for output in ("main.gd", "new.gd", ".gd", "gordon.toml", "gordon.lock", "target/gordon/result",
+                       "gordan.toml", "gordan.lock", "target/gordan/result",
                        "sub/../new", "alias-dir/new", "link", "dangling", "old", "hard"):
             fallback("--emit-c", source.name, "-o", output)
         for file in ("link.gd", "absent.gd", "sub/../main.gd", "alias-dir/file.gd"):
@@ -209,21 +211,21 @@ class LauncherTests(unittest.TestCase):
                 compiler.write_text(f"""#!{sys.executable}
 from pathlib import Path
 import subprocess, sys
-subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=True)
+subprocess.run([{str(BIN / "gordonc")!r}, *sys.argv[1:]], check=True, close_fds=True)
 {action}
 """)
                 compiler.chmod(0o755)
                 result = self.invoke("build", "--emit-c", source.name, "-o", output,
-                                     status=1, PATH="missing", GORDANC=compiler.name)
+                                     status=1, PATH="missing", GORDONC=compiler.name)
                 self.assertIn(message, result.stderr)
-                self.assertEqual(list(self.root.glob("gordan-*")), [])
+                self.assertEqual(list(self.root.glob("gordon-*")), [])
                 if message == b"File exists":
                     self.assertEqual(output.read_bytes(), b"mine")
                 else:
                     self.assertFalse(output.exists())
 
     def test_run_forwards_io_and_arguments_without_python_or_project_outputs(self):
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         (self.root / "my file.gd").write_text("""
             fn main() -> i64 {
                 var i = 1;
@@ -259,7 +261,7 @@ subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=
         scratch = self.root / "tmp"
         scratch.mkdir()
         actual, setting, marker, flag, output, file, tail = self.probe(
-            "run", "src/main.gd", PATH="missing", GORDANC="override", MARKER="ok",
+            "run", "src/main.gd", PATH="missing", GORDONC="override", MARKER="ok",
             TMPDIR="missing", TEMP=scratch)
         self.assertEqual((actual, setting, marker, flag, file, tail),
                          (str(compiler), "override", "ok", "-o", str(source), ""))
@@ -285,7 +287,7 @@ subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=
         compiler = self.root / "compiler"
         source = self.root / "main.gd"
         source.write_text("fn main() { unknown(); }")
-        result = self.invoke("run", source.name, status=1, GORDANC=BIN / "gordanc",
+        result = self.invoke("run", source.name, status=1, GORDONC=BIN / "gordonc",
                              PATH="missing", TMPDIR=scratch)
         self.assertTrue(result.stderr.startswith(os.fsencode(source) + b":1:"))
         self.assertEqual(list(scratch.iterdir()), [])
@@ -299,7 +301,7 @@ subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=
                 compiler.write_text("#!/bin/sh\n" + code + "\n")
                 compiler.chmod(0o755)
                 result = self.invoke("run", "main.gd", "--", status=status,
-                                     GORDANC=compiler, PATH="missing", TMPDIR=scratch)
+                                     GORDONC=compiler, PATH="missing", TMPDIR=scratch)
                 if error:
                     self.assertIn(error, result.stderr)
                 else:
@@ -307,7 +309,7 @@ subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=
                 self.assertEqual(list(scratch.iterdir()), [])
 
     def test_run_keeps_a_private_executable_until_interrupted(self):
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         source = self.root / "main.gd"
         source.write_text("fn main() { println(arg(0)); print(read_stdin()); }")
         scratch = self.root / "tmp"
@@ -335,7 +337,7 @@ subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=
         compiler = self.root / "custom compiler"
         compiler.write_text("#!/bin/sh\n" + PROBE)
         compiler.chmod(0o755)
-        env = dict(GORDANC=compiler.name, MARKER="hello world", PATH="missing")
+        env = dict(GORDONC=compiler.name, MARKER="hello world", PATH="missing")
         args = ["x" * 8192 + ".gd", "文件.gd", "-o", "", *map(str, range(1500))]
         for command, flags in (("build", []), ("check", ["--check"])):
             self.assertEqual(self.probe(command, *args, **env),
@@ -354,7 +356,7 @@ subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=
                      ["run", "--", "", "a" * 8192, "two words"]):
             with self.subTest(command=args[:2]):
                 compiler, marker, flags, script, *tail = self.probe(*args, **env)
-                self.assertEqual(Path(compiler), self.bin / "gordanc")
+                self.assertEqual(Path(compiler), self.bin / "gordonc")
                 self.assertEqual(marker, env["MARKER"])
                 self.assertEqual(flags, "-EsB")
                 self.assertEqual(Path(script).resolve(), self.root / "install/tools/cli.py")
@@ -365,12 +367,12 @@ subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=
         python.write_text("#!/bin/sh\n" + PROBE)
         python.chmod(0o755)
         path = "x" * 8192 + ":" + str(self.bin)
-        result = self.probe("build", "--lib", "file.gd", PATH=path, GORDANC="./custom")
+        result = self.probe("build", "--lib", "file.gd", PATH=path, GORDONC="./custom")
         self.assertEqual(result[0], "./custom")
         self.assertEqual(result[4:], ["build", "--lib", "file.gd", ""])
 
     def test_failed_exec_names_the_program_and_reason(self):
-        error = self.invoke("build", "x.gd", status=1, GORDANC="./missing compiler")
+        error = self.invoke("build", "x.gd", status=1, GORDONC="./missing compiler")
         self.assertEqual(error.stderr, b"./missing compiler: No such file or directory\n")
         (self.root / "python3").touch()
         denied = self.invoke("--help", status=1, PATH=".:missing")
@@ -379,7 +381,7 @@ subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=
         self.assertEqual(missing.stderr, b"python3: No such file or directory\n")
 
     def test_debug_builds_match_python_and_keep_dwarf_without_python_on_path(self):
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         source = self.root / "my file.gd"
         source.write_text("fn step(n: i64) -> i64 {\n"
                           "    if n <= 0 { return 0; }\n"
@@ -435,7 +437,7 @@ subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=
                                            check=True, timeout=10)
                     path.unlink()
                     cli = subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", "build", *args],
-                                         cwd=self.root, env={"GORDANC": self.bin / "gordanc"},
+                                         cwd=self.root, env={"GORDONC": self.bin / "gordonc"},
                                          capture_output=True, check=True, timeout=10)
                     self.assertEqual(actual, (path.read_bytes(), path.stat().st_mode, cli.stderr))
                 finally:
@@ -447,7 +449,7 @@ subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=
         cli_stats = subprocess.run(
             [sys.executable, "-EsB", BIN.parent / "tools/cli.py", "build", source.name, "--debug",
              "--stats", "-o", "stats-out"],
-            cwd=self.root, env={"GORDANC": self.bin / "gordanc"}, capture_output=True, check=True, timeout=10)
+            cwd=self.root, env={"GORDONC": self.bin / "gordonc"}, capture_output=True, check=True, timeout=10)
         self.assertEqual((stats_bytes, stats.stderr), ((self.root / "stats-out").read_bytes(), cli_stats.stderr))
         self.assertIn(b"nodes=", stats.stderr)
         (self.root / "stats-out").unlink()
@@ -461,11 +463,11 @@ subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=
         app.unlink()
         subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", "-C", "sub dir",
                         "build", "-g", "inner.gd", "-o", "app"],
-                       cwd=self.root, env={"GORDANC": self.bin / "gordanc"}, check=True, timeout=10)
+                       cwd=self.root, env={"GORDONC": self.bin / "gordonc"}, check=True, timeout=10)
         self.assertEqual(moved, app.read_bytes())
 
     def test_debug_build_errors_and_fallbacks_preserve_cli_semantics(self):
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         bad = self.root / "bad.gd"
         bad.write_text("fn main() { missing(); }\n")
         # Compile errors under -g (including --backend=auto) match Python's canonical-path diagnostics,
@@ -478,9 +480,9 @@ subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=
             with self.subTest(args=args):
                 native = self.invoke(*args, status=1, PATH="")
                 self.assertFalse((self.root / "err").exists())
-                self.assertEqual(list(self.root.glob("gordan-*")), [])
+                self.assertEqual(list(self.root.glob("gordon-*")), [])
                 cli = subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", *args],
-                                     cwd=self.root, env={"GORDANC": self.bin / "gordanc"},
+                                     cwd=self.root, env={"GORDONC": self.bin / "gordonc"},
                                      capture_output=True, timeout=10)
                 self.assertEqual((native.returncode, native.stderr), (cli.returncode, cli.stderr))
                 self.assertTrue(native.stderr.startswith(expect_prefix), native.stderr)
@@ -513,14 +515,14 @@ subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=
             ["build", "-g", source.name, "link.gd"],
             ["build", source.name, "other.gd", "-g", "-o", "shared_a"],
             ["build", source.name, "other.gd", "-g", "-o", "dir_out"],
-            ["build", source.name, "other.gd", "-g", "-o", "gordan.toml"],
+            ["build", source.name, "other.gd", "-g", "-o", "gordon.toml"],
             ["build", source.name, "other.gd", "-g", "-o", "main.gd"],
             ["build", source.name, "-g", "-o", "shared_a"],
             ["build", source.name, "-g", "-o", "shared_b"],
             ["build", source.name, "-g", "-o", "dir_out"],
             ["build", source.name, "-g", "-o", "fifo_out"],
-            ["build", source.name, "-g", "-o", str(self.bin / "gordanc")],
-            ["build", source.name, "-g", "-o", str(self.bin / "gordan")],
+            ["build", source.name, "-g", "-o", str(self.bin / "gordonc")],
+            ["build", source.name, "-g", "-o", str(self.bin / "gordon")],
             ["build", source.name, "-g", "--target=x86_64-windows"],
             ["build", source.name, "-g", "--target=aarch64-windows"],
             ["build", source.name, "-g", "--target=x86_64-macos"],
@@ -566,7 +568,7 @@ subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=
 
         # Non-executable debug output is rejected natively just like Python.
         python.unlink()
-        fake = self.bin / "gordanc"
+        fake = self.bin / "gordonc"
         fake.write_text('#!/bin/sh\necho partial > "$3"\n')
         fake.chmod(0o755)
         for args in (["build", "-g", source.name, "-o", "custom"],
@@ -577,11 +579,11 @@ subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=
                 native = self.invoke(*args, PATH="missing", status=1)
                 self.assertFalse((self.root / "custom").exists())
                 cli = subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", *args],
-                                     cwd=self.root, env={"GORDANC": fake}, capture_output=True, timeout=10)
+                                     cwd=self.root, env={"GORDONC": fake}, capture_output=True, timeout=10)
                 self.assertEqual((native.returncode, native.stderr), (cli.returncode, cli.stderr))
 
         # Concurrent source edit or destination creation during -g build never publishes stale output.
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         wrapper = self.root / "wrapper"
         race_out = self.root / "raced"
         for action, message in (
@@ -594,21 +596,21 @@ subprocess.run([{str(BIN / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=
                 wrapper.write_text(f"""#!{sys.executable}
 from pathlib import Path
 import subprocess, sys
-subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=True)
+subprocess.run([{str(self.bin / "gordonc")!r}, *sys.argv[1:]], check=True, close_fds=True)
 {action}
 """)
                 wrapper.chmod(0o755)
                 result = self.invoke("build", "-g", source.name, "-o", race_out.name,
-                                     status=1, PATH="missing", GORDANC=wrapper.name)
+                                     status=1, PATH="missing", GORDONC=wrapper.name)
                 self.assertIn(message, result.stderr)
-                self.assertEqual(list(self.root.glob("gordan-*")), [])
+                self.assertEqual(list(self.root.glob("gordon-*")), [])
                 if message == b"File exists":
                     self.assertEqual(race_out.read_bytes(), b"mine")
                 else:
                     self.assertFalse(race_out.exists())
 
         # End-to-end real Python fallback for existing output, multi-file debug build and malformed flags.
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         (self.root / "install/tools").symlink_to(BIN.parent / "tools")
         python.symlink_to(sys.executable)
         source.write_text("fn main() { println(helper()); }\n")
@@ -626,12 +628,12 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
             with self.subTest(real_fallback_error=bad_args):
                 native = self.invoke(*bad_args, status=2, PATH=self.bin)
                 cli = subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", *bad_args],
-                                     cwd=self.root, env={"GORDANC": self.bin / "gordanc"},
+                                     cwd=self.root, env={"GORDONC": self.bin / "gordonc"},
                                      capture_output=True, timeout=10)
                 self.assertEqual((native.returncode, native.stderr), (cli.returncode, cli.stderr))
 
     def test_existing_regular_output_rebuilds_atomically_and_preserves_protections(self):
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         source = self.root / "main.gd"
         app = self.root / "app"
         # First build (new) and repeated rebuild (existing) without Python on PATH.
@@ -652,7 +654,7 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
         ref = self.root / "app-ref"
         subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", "build", "-g",
                         source.name, "-o", ref.name],
-                       cwd=self.root, env={"GORDANC": self.bin / "gordanc"}, check=True, timeout=10)
+                       cwd=self.root, env={"GORDONC": self.bin / "gordonc"}, check=True, timeout=10)
         self.assertEqual((rebuilt_bytes, rebuilt_mode), (ref.read_bytes(), ref.stat().st_mode))
 
         # Repeated default a.out, cross Linux ELF debug, read-only target, and --emit-c overwrite without Python.
@@ -669,7 +671,7 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
                 out.write_bytes(b"placeholder")
                 out.chmod(0o444)
                 subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", *args],
-                               cwd=self.root, env={"GORDANC": self.bin / "gordanc"}, check=True, timeout=10)
+                               cwd=self.root, env={"GORDONC": self.bin / "gordonc"}, check=True, timeout=10)
                 self.assertEqual(got, (out.read_bytes(), out.stat().st_mode))
 
         # Atomic replacement while the existing executable is actively running (no ETXTBSY, no gap).
@@ -695,7 +697,7 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
         err = self.invoke("build", "-g", source.name, "-o", app.name, status=1, PATH="")
         self.assertTrue(err.stderr.startswith(os.fsencode(source) + b":1:"))
         self.assertEqual((app.stat().st_ino, app.read_bytes()), (before_stat.st_ino, before_bytes))
-        self.assertEqual(list(self.root.glob("gordan-*")), [])
+        self.assertEqual(list(self.root.glob("gordon-*")), [])
 
         # Concurrent changes to existing output during compilation must never be clobbered.
         wrapper = self.root / "wrapper"
@@ -719,14 +721,14 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
                 wrapper.write_text(f"""#!{sys.executable}
 from pathlib import Path
 import subprocess, sys
-subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=True)
+subprocess.run([{str(self.bin / "gordonc")!r}, *sys.argv[1:]], check=True, close_fds=True)
 {action}
 """)
                 wrapper.chmod(0o755)
                 res = self.invoke("build", "-g", source.name, "-o", app.name,
-                                  status=1, PATH="missing", GORDANC=wrapper.name)
+                                  status=1, PATH="missing", GORDONC=wrapper.name)
                 self.assertIn(b"output file changed", res.stderr)
-                self.assertEqual(list(self.root.glob("gordan-*")), [])
+                self.assertEqual(list(self.root.glob("gordon-*")), [])
                 verify()
 
         # Real Python fallback still refuses hardlinks, symlinks, dirs and FIFOs with exact errors.
@@ -745,7 +747,7 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
                 native = self.invoke("build", "-g", source.name, "-o", protected, status=1, PATH=self.bin)
                 cli = subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py",
                                       "build", "-g", source.name, "-o", protected],
-                                     cwd=self.root, env={"GORDANC": self.bin / "gordanc"},
+                                     cwd=self.root, env={"GORDONC": self.bin / "gordonc"},
                                      capture_output=True, timeout=10)
                 self.assertEqual((native.returncode, native.stderr), (cli.returncode, cli.stderr))
         self.assertEqual(app.read_bytes(), b"keep")
@@ -753,7 +755,7 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
         self.assertTrue((self.root / "sym").is_symlink())
 
     def test_dynamic_snapshot_covers_large_inputs_mutations_and_resource_fallback(self):
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         body = "fn answer() -> i64 {\n    return 42;\n}\nfn main() { println(answer()); }\n"
         # Cover <1 MiB, =1 MiB, >1 MiB, and >8 MiB (fresh + existing rebuild) without Python on PATH.
         for size in ((1 << 20) - 1, 1 << 20, (1 << 20) + 1, (8 << 20) + 137):
@@ -771,7 +773,7 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
                 ref = self.root / f"ref_{size}"
                 subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py",
                                 "build", "-g", src.name, "-o", ref.name],
-                               cwd=self.root, env={"GORDANC": self.bin / "gordanc"}, check=True, timeout=15)
+                               cwd=self.root, env={"GORDONC": self.bin / "gordonc"}, check=True, timeout=15)
                 self.assertEqual((fresh_bytes, fresh_mode), (ref.read_bytes(), ref.stat().st_mode))
                 out.unlink()
                 ref.unlink()
@@ -783,7 +785,7 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
         err_empty = self.invoke("build", "-g", empty.name, "-o", "empty_out", status=1, PATH="")
         cli_empty = subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py",
                                     "build", "-g", empty.name, "-o", "empty_out"],
-                                   cwd=self.root, env={"GORDANC": self.bin / "gordanc"},
+                                   cwd=self.root, env={"GORDONC": self.bin / "gordonc"},
                                    capture_output=True, timeout=10)
         self.assertEqual((err_empty.returncode, err_empty.stderr), (cli_empty.returncode, cli_empty.stderr))
         self.assertFalse((self.root / "empty_out").exists())
@@ -791,11 +793,11 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
         # Large (> 1 MiB) compiler binary runs natively without Python on PATH.
         small = self.root / "small.gd"
         small.write_text(body)
-        big_cc = self.root / "big_gordanc"
-        head = f"#!/bin/sh\nexec '{self.bin / 'gordanc'}' \"$@\"\n#"
+        big_cc = self.root / "big_gordonc"
+        head = f"#!/bin/sh\nexec '{self.bin / 'gordonc'}' \"$@\"\n#"
         big_cc.write_bytes((head + " " * ((1 << 20) + 128 - len(head)) + "\n").encode("ascii"))
         big_cc.chmod(0o755)
-        self.invoke("build", "-g", small.name, "-o", "from_big_cc", PATH="", GORDANC=big_cc.name)
+        self.invoke("build", "-g", small.name, "-o", "from_big_cc", PATH="", GORDONC=big_cc.name)
         self.assertEqual(subprocess.check_output([self.root / "from_big_cc"], cwd="/", timeout=10), b"42\n")
         big_cc.unlink()
 
@@ -820,15 +822,15 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
                 out.write_bytes(b"prior")
                 wrapper.write_text(f"""#!{sys.executable}
 import subprocess, sys
-subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=True)
+subprocess.run([{str(self.bin / "gordonc")!r}, *sys.argv[1:]], check=True, close_fds=True)
 {action}
 """)
                 wrapper.chmod(0o755)
                 res = self.invoke("build", "-g", big.name, "-o", out.name,
-                                  status=1, PATH="missing", GORDANC=wrapper.name)
+                                  status=1, PATH="missing", GORDONC=wrapper.name)
                 self.assertIn(b"compiler or source changed", res.stderr)
                 self.assertEqual(out.read_bytes(), b"prior")
-                self.assertEqual(list(self.root.glob("gordan-*")), [])
+                self.assertEqual(list(self.root.glob("gordon-*")), [])
 
         # Resource-limited RLIMIT_AS forces graceful fallback to Python rather than OOM/crash.
         python = self.bin / "python3"
@@ -853,7 +855,7 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
         # Use a Python probe rather than /bin/sh (dash attempts F_DUPFD >= 10, which EINVALs at NOFILE < 11).
         python.write_text(f"#!{sys.executable}\n"
                           "import os, sys\n"
-                          "parts = [os.environ.get('GORDANC', ''), os.environ.get('MARKER', ''), *sys.argv[1:]]\n"
+                          "parts = [os.environ.get('GORDONC', ''), os.environ.get('MARKER', ''), *sys.argv[1:]]\n"
                           "sys.stdout.write('\\0'.join(parts) + '\\0')\n"
                           "sys.exit(23)\n")
         python.chmod(0o755)
@@ -872,7 +874,7 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
                 self.assertEqual(res.returncode, 23, res.stderr)
                 self.assertEqual(os.fsdecode(res.stdout).split("\0")[4:],
                                  ["build", "-g", src_file.name, "-o", "nf_probe", ""])
-                self.assertEqual(list(self.root.glob("gordan-*")), [])
+                self.assertEqual(list(self.root.glob("gordon-*")), [])
 
         r_fd, w_fd = os.pipe()
         try:
@@ -915,7 +917,7 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
 
         # Combined-input 16 MiB ceiling (compiler + source): exact cap runs natively (fresh + overwrite);
         # +1 byte falls back cleanly to Python (probe and real Python) with identical output.
-        cc_size = (self.bin / "gordanc").stat().st_size
+        cc_size = (self.bin / "gordonc").stat().st_size
         cap16 = 16 << 20
         exact_src_size = cap16 - cc_size
         exact_src = self.root / "exact_16m.gd"
@@ -1006,7 +1008,7 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
             ref_10k = self.root / "scale10k_ref"
             subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", "build", "-g",
                             str(scale_gd), "-o", ref_10k.name],
-                           cwd=self.root, env={"GORDANC": self.bin / "gordanc"}, check=True, timeout=20)
+                           cwd=self.root, env={"GORDONC": self.bin / "gordonc"}, check=True, timeout=20)
             self.assertEqual(fresh_10k, (ref_10k.read_bytes(), ref_10k.stat().st_mode))
             scale_out.unlink()
             ref_10k.unlink()
@@ -1028,12 +1030,12 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
                 out_t.chmod(0o444)
                 subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py",
                                 "build", "-g", f"--target={target}", small.name, "-o", out_t.name],
-                               cwd=self.root, env={"GORDANC": self.bin / "gordanc"}, check=True, timeout=15)
+                               cwd=self.root, env={"GORDONC": self.bin / "gordonc"}, check=True, timeout=15)
                 self.assertEqual(got_t, (out_t.read_bytes(), out_t.stat().st_mode))
                 out_t.unlink()
 
     def test_flag_order_direct_build_and_check_match_python_without_python(self):
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         a = self.root / "my a.gd"
         b = self.root / "my b.gd"
         a.write_text("fn main() { println(helper()); }\nfn alt() { println(helper() + 1); }\n")
@@ -1060,7 +1062,7 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
                     actual = out.read_bytes(), out.stat().st_mode, native.stderr
                     out.unlink()
                     cli = subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", *args],
-                                         cwd=self.root, env={"GORDANC": self.bin / "gordanc"},
+                                         cwd=self.root, env={"GORDONC": self.bin / "gordonc"},
                                          capture_output=True, check=True, timeout=10)
                     self.assertEqual(actual, (out.read_bytes(), out.stat().st_mode, cli.stderr))
                 out.unlink()
@@ -1081,7 +1083,7 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
             with self.subTest(direct_check=args):
                 native = self.invoke(*args, PATH="missing")
                 cli = subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", *args],
-                                     cwd=self.root, env={"GORDANC": self.bin / "gordanc"},
+                                     cwd=self.root, env={"GORDONC": self.bin / "gordonc"},
                                      capture_output=True, check=True, timeout=10)
                 self.assertEqual((native.stdout, native.stderr), (cli.stdout, cli.stderr))
 
@@ -1089,11 +1091,11 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
         overwrite_err = self.invoke("build", "-o", a.name, a.name, b.name, status=1, PATH="missing")
         cli_overwrite = subprocess.run(
             [sys.executable, "-EsB", BIN.parent / "tools/cli.py", "build", "-o", a.name, a.name, b.name],
-            cwd=self.root, env={"GORDANC": self.bin / "gordanc"}, capture_output=True, timeout=10)
+            cwd=self.root, env={"GORDONC": self.bin / "gordonc"}, capture_output=True, timeout=10)
         self.assertEqual((overwrite_err.returncode, overwrite_err.stderr),
                          (cli_overwrite.returncode, cli_overwrite.stderr))
         missing_cc = self.invoke("build", "-o", "out", a.name, b.name, status=1,
-                                 GORDANC="./missing compiler", PATH="missing")
+                                 GORDONC="./missing compiler", PATH="missing")
         self.assertEqual(missing_cc.stderr, b"./missing compiler: No such file or directory\n")
 
         # Ambiguous, malformed, duplicate, intermixed, or project-mode invocations MUST fall back to Python.
@@ -1143,12 +1145,12 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
             with self.subTest(real_cli_error=bad_args):
                 native = self.invoke(*bad_args, status=2, PATH=self.bin)
                 cli = subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", *bad_args],
-                                     cwd=self.root, env={"GORDANC": self.bin / "gordanc"},
+                                     cwd=self.root, env={"GORDONC": self.bin / "gordonc"},
                                      capture_output=True, timeout=10)
                 self.assertEqual((native.returncode, native.stderr), (cli.returncode, cli.stderr))
 
     def test_multifile_selected_and_debug_builds_match_python_without_python(self):
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         a = self.root / "my a.gd"
         b = self.root / "sub dir" / "my b.gd"
         b.parent.mkdir()
@@ -1192,7 +1194,7 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
                 self.assertEqual((path.read_bytes(), path.stat().st_mode, native2.stderr), fresh)
                 path.unlink()
                 cli = subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", "build", *args],
-                                     cwd=self.root, env={"GORDANC": self.bin / "gordanc"},
+                                     cwd=self.root, env={"GORDONC": self.bin / "gordonc"},
                                      capture_output=True, check=True, timeout=10)
                 self.assertEqual(fresh, (path.read_bytes(), path.stat().st_mode, cli.stderr))
                 path.unlink()
@@ -1211,7 +1213,7 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
         utf_app.unlink()
         subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py",
                         "-C", "项目/多文件", "build", "-o", "app", "-g", "a.gd", "b.gd"],
-                       cwd=self.root, env={"GORDANC": self.bin / "gordanc"}, check=True, timeout=10)
+                       cwd=self.root, env={"GORDONC": self.bin / "gordonc"}, check=True, timeout=10)
         self.assertEqual(utf_bytes, utf_app.read_bytes())
 
         # Diagnostic path parity on 2nd-file compile error (canonical vs --backend=auto raw) preserves output.
@@ -1227,15 +1229,15 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
             with self.subTest(multi_diag=args):
                 native = self.invoke(*args, status=1, PATH="")
                 cli = subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", *args],
-                                     cwd=self.root, env={"GORDANC": self.bin / "gordanc"},
+                                     cwd=self.root, env={"GORDONC": self.bin / "gordonc"},
                                      capture_output=True, timeout=10)
                 self.assertEqual((native.returncode, native.stderr), (cli.returncode, cli.stderr))
                 self.assertTrue(native.stderr.startswith(expect_prefix), native.stderr)
                 self.assertEqual((prior.stat().st_ino, prior.read_bytes()), (prior_ino, b"PRIOR_BIN"))
-                self.assertEqual(list(self.root.glob("gordan-*")), [])
+                self.assertEqual(list(self.root.glob("gordon-*")), [])
 
     def test_multifile_races_signals_limits_and_protections(self):
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         wrapper = self.root / "multi_wrap"
         f0 = self.root / "m0.gd"
         f1 = self.root / "m1.gd"
@@ -1270,14 +1272,14 @@ subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close
                 wrapper.write_text(f"""#!{sys.executable}
 from pathlib import Path
 import os, subprocess, sys, time
-subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=True)
+subprocess.run([{str(self.bin / "gordonc")!r}, *sys.argv[1:]], check=True, close_fds=True)
 {action}
 """)
                 wrapper.chmod(0o755)
                 res = self.invoke("build", "-g", f0.name, f1.name, f2.name, "-o", race_out.name,
-                                  status=1, PATH="missing", GORDANC=wrapper.name)
+                                  status=1, PATH="missing", GORDONC=wrapper.name)
                 self.assertIn(message, res.stderr)
-                self.assertEqual(list(self.root.glob("gordan-*")), [])
+                self.assertEqual(list(self.root.glob("gordon-*")), [])
                 expected_bytes = b"USER_EDIT" if label == "existing_dest_edited" else b"OLD_BIN"
                 self.assertEqual(race_out.read_bytes(), expected_bytes)
 
@@ -1303,7 +1305,7 @@ time.sleep(30)
                 sig_out.write_bytes(b"KEEP_SIG")
                 with subprocess.Popen(
                     [self.command, "build", "-g", f0.name, f1.name, f2.name, "-o", sig_out.name],
-                    cwd=self.root, env={"PATH": "missing", "GORDANC": sig_wrap.name},
+                    cwd=self.root, env={"PATH": "missing", "GORDONC": sig_wrap.name},
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, preexec_fn=reset_signals,
                 ) as proc:
                     try:
@@ -1313,7 +1315,7 @@ time.sleep(30)
                         self.assertEqual(proc.wait(timeout=10), code)
                     finally:
                         proc.kill()
-                self.assertEqual(list(self.root.glob("gordan-*")), [])
+                self.assertEqual(list(self.root.glob("gordon-*")), [])
                 self.assertEqual(sig_out.read_bytes(), b"KEEP_SIG")
 
         # 3. RLIMIT_NOFILE with MORE files (16) than fd limit: 6 fds succeeds Python-free, 5 fds falls back cleanly.
@@ -1343,7 +1345,7 @@ time.sleep(30)
         python = self.bin / "python3"
         python.write_text(f"#!{sys.executable}\n"
                           "import os, sys\n"
-                          "parts = [os.environ.get('GORDANC', ''), os.environ.get('MARKER', ''), *sys.argv[1:]]\n"
+                          "parts = [os.environ.get('GORDONC', ''), os.environ.get('MARKER', ''), *sys.argv[1:]]\n"
                           "sys.stdout.write('\\0'.join(parts) + '\\0')\n"
                           "sys.exit(23)\n")
         python.chmod(0o755)
@@ -1351,11 +1353,11 @@ time.sleep(30)
                                  cwd=self.root, env={"PATH": str(self.bin)},
                                  capture_output=True, timeout=15, preexec_fn=limit_nofile(5))
         self.assertEqual(res_nf5.returncode, 23, res_nf5.stderr)
-        self.assertEqual(list(self.root.glob("gordan-*")), [])
+        self.assertEqual(list(self.root.glob("gordon-*")), [])
         shutil.rmtree(many_dir)
 
         # 4. Multi-file cumulative 16 MiB budget boundary across 4 files (RLIMIT_AS tightening is covered in baseline).
-        cc_size = (self.bin / "gordanc").stat().st_size
+        cc_size = (self.bin / "gordonc").stat().st_size
         b_dir = self.root / "budget"
         b_dir.mkdir()
         b_bodies = [
@@ -1414,10 +1416,14 @@ time.sleep(30)
 
         # 6. Unsafe multi-file inputs & protected outputs fall back to Python (probe all + end-to-end sample).
         (self.root / "precious.gd").write_text("// KEEP\n")
-        (self.root / "gordan.toml").write_text('[package]\nname = "keep"\nversion = "0.1.0"\n')
+        (self.root / "gordon.toml").write_text('[package]\nname = "keep"\nversion = "0.1.0"\n')
+        (self.root / "gordon.lock").write_text("# Generated by Gordon. Commit this file with your project.\nversion = 1\n")
+        (self.root / "target/gordon").mkdir(parents=True)
+        (self.root / "target/gordon/managed").write_text("MANAGED")
+        (self.root / "gordan.toml").write_text('[package]\nname = "legacy"\nversion = "0.1.0"\n')
         (self.root / "gordan.lock").write_text("# Generated by Gordan. Commit this file with your project.\nversion = 1\n")
         (self.root / "target/gordan").mkdir(parents=True)
-        (self.root / "target/gordan/managed").write_text("MANAGED")
+        (self.root / "target/gordan/managed").write_text("LEGACY_MANAGED")
         (self.root / "sym_t").write_text("SYM")
         (self.root / "sym_out").symlink_to("sym_t")
         (self.root / "hard_a").write_text("HARD")
@@ -1429,7 +1435,8 @@ time.sleep(30)
         python.unlink()
         python.write_text("#!/bin/sh\n" + PROBE)
         python.chmod(0o755)
-        for protected in ("precious.gd", "gordan.toml", "gordan.lock", "target/gordan/managed",
+        for protected in ("precious.gd", "gordon.toml", "gordon.lock", "target/gordon/managed",
+                          "gordan.toml", "gordan.lock", "target/gordan/managed",
                           "sym_out", "hard_a", "hard_b"):
             with self.subTest(protected_probe=protected):
                 argv = ["build", "-g", f0.name, f1.name, f2.name, "-o", protected]
@@ -1441,41 +1448,47 @@ time.sleep(30)
         python.unlink()
         python.symlink_to(sys.executable)
         for args in (
+            ["build", "-g", f0.name, f1.name, f2.name, "-o", "target/gordon/managed"],
             ["build", "-g", f0.name, f1.name, f2.name, "-o", "target/gordan/managed"],
+            ["build", "-g", f0.name, f1.name, f2.name, "-o", "gordan.toml"],
+            ["build", "-g", f0.name, f1.name, f2.name, "-o", "gordan.lock"],
             ["build", "-g", f0.name, "link.gd", "-o", "never_out"],
         ):
             with self.subTest(protected_real=args):
                 native = self.invoke(*args, status=1, PATH=self.bin)
                 cli = subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", *args],
-                                     cwd=self.root, env={"GORDANC": self.bin / "gordanc"},
+                                     cwd=self.root, env={"GORDONC": self.bin / "gordonc"},
                                      capture_output=True, timeout=10)
                 self.assertEqual((native.returncode, native.stderr), (cli.returncode, cli.stderr))
         self.assertEqual((self.root / "precious.gd").read_text(), "// KEEP\n")
-        self.assertEqual((self.root / "target/gordan/managed").read_text(), "MANAGED")
+        self.assertEqual((self.root / "target/gordon/managed").read_text(), "MANAGED")
+        self.assertEqual((self.root / "target/gordan/managed").read_text(), "LEGACY_MANAGED")
+        self.assertEqual((self.root / "gordan.toml").read_text(), '[package]\nname = "legacy"\nversion = "0.1.0"\n')
+        self.assertEqual((self.root / "gordan.lock").read_text(), "# Generated by Gordan. Commit this file with your project.\nversion = 1\n")
         self.assertEqual((self.root / "hard_a").read_text(), "HARD")
         self.assertFalse((self.root / "never_out").exists())
 
         # 7. Project-mode builds stay on the existing Python path (never hijacked by launcher).
         proj = self.root / "proj"
         (proj / "src").mkdir(parents=True)
-        (proj / "gordan.toml").write_text('[package]\nname = "demo"\nversion = "0.1.0"\n')
+        (proj / "gordon.toml").write_text('[package]\nname = "demo"\nversion = "0.1.0"\n')
         (proj / "src/main.gd").write_text("fn main() { println(77); }\n")
         self.invoke("-C", "proj", "build", PATH=self.bin)
         self.invoke("-C", "proj", "build", "--locked", "-g", PATH=self.bin)
-        self.assertEqual(subprocess.check_output([proj / "target/gordan/demo"], timeout=10), b"77\n")
-        self.assertIn(os.fsencode(proj / "src/main.gd"), (proj / "target/gordan/demo").read_bytes())
+        self.assertEqual(subprocess.check_output([proj / "target/gordon/demo"], timeout=10), b"77\n")
+        self.assertIn(os.fsencode(proj / "src/main.gd"), (proj / "target/gordon/demo").read_bytes())
 
         # 8. Missing compiler and missing python3 diagnostics on multi-file -g.
         miss_py = self.invoke("build", "-g", f0.name, f1.name, "-o", "miss_out",
-                              status=1, PATH="missing", GORDANC="./no_such_cc")
+                              status=1, PATH="missing", GORDONC="./no_such_cc")
         self.assertEqual(miss_py.stderr, b"python3: No such file or directory\n")
         miss_cc = self.invoke("build", "-g", f0.name, f1.name, "-o", "miss_out",
-                              status=1, PATH=self.bin, GORDANC="./no_such_cc")
+                              status=1, PATH=self.bin, GORDONC="./no_such_cc")
         self.assertIn(b"error:", miss_cc.stderr)
         self.assertFalse((self.root / "miss_out").exists())
 
     def test_zero_length_inputs_empty_arena_and_unexecutable_compiler(self):
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         z0 = self.root / "z0.gd"
         z1 = self.root / "z1.gd"
         z0.write_bytes(b"")
@@ -1494,7 +1507,7 @@ time.sleep(30)
                 hdr.unlink()
                 subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py",
                                 "build", "--emit-extern-header", z0.name, z1.name, "-o", hdr.name],
-                               cwd=self.root, env={"GORDANC": self.bin / "gordanc"}, check=True, timeout=10)
+                               cwd=self.root, env={"GORDONC": self.bin / "gordonc"}, check=True, timeout=10)
                 self.assertEqual(got, (hdr.read_bytes(), hdr.stat().st_mode))
                 hdr.unlink()
 
@@ -1513,15 +1526,15 @@ time.sleep(30)
         wrap.write_text(f"""#!{sys.executable}
 from pathlib import Path
 import subprocess, sys
-subprocess.run([{str(self.bin / "gordanc")!r}, *sys.argv[1:]], check=True, close_fds=True)
+subprocess.run([{str(self.bin / "gordonc")!r}, *sys.argv[1:]], check=True, close_fds=True)
 Path("z1.gd").write_bytes(b"fn added() {{}}\\n")
 """)
         wrap.chmod(0o755)
         res = self.invoke("build", "--emit-extern-header", z0.name, z1.name, "-o", hdr.name,
-                          status=1, PATH="missing", GORDANC=wrap.name)
+                          status=1, PATH="missing", GORDONC=wrap.name)
         self.assertIn(b"compiler or source changed", res.stderr)
         self.assertEqual(hdr.read_bytes(), b"KEEP_HDR")
-        self.assertEqual(list(self.root.glob("gordan-*")), [])
+        self.assertEqual(list(self.root.glob("gordon-*")), [])
         z1.write_bytes(b"")
 
         # 0-byte executable compiler + 0-byte sources exercise arena_bytes == 0 without UB or leftovers.
@@ -1529,17 +1542,17 @@ Path("z1.gd").write_bytes(b"fn added() {{}}\\n")
         zero_cc.write_bytes(b"")
         zero_cc.chmod(0o755)
         zres = self.invoke("build", "-g", z0.name, z1.name, "-o", "zero_out",
-                           status=1, PATH="", GORDANC=zero_cc.name)
+                           status=1, PATH="", GORDONC=zero_cc.name)
         self.assertIn(b"Exec format error", zres.stderr)
         self.assertFalse((self.root / "zero_out").exists())
-        self.assertEqual(list(self.root.glob("gordan-*")), [])
+        self.assertEqual(list(self.root.glob("gordon-*")), [])
 
         # Non-executable compiler (mode 0644) fails cleanly on both direct -o-first and multi-file -g.
         noexec_cc = self.root / "noexec_cc"
-        shutil.copyfile(self.bin / "gordanc", noexec_cc)
+        shutil.copyfile(self.bin / "gordonc", noexec_cc)
         noexec_cc.chmod(0o644)
         direct_err = self.invoke("build", "-o", "noexec_out", a.name, b.name,
-                                 status=1, PATH="missing", GORDANC=noexec_cc.name)
+                                 status=1, PATH="missing", GORDONC=noexec_cc.name)
         self.assertIn(b"Permission denied", direct_err.stderr)
         self.assertFalse((self.root / "noexec_out").exists())
 
@@ -1547,17 +1560,17 @@ Path("z1.gd").write_bytes(b"fn added() {{}}\\n")
         python = self.bin / "python3"
         python.symlink_to(sys.executable)
         dbg_err = self.invoke("build", "-g", a.name, b.name, "-o", "noexec_dbg",
-                              status=1, PATH=self.bin, GORDANC=noexec_cc.name)
+                              status=1, PATH=self.bin, GORDONC=noexec_cc.name)
         cli_err = subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py",
                                   "build", "-g", a.name, b.name, "-o", "noexec_dbg"],
-                                 cwd=self.root, env={"GORDANC": noexec_cc},
+                                 cwd=self.root, env={"GORDONC": noexec_cc},
                                  capture_output=True, timeout=10)
         self.assertEqual((dbg_err.returncode, dbg_err.stderr), (cli_err.returncode, cli_err.stderr))
         self.assertFalse((self.root / "noexec_dbg").exists())
-        self.assertEqual(list(self.root.glob("gordan-*")), [])
+        self.assertEqual(list(self.root.glob("gordon-*")), [])
 
     def test_source_first_cli_option_forms_and_passthrough_parity(self):
-        shutil.copy(BIN / "gordanc", self.bin)
+        shutil.copy(BIN / "gordonc", self.bin)
         a = self.root / "a.gd"
         b = self.root / "b.gd"
         dash = self.root / "-dash.gd"
@@ -1567,7 +1580,7 @@ Path("z1.gd").write_bytes(b"fn added() {{}}\\n")
         dash.write_text("fn helper() -> i64 { return 55; }\n")
         bad.write_text("fn main() { unknown(); }\n")
 
-        # Probe proves all source-first CLI forms route verbatim to Python rather than gordanc.
+        # Probe proves all source-first CLI forms route verbatim to Python rather than gordonc.
         python = self.bin / "python3"
         python.write_text("#!/bin/sh\n" + PROBE)
         python.chmod(0o755)
@@ -1613,7 +1626,7 @@ Path("z1.gd").write_bytes(b"fn added() {{}}\\n")
                 got = out.read_bytes(), out.stat().st_mode, native.stdout, native.stderr
                 out.unlink()
                 cli = subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", *args],
-                                     cwd=self.root, env={"GORDANC": self.bin / "gordanc"},
+                                     cwd=self.root, env={"GORDONC": self.bin / "gordonc"},
                                      capture_output=True, check=True, timeout=10)
                 self.assertEqual(got, (out.read_bytes(), out.stat().st_mode, cli.stdout, cli.stderr))
                 out.unlink()
@@ -1627,7 +1640,7 @@ Path("z1.gd").write_bytes(b"fn added() {{}}\\n")
             with self.subTest(cli_exact_parity=args):
                 native = self.invoke(*args, status=status, PATH=self.bin)
                 cli = subprocess.run([sys.executable, "-EsB", BIN.parent / "tools/cli.py", *args],
-                                     cwd=self.root, env={"GORDANC": self.bin / "gordanc"},
+                                     cwd=self.root, env={"GORDONC": self.bin / "gordonc"},
                                      capture_output=True, timeout=10)
                 self.assertEqual((native.returncode, native.stdout, native.stderr),
                                  (cli.returncode, cli.stdout, cli.stderr))

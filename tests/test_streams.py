@@ -19,7 +19,7 @@ def memory_limit():
 
 class StreamedInput(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="gordan streams ")
+        tmp = tempfile.TemporaryDirectory(prefix="gordon streams ")
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.input = self.root / "data file"
@@ -30,7 +30,7 @@ class StreamedInput(unittest.TestCase):
         src.write_text(code)
         exe = self.root / mode
         flags = ["--" + mode] if mode != "default" else []
-        result = subprocess.run([ROOT / "bin/gordanc", src, "--stats", *flags, "-o", exe],
+        result = subprocess.run([ROOT / "bin/gordonc", src, "--stats", *flags, "-o", exe],
                                 capture_output=True, text=True, timeout=5, check=True)
         stats = dict(field.split("=") for field in result.stderr.split())
         self.assertEqual(int(stats["streams"]), 0 if mode == "scalar" else streams)
@@ -247,7 +247,7 @@ class StreamedInput(unittest.TestCase):
         src = ROOT / "examples/proofs/line_count.gd"
         exe = self.root / "count"
         trace = self.root / "proof"
-        cli = ROOT / "bin/gordan"
+        cli = ROOT / "bin/gordon"
         subprocess.run([cli, "verify", src, "--allow-io", "--total", "--erase-contracts",
                         "--emit-smt", trace, "-o", exe], capture_output=True, check=True, timeout=20)
         subprocess.run([cli, "replay", trace, "--binary", exe], capture_output=True,
@@ -311,7 +311,7 @@ class StreamedInput(unittest.TestCase):
     def test_real_wordcount_project_stays_bounded_for_file_and_stdin(self):
         source = ROOT / "examples/wordcount/src/main.gd"
         exe = self.root / "words"
-        subprocess.run([ROOT / "bin/gordanc", *sorted((ROOT / "std/src").glob("*.gd")),
+        subprocess.run([ROOT / "bin/gordonc", *sorted((ROOT / "std/src").glob("*.gd")),
                         source, "-o", exe], check=True, timeout=5)
         raw = (b"x" * 65535 + b"\t\xff\n") * 256
         self.input.write_bytes(raw)

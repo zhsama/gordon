@@ -11,10 +11,10 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
+CLI = ROOT / "bin/gordon"
 
 
-@unittest.skipUnless(CLI.is_file() and (ROOT / "bin/gordanc").is_file(), "build native Gordan first")
+@unittest.skipUnless(CLI.is_file() and (ROOT / "bin/gordonc").is_file(), "build native Gordon first")
 class StandardLibraryProofs(unittest.TestCase):
     def verified_program(self, code):
         directory = tempfile.TemporaryDirectory()

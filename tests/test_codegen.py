@@ -13,7 +13,7 @@ import unittest
 from tools.check_targets import direct_linux, qemu_name
 
 ROOT = Path(__file__).resolve().parents[1]
-GORDANC = ROOT / "bin/gordanc"
+GORDONC = ROOT / "bin/gordonc"
 FLAGS = ("-O2", "-ffp-contract=off", "-fno-fast-math", "-fno-strict-aliasing")
 
 PROGRAM = r"""
@@ -304,7 +304,7 @@ def lines(*values):
 
 class Codegen(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="gordan codegen ")
+        tmp = tempfile.TemporaryDirectory(prefix="gordon codegen ")
         self.addCleanup(tmp.cleanup)
         self.cwd = Path(tmp.name)
         (self.cwd / "main.gd").write_text(PROGRAM)
@@ -335,7 +335,7 @@ class Codegen(unittest.TestCase):
         """)
         for emit in ([], ["--emit-c"], ["--emit-llvm"], ["--emit-wasm"], ["--emit-arm64-elf"]):
             with self.subTest(emit=emit):
-                log = self.build(GORDANC, *emit, "--stats", "lookup.gd", "-o", "lookup")
+                log = self.build(GORDONC, *emit, "--stats", "lookup.gd", "-o", "lookup")
                 stats = dict(item.split(b"=") for item in log.split())
                 # Six accesses in the loop plus counts[0]. The final out[size-1]
                 # must still trap for empty input.
@@ -348,31 +348,31 @@ class Codegen(unittest.TestCase):
                     self.assertEqual(out, lines(3, 255))
 
     def test_native(self):
-        self.build(GORDANC, "main.gd", "-o", "program")
+        self.build(GORDONC, "main.gd", "-o", "program")
         self.check_cases()
 
     @unittest.skipUnless(platform.system() == "Linux" and platform.machine() == "x86_64",
                          "requires an x86-64 Linux C toolchain")
     def test_x86_64_assembly(self):
-        self.build(GORDANC, "--emit-x86_64", "main.gd", "-o", "main.s")
+        self.build(GORDONC, "--emit-x86_64", "main.gd", "-o", "main.s")
         self.build("cc", *FLAGS, "main.s", ROOT / "runtime/llvm.c", "-lm", "-o", "program")
         self.check_cases()
 
     def test_direct_linux(self):
         for cpu, flag, runner in direct_linux():
             with self.subTest(cpu=cpu):
-                self.build(GORDANC, flag, "main.gd", "-o", "program")
+                self.build(GORDONC, flag, "main.gd", "-o", "program")
                 if not runner:
                     self.skipTest(f"missing {qemu_name(cpu)}")
                 self.check_cases(tuple(runner))
 
     def test_c(self):
-        self.build(GORDANC, "--emit-c", "main.gd", "-o", "main.c")
+        self.build(GORDONC, "--emit-c", "main.gd", "-o", "main.c")
         self.build("cc", "-std=c11", *FLAGS, "main.c", "-lm", "-o", "program")
         self.check_cases()
 
     def test_llvm(self):
-        driver = os.environ.get("GORDAN_CLANG")
+        driver = os.environ.get("GORDON_CLANG")
         clang = shutil.which(driver) if driver else shutil.which("clang-19") or shutil.which("clang")
         if not clang:
             self.skipTest("Clang 17+ is unavailable")
@@ -381,7 +381,7 @@ class Codegen(unittest.TestCase):
         version = re.search(rb"clang version (\d+)", banner)
         if not version or int(version[1]) < 17:
             self.skipTest("LLVM codegen requires Clang 17+")
-        self.build(GORDANC, "--emit-llvm", "main.gd", "-o", "main.ll")
+        self.build(GORDONC, "--emit-llvm", "main.gd", "-o", "main.ll")
         self.build(clang, "-Wno-override-module", *FLAGS, "main.ll", ROOT / "runtime/llvm.c",
                    "-lm", "-o", "program")
         self.check_cases()

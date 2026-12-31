@@ -1,4 +1,4 @@
-#include "gordan_extern.h"
+#include "gordon_extern.h"
 #include <stdlib.h>
 #include <string.h>
 

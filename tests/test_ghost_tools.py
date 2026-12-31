@@ -2,7 +2,7 @@
 
 import unittest
 
-from gordan.fmt import format_source
+from gordon.fmt import format_source
 
 if __package__:
     from .test_lsp import COMPILER, LspSession, pos, span

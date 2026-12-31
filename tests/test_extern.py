@@ -8,24 +8,24 @@ import sys
 import tempfile
 import unittest
 
-from gordan.targets import host_driver
-from gordan.toolchain import find_zig
+from gordon.targets import host_driver
+from gordon.toolchain import find_zig
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DRIVER = ROOT / "bin/gordan"
-CC = ROOT / "bin/gordanc"
+DRIVER = ROOT / "bin/gordon"
+CC = ROOT / "bin/gordonc"
 IMPORT = 'extern "C" fn channel(x: i64) -> i64;\n'
 
 
 class Extern(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan imports ")))
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon imports ")))
         self.source = self.root / "main.gd"
         self.output = self.root / "app"
 
     def invoke(self, *argv, ok=True, data=b""):
-        cmd = subprocess.run(argv, cwd=self.root, env={**os.environ, "GORDANC": str(CC)},
+        cmd = subprocess.run(argv, cwd=self.root, env={**os.environ, "GORDONC": str(CC)},
                              input=data, capture_output=True, timeout=180)
         self.assertEqual(cmd.returncode, 0 if ok else 1, (argv, cmd.stdout, cmd.stderr))
         self.assertNotIn(b"Traceback", cmd.stderr)

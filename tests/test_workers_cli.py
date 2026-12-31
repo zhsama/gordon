@@ -8,13 +8,13 @@ import sys
 import tempfile
 import unittest
 
-from gordan.binary import check_format
-from gordan.targets import ASSEMBLY, DIRECT, HOST, NATIVE, WASI, host_driver
-from gordan.toolchain import find_zig
+from gordon.binary import check_format
+from gordon.targets import ASSEMBLY, DIRECT, HOST, NATIVE, WASI, host_driver
+from gordon.toolchain import find_zig
 
 BIN = Path(__file__).resolve().parents[1] / "bin"
-CLI = BIN / "gordan"
-COMPILER = BIN / "gordanc"
+CLI = BIN / "gordon"
+COMPILER = BIN / "gordonc"
 PROGRAM = """
 fn answer(n: i64) -> i64 {
     let a = vec(n);
@@ -31,13 +31,13 @@ fn bench_loop() { assert(answer(65537) == 196612); }
 @unittest.skipUnless(CLI.is_file() and COMPILER.is_file(), "build the CLI first")
 class WorkersCLI(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan workers "))).resolve()
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon workers "))).resolve()
         (self.root / "main.gd").write_text(PROGRAM)
         (self.root / "plain.gd").write_text("fn main() {}")
 
     def cli(self, *args, status=0, **env):
         result = subprocess.run([CLI, *args], cwd=self.root, text=True, capture_output=True, timeout=120,
-                                env={**os.environ, "GORDANC": COMPILER, **env})
+                                env={**os.environ, "GORDONC": COMPILER, **env})
         self.assertEqual(result.returncode, status, (args, result.stdout, result.stderr))
         self.assertNotIn("Traceback", result.stderr)
         return result
@@ -47,26 +47,26 @@ class WorkersCLI(unittest.TestCase):
         driver = self.root / "driver"
         driver.write_text(f"#!{sys.executable}\nimport json, sys\nprint(json.dumps(sys.argv[1:]))\nsys.exit(19)\n")
         driver.chmod(0o755)
-        result = self.cli(*args, status=19, GORDAN_CC=driver, GORDAN_CLANG=driver, GORDAN_ZIG=driver,
-                          GORDAN_ANDROID_CLANG=driver, **env)
+        result = self.cli(*args, status=19, GORDON_CC=driver, GORDON_CLANG=driver, GORDON_ZIG=driver,
+                          GORDON_ANDROID_CLANG=driver, **env)
         return [Path(word).name for word in json.loads(result.stdout)]
 
     def test_invalid_counts_and_modes_are_rejected_before_compilation(self):
         for count in ("", "0", "65", "+2", "-1", "1_0", "２", " 2", "2 ", "9" * 5000):
             with self.subTest(count=count[:8]):
-                result = self.cli("build", "main.gd", "--workers", count, status=2, GORDANC="missing")
+                result = self.cli("build", "main.gd", "--workers", count, status=2, GORDONC="missing")
                 self.assertIn("--workers", result.stderr)
         for args in (("build", "main.gd", "--workers=1"), ("build", "main.gd", "--scalar"),
                      ("run", "main.gd", "-g"), ("check", "main.gd"), ("test", "--list"), ("bench", "--list"),
                      ("build", "--lib"), ("build", "--dump-ir"), ("build", "--emit-extern-header"),
                      ("build", "--backend-plugin", "missing")):
             with self.subTest(args=args):
-                result = self.cli(*args, "--workers", "1", status=2, GORDANC="missing")
+                result = self.cli(*args, "--workers", "1", status=2, GORDONC="missing")
                 self.assertIn("--workers", result.stderr)
         for flag, value in (("--backend-plugin", "missing"), ("--scalar", "--emit-c"),
                             ("--avx2", "--backend=llvm"), ("--sse2", "--emit-x86_64")):
             with self.subTest(flag=flag):
-                result = self.cli("build", "main.gd", "--stats", flag, value, status=2, GORDANC="missing")
+                result = self.cli("build", "main.gd", "--stats", flag, value, status=2, GORDONC="missing")
                 self.assertIn(flag, result.stderr)
         self.assertFalse((self.root / "a.out").exists())
 
@@ -104,25 +104,25 @@ os.execv({str(COMPILER)!r}, sys.argv)
         wrapper.chmod(0o755)
         self.cli("dev", "-c", "build", "-c", "run --workers 2", "-c", "build --workers=002 --locked",
                  "-c", "build --stats --workers 2", "-c", "run --workers 2", "-c", "build --workers 4",
-                 "-c", "run", "-c", "build --workers 1 -o custom", GORDANC=wrapper)
+                 "-c", "run", "-c", "build --workers 1 -o custom", GORDONC=wrapper)
         calls = [json.loads(line) for line in (self.root / "calls").read_text().splitlines()]
         counts = [args[args.index("--workers") + 1] if "--workers" in args else None for args in calls]
         self.assertEqual(counts, [None, "2", "2", "4", None, "1"])
         self.assertIn("--stats", calls[2])
-        self.assertEqual((self.root / "custom").read_bytes(), (self.root / "target/gordan/demo").read_bytes())
+        self.assertEqual((self.root / "custom").read_bytes(), (self.root / "target/gordon/demo").read_bytes())
 
     @unittest.skipUnless(HOST == NATIVE, "requires direct x86_64-linux output")
     def test_workspace_batches_and_individual_entries_rebuild_with_workers(self):
         self.cli("new", "app")
         self.cli("new", "lib", "--lib")
-        (self.root / "gordan.toml").write_text('[workspace]\nmembers = ["lib", "app"]\n')
+        (self.root / "gordon.toml").write_text('[workspace]\nmembers = ["lib", "app"]\n')
         (self.root / "app/src/main.gd").write_text(PROGRAM)
         for args, image in ((("build", "--workspace"), "app"),
                             (("test", "--package=app"), "test.suite.0"),
                             (("test", "--package=app", "--no-batch"), "test.test_first"),
                             (("bench", "--workspace", "--iterations=1"), "bench.bench_loop")):
             with self.subTest(args=args):
-                path = self.root / "app/target/gordan" / image
+                path = self.root / "app/target/gordon" / image
                 self.cli(*args)
                 serial = path.read_bytes()
                 self.cli(*args, "--workers", "2")
@@ -140,7 +140,7 @@ os.execv({str(COMPILER)!r}, sys.argv)
         (self.root / "tests/link.gd").write_text('extern "C" fn extra() -> i64;\n'
                                                  "fn test_link() { assert(extra() == answer(3)); }\n")
         (self.root / "extra.c").write_text("#include <stdint.h>\nint64_t extra(void) { return 10; }\n")
-        with (self.root / "gordan.toml").open("a") as manifest:
+        with (self.root / "gordon.toml").open("a") as manifest:
             manifest.write('\n[native]\nsources = ["extra.c"]\n')
         flags = ("--workers", "2", "--backend=native")
         result = self.cli("build", *flags, "--stats")
@@ -149,9 +149,9 @@ os.execv({str(COMPILER)!r}, sys.argv)
         self.assertIn("3 passed", self.cli("test", *flags).stdout)
         self.assertIn("1 passed", self.cli("bench", *flags, "--iterations=1").stdout)
         self.cli("build", "--workers", "2", "--emit-x86_64", "-o", "out.s")
-        self.cli("link", "out.s", "--link", "extra.c", "-o", "saved", GORDANC="missing")
+        self.cli("link", "out.s", "--link", "extra.c", "-o", "saved", GORDONC="missing")
         self.cli("build", "main.gd", *flags, "--link", "extra.c", "-o", "explicit")
-        image = (self.root / "target/gordan/demo.native").read_bytes()
+        image = (self.root / "target/gordon/demo.native").read_bytes()
         for name in ("explicit", "saved"):
             self.assertEqual((self.root / name).read_bytes(), image)
         for args in (("--target=aarch64-linux",), ("main.gd", "--link", "extra.c")):
@@ -169,7 +169,7 @@ os.execv({str(COMPILER)!r}, sys.argv)
                     result = self.cli("build", "main.gd", "--workers", "2", plan.emit, "--stats", "-o", unit)
                     self.assertIn("parallel_loops=1 ", result.stderr)
                     units[plan] = unit
-                args = self.link_args("link", units[plan], "--target", target, GORDANC="missing")
+                args = self.link_args("link", units[plan], "--target", target, GORDONC="missing")
                 self.assertEqual(args.count("schedule.c"), 1)
                 self.assertNotIn("llvm.c", args)
                 self.assertNotIn("parallel.c", args)
@@ -194,11 +194,11 @@ os.execv({str(COMPILER)!r}, sys.argv)
             for target in ("x86_64-linux", "aarch64-macos", "x86_64-freebsd", "aarch64-linux-android",
                            "x86_64-windows", "wasm32-wasi"):
                 with self.subTest(target=target, backend=backend):
-                    args = self.link_args("link", unit, "--target", target, GORDANC="missing")
+                    args = self.link_args("link", unit, "--target", target, GORDONC="missing")
                     self.assertEqual("-pthread" in args, target.endswith(("-linux", "-macos", "-freebsd")))
                     self.assertEqual(args.count("parallel.c"), int(backend == "llvm"))
             unit.write_bytes(b"\n" + unit.read_bytes())
-            args = self.link_args("link", unit, "--target=x86_64-linux", GORDANC="missing")
+            args = self.link_args("link", unit, "--target=x86_64-linux", GORDONC="missing")
             self.assertNotIn("-pthread", args)
             self.assertNotIn("parallel.c", args)
             for source, count in (("main.gd", "1"), ("plain.gd", "2")):
@@ -206,7 +206,7 @@ os.execv({str(COMPILER)!r}, sys.argv)
                 self.assertNotIn("-pthread", args)
                 self.assertNotIn("parallel.c", args)
 
-    def test_host_one_pass_and_saved_units_match_without_reinvoking_gordanc(self):
+    def test_host_one_pass_and_saved_units_match_without_reinvoking_gordonc(self):
         for backend, suffix in (("c", "c"), ("llvm", "ll")):
             with self.subTest(backend=backend):
                 if not host_driver(backend) and not find_zig():
@@ -216,7 +216,7 @@ os.execv({str(COMPILER)!r}, sys.argv)
                 self.assertIn("parallel_loops=1 ", result.stderr)
                 unit = "saved." + suffix
                 self.cli("build", "main.gd", "--workers", "2", "--emit-" + backend, "-o", unit)
-                self.cli("link", unit, "-o", "linked", GORDANC="missing")
+                self.cli("link", unit, "-o", "linked", GORDONC="missing")
                 self.assertEqual((self.root / "direct").read_bytes(), (self.root / "linked").read_bytes())
                 for image in ("direct", "linked"):
                     output = subprocess.check_output([self.root / image, "arg"], text=True, timeout=10)

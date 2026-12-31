@@ -16,10 +16,10 @@ from unittest.mock import patch
 import build
 
 
-@unittest.skipUnless((build.BIN / "gordan").is_file(), "build bin/gordan first")
+@unittest.skipUnless((build.BIN / "gordon").is_file(), "build bin/gordon first")
 class DistributionTests(unittest.TestCase):
     def setUp(self):
-        directory = tempfile.TemporaryDirectory(prefix="gordan dist ")
+        directory = tempfile.TemporaryDirectory(prefix="gordon dist ")
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name).resolve()
         self.source = self.root / "source"
@@ -33,8 +33,8 @@ class DistributionTests(unittest.TestCase):
         archive = build.BUILD / f"{build.RELEASE}.tar.gz"
         original = archive.read_bytes()
         extras = (
-            "compiler/local.gd", "tools/gordan/debug.py", "docs/notes.md", "tests/test_local.py",
-            "examples/other/gordan.toml", "examples/stats/target/test.gd", "std/src/scratch.gd",
+            "compiler/local.gd", "tools/gordon/debug.py", "docs/notes.md", "tests/test_local.py",
+            "examples/other/gordon.toml", "examples/stats/target/test.gd", "std/src/scratch.gd",
             "editors/vscode/node_modules/module/package.json", "editors/vscode/local.vsix",
             "editors/vscode/extra.js", "bench/results/local.json", "build/stage0",
         )
@@ -42,7 +42,7 @@ class DistributionTests(unittest.TestCase):
             path = self.source / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"unpublished")
-        for name, mode in (("bin/gordanc", 0o600), ("README.md", 0o777)):
+        for name, mode in (("bin/gordonc", 0o600), ("README.md", 0o777)):
             path = self.source / name
             path.chmod(mode)
             os.utime(path, (1, 1))
@@ -58,10 +58,10 @@ class DistributionTests(unittest.TestCase):
                 name = str(Path(member.name).relative_to(build.RELEASE))
                 self.assertTrue(member.isfile())
                 self.assertEqual((member.uid, member.gid, member.mtime), (0, 0, 0))
-                executable = name in {"bin/gordan", "bin/gordanc", "build.py", "gordan"}
+                executable = name in {"bin/gordon", "bin/gordonc", "build.py", "gordon"}
                 self.assertEqual(member.mode, 0o755 if executable else 0o644, name)
             for name in ("editors/vscode/extension.js", "editors/vscode/package-lock.json",
-                         "editors/vscode/syntaxes/gordan.tmLanguage.json", "build/runtime.gd",
+                         "editors/vscode/syntaxes/gordon.tmLanguage.json", "build/runtime.gd",
                          "examples/verified_search/tests/cli.py"):
                 self.assertIn(f"{build.RELEASE}/{name}", names)
 
@@ -75,7 +75,7 @@ class DistributionTests(unittest.TestCase):
             self.assertEqual(package.extractfile(f"{build.RELEASE}/{program}").read(), (snapshot / program).read_bytes())
 
     def test_release_rejects_symlinked_inputs_including_parent_directories(self):
-        for name in ("README.md", "tools/gordan"):
+        for name in ("README.md", "tools/gordon"):
             with self.subTest(name=name):
                 path = self.source / name
                 moved = path.rename(self.root / path.name)
@@ -95,10 +95,10 @@ class DistributionTests(unittest.TestCase):
             if not path.is_symlink():
                 path.chmod(path.stat().st_mode & 0o555)
         (self.root / "python3").symlink_to(sys.executable)
-        env = {"PATH": f"{prefix}/bin:{self.root}", "GORDAN_HOME": str(self.root / "home")}
+        env = {"PATH": f"{prefix}/bin:{self.root}", "GORDON_HOME": str(self.root / "home")}
 
         def cli(*args, cwd=self.root):
-            result = subprocess.run(["gordan", *args], cwd=cwd, env=env, capture_output=True)
+            result = subprocess.run(["gordon", *args], cwd=cwd, env=env, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             return result.stdout
 
@@ -118,7 +118,7 @@ class DistributionTests(unittest.TestCase):
         target = prefix / "lib" / build.RELEASE
         neighbor = prefix / "bin/other"
         neighbor.write_text("untouched")
-        subprocess.run([prefix / "bin/gordan", "--version"], capture_output=True, check=True)
+        subprocess.run([prefix / "bin/gordon", "--version"], capture_output=True, check=True)
         result = subprocess.run([sys.executable, target / "build.py", "uninstall", "--prefix", prefix],
                                 cwd=self.root, env={"PATH": "/nonexistent"}, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -141,19 +141,19 @@ class DistributionTests(unittest.TestCase):
             build.uninstall(self.prefix)
         self.assertEqual(doc.read_bytes(), b"local edits")
         doc.write_bytes(original)
-        link = self.prefix / "bin/gordanc"
+        link = self.prefix / "bin/gordonc"
         link.unlink()
         link.symlink_to(sys.executable)
         with self.assertRaisesRegex(SystemExit, "unrelated command"):
             build.uninstall(self.prefix)
         self.assertTrue(link.samefile(sys.executable))
-        self.assertTrue((link.parent / "gordan").is_file())
+        self.assertTrue((link.parent / "gordon").is_file())
 
     def test_uninstall_restores_commands_when_retiring_the_tree_fails(self):
         build.install(self.prefix)
         with patch.object(Path, "rename", side_effect=PermissionError), self.assertRaises(PermissionError):
             build.uninstall(self.prefix)
-        for name in ("gordan", "gordanc"):
+        for name in ("gordon", "gordonc"):
             self.assertTrue((self.prefix / "bin" / name).is_file())
         build.uninstall(self.prefix)
 

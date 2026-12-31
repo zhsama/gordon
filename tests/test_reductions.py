@@ -18,7 +18,7 @@ class NativeCases(unittest.TestCase):
         programs = []
         for name, flags in (("native", []), ("scalar", ["--scalar"])):
             path = root / name
-            result = subprocess.run([ROOT / "bin/gordan", "build", file, *flags, "--stats", "-o", path],
+            result = subprocess.run([ROOT / "bin/gordon", "build", file, *flags, "--stats", "-o", path],
                                     check=True, text=True, capture_output=True, timeout=5)
             if versions is not None:
                 stats = dict(pair.split("=") for pair in result.stderr.split())
@@ -61,7 +61,7 @@ class Reductions(NativeCases):
             path.write_text(source)
             exe = path.with_suffix("")
             for mode in ([], ["--sse2"], ["--avx2"], ["--scalar"]):
-                result = subprocess.run([ROOT / "bin/gordanc", path, *mode, "--stats", "-o", exe],
+                result = subprocess.run([ROOT / "bin/gordonc", path, *mode, "--stats", "-o", exe],
                                         check=True, text=True, capture_output=True, timeout=5)
                 loops = 0 if mode == ["--scalar"] else 2
                 self.assertIn(f" vector_loops={loops} ", result.stderr)

@@ -9,19 +9,19 @@ import unittest
 from unittest.mock import patch
 
 BIN = Path(__file__).resolve().parents[1] / "bin"
-CLI = BIN / "gordan"
-CC = Path(os.environ.get("GORDANC", BIN / "gordanc")).resolve()
+CLI = BIN / "gordon"
+CC = Path(os.environ.get("GORDONC", BIN / "gordonc")).resolve()
 
 
 @unittest.skipUnless(CLI.is_file() and CC.is_file(), "build the Linux toolchain first")
 class DebugCLI(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan debug "))).resolve()
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon debug "))).resolve()
         self.source = self.root / "main.gd"
         self.source.write_text("fn main() { println(arg(1)); }\n")
 
     def cli(self, *args, cwd=None, status=0, compiler=CC):
-        env = dict(os.environ, GORDANC=str(compiler), GORDAN_ZIG="missing")
+        env = dict(os.environ, GORDONC=str(compiler), GORDON_ZIG="missing")
         result = subprocess.run([CLI, *args], cwd=cwd or self.root, capture_output=True, env=env, timeout=15)
         self.assertEqual(result.returncode, status, (args, result.stderr))
         self.assertNotIn(b"Traceback", result.stderr)
@@ -37,7 +37,7 @@ class DebugCLI(unittest.TestCase):
 
     def test_native_targets_and_cross_runner_receive_debug_images(self):
         with patch.object(sys, "path", [str(BIN.parent / "tools"), *sys.path]):
-            from gordan.binary import check_format
+            from gordon.binary import check_format
 
         for cpu in ("x86_64", "aarch64", "riscv32", "riscv64", "loongarch64", "powerpc64le", "s390x", "i686", "armv7"):
             target = cpu + "-linux"
@@ -55,7 +55,7 @@ class DebugCLI(unittest.TestCase):
         self.cli("init", "--name", "demo")
         main = self.root / "src/main.gd"
         main.write_bytes(self.source.read_bytes())
-        binary = self.root / "target/gordan/demo"
+        binary = self.root / "target/gordon/demo"
         self.cli("build")
         normal = binary.read_bytes()
         self.assertNotIn(os.fsencode(main), normal)
@@ -81,7 +81,7 @@ class DebugCLI(unittest.TestCase):
         self.cli("build", "--debug", cwd=app)
         moved = app.rename(self.root / "moved")
         self.cli("run", "--debug", "--locked", cwd=moved)
-        binary = moved / "target/gordan/app"
+        binary = moved / "target/gordon/app"
         self.assertNotIn(os.fsencode(extra), binary.read_bytes())
         old = moved / "src/extra.gd"
         self.assertIn(os.fsencode(old), binary.read_bytes())

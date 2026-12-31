@@ -10,8 +10,8 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
-COMPILER = Path(os.environ.get("GORDANC", ROOT / "bin/gordanc")).resolve()
+CLI = ROOT / "bin/gordon"
+COMPILER = Path(os.environ.get("GORDONC", ROOT / "bin/gordonc")).resolve()
 NODE = shutil.which("node")
 
 EXCHANGE = """
@@ -32,7 +32,7 @@ EXCHANGE = """
 
 class WebExports(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordan web ")))
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gordon web ")))
         self.source = self.root / "functions.gd"
         self.out = self.root / "pkg"
 
@@ -40,7 +40,7 @@ class WebExports(unittest.TestCase):
         args = [CLI, "export", "--kind", "wasm", self.source, "-o", self.out, *options]
         for name in names:
             args.extend(("--function", name))
-        env = dict(os.environ, GORDAN_ZIG="missing", GORDAN_CC="missing")
+        env = dict(os.environ, GORDON_ZIG="missing", GORDON_CC="missing")
         result = subprocess.run(args, cwd=self.root, env=env, stdin=subprocess.DEVNULL,
                                 text=True, capture_output=True, timeout=30)
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
@@ -51,12 +51,12 @@ class WebExports(unittest.TestCase):
 
     def caller(self, script):
         # The JS loader must work with the embedded interface alone.
-        (self.out / "gordan.json").rename(self.root / "reference.json")
+        (self.out / "gordon.json").rename(self.root / "reference.json")
         program = """
             import assert from 'node:assert/strict';
             import {readFileSync} from 'node:fs';
-            import {instantiate} from './gordan.mjs';
-            const bytes = readFileSync('gordan.wasm');
+            import {instantiate} from './gordon.mjs';
+            const bytes = readFileSync('gordon.wasm');
         """ + script
         result = subprocess.run([NODE, "--input-type=module"], input=program, cwd=self.out,
                                 text=True, capture_output=True, timeout=15)
@@ -64,15 +64,15 @@ class WebExports(unittest.TestCase):
 
     def test_compiler_describes_writes_and_ghost_assumptions_without_toolchain(self):
         self.source.write_text(EXCHANGE)
-        subprocess.run([COMPILER, "--emit-wasm-lib", "--header", "gordan.json",
+        subprocess.run([COMPILER, "--emit-wasm-lib", "--header", "gordon.json",
                         "--export", "data::exchange", "--export", "positive",
-                        "-o", "gordan.wasm", self.source], cwd=self.root, env={"PATH": ""},
+                        "-o", "gordon.wasm", self.source], cwd=self.root, env={"PATH": ""},
                        check=True, timeout=15)
-        interface = json.loads((self.root / "gordan.json").read_bytes())
+        interface = json.loads((self.root / "gordon.json").read_bytes())
         self.assertEqual(interface["version"], 1)
         functions = {entry["name"]: entry for entry in interface["functions"]}
         exchange = functions["data::exchange"]
-        self.assertEqual(exchange["symbol"], "gordan_data_exchange")
+        self.assertEqual(exchange["symbol"], "gordon_data_exchange")
         self.assertEqual(exchange["parameters"], [
             {"name": "values", "type": "vec", "mutable": True},
             {"name": "x", "type": "i64", "mutable": False},
@@ -92,7 +92,7 @@ class WebExports(unittest.TestCase):
         self.assertIn("read_stdin", self.export("ok", "indirect", status=1))
         self.assertIn("counterexample", self.export("ok", "bad", options=("--verify",), status=1))
         self.assertIn("verified ok", self.export("ok", options=("--verify",)))
-        self.assertEqual({p.name for p in self.out.iterdir()}, {"gordan.json", "gordan.mjs", "gordan.wasm"})
+        self.assertEqual({p.name for p in self.out.iterdir()}, {"gordon.json", "gordon.mjs", "gordon.wasm"})
 
     @unittest.skipUnless(NODE, "requires Node.js")
     def test_verified_module_needs_no_imports_and_keeps_runtime_preconditions(self):
@@ -101,17 +101,17 @@ class WebExports(unittest.TestCase):
         self.caller("""
             const mod = new WebAssembly.Module(bytes);
             assert.deepEqual(WebAssembly.Module.imports(mod), []);
-            const sections = WebAssembly.Module.customSections(mod, 'gordan.interface');
+            const sections = WebAssembly.Module.customSections(mod, 'gordon.interface');
             assert.equal(sections.length, 1);
             assert.deepEqual(Buffer.from(sections[0]), readFileSync('../reference.json'));
             const raw = new WebAssembly.Instance(mod).exports;
             assert.deepEqual(Object.keys(raw).sort(), [
-                'gd_array', 'gd_error', 'gd_reset', 'gordan_data_exchange', 'gordan_positive', 'memory'
+                'gd_array', 'gd_error', 'gd_reset', 'gordon_data_exchange', 'gordon_positive', 'memory'
             ]);
             assert.ok(raw.memory instanceof WebAssembly.Memory);
             const a = raw.gd_array(1n, 8n);
-            assert.equal(raw.gordan_data_exchange(a, 42n), 0n);
-            assert.equal(raw.gordan_data_exchange(a, 13n), 42n);
+            assert.equal(raw.gordon_data_exchange(a, 42n), 0n);
+            assert.equal(raw.gordon_data_exchange(a, 13n), 42n);
             assert.equal(raw.gd_error(), 0n);
             assert.equal(raw.gd_reset(0n), undefined);
 

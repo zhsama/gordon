@@ -16,20 +16,20 @@ from bench.find import measure
 
 class FindBenchmark(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="gordan find ")
+        tmp = tempfile.TemporaryDirectory(prefix="gordon find ")
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
-    def test_raw_module_through_both_gordan_builds(self):
+    def test_raw_module_through_both_gordon_builds(self):
         output = self.root / "results.json"
         subprocess.run([sys.executable, measure.__file__, "--file", "search.gd", "--bytes", "257",
-                        "--tools", "gordan", "gordan-scalar", "--warmups", "0", "--runs", "1",
+                        "--tools", "gordon", "gordon-scalar", "--warmups", "0", "--runs", "1",
                         "--output", output], check=True, timeout=20, stdout=subprocess.DEVNULL)
         report = json.loads(output.read_text())
         source = measure.run.ROOT / "compiler/search.gd"
         case = report["workloads"]["compiler"]
         self.assertEqual(case["sha256"], measure.run.digest(source))
-        self.assertEqual(set(case["samples"]), {"gordan", "gordan-scalar"})
+        self.assertEqual(set(case["samples"]), {"gordon", "gordon-scalar"})
         self.assertEqual(report["sha256"]["std/src/strings.gd"],
                          measure.run.digest(measure.run.ROOT / "std/src/strings.gd"))
         self.check_positions(case, source.read_bytes())
@@ -66,7 +66,7 @@ class FindBenchmark(unittest.TestCase):
         self.assertNotEqual(other["expected_stdout"], cases["binary"]["expected_stdout"])
 
     def test_all_offsets_checked_during_warmups_and_rotated_samples(self):
-        args = argparse.Namespace(tools=["gordan", "rust"], warmups=1, runs=3)
+        args = argparse.Namespace(tools=["gordon", "rust"], warmups=1, runs=3)
         case = measure.write_case(self.root / "input", b"ababa", [b"aba", b"abc"])
         binaries = {tool: self.root / tool for tool in args.tools}
         order = []
@@ -81,8 +81,8 @@ class FindBenchmark(unittest.TestCase):
 
         with patch.object(measure.run, "timed", side_effect=timed), redirect_stdout(io.StringIO()):
             sample()
-            self.assertEqual(order, ["rust", "gordan", "gordan", "rust"] * 2)
-            self.assertEqual(case["samples"]["gordan"],
+            self.assertEqual(order, ["rust", "gordon", "gordon", "rust"] * 2)
+            self.assertEqual(case["samples"]["gordon"],
                              {"run_ns": [3, 6, 7], "min_ns": 3, "median_ns": 6, "max_ns": 7})
             # Same number and sum of hits, different positions.
             stdout = b"1\n1\n-1\n-1\n"

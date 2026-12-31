@@ -7,8 +7,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "bin/gordan"
-CC = ROOT / "bin/gordanc"
+CLI = ROOT / "bin/gordon"
+CC = ROOT / "bin/gordonc"
 
 
 class GhostContracts(unittest.TestCase):

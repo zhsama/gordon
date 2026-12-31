@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 
-CC = Path(__file__).resolve().parents[1] / "bin/gordanc"
+CC = Path(__file__).resolve().parents[1] / "bin/gordonc"
 MAX = (1 << 64) - 1
 TOP = 1 << 63
 
