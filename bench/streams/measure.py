@@ -21,13 +21,13 @@ import run
 
 DEFAULT_BYTES = 16 * 1024 * 1024
 DEFAULT_SEED = "gordan-streams-v1"
-TOOLS = ("gordan", "blood", "rattle", "rust")
+TOOLS = ("gordon", "blood", "rattle", "rust")
 SOURCES = ("main.gd", "main.blood", "package.blood", "main.rs")
 
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tools", nargs="+", choices=(*TOOLS, "gordan-scalar", "gordan-sse2", "gordan-avx2"))
+    parser.add_argument("--tools", nargs="+", choices=(*TOOLS, "gordon-scalar", "gordon-sse2", "gordon-avx2"))
     parser.add_argument("--comparators", type=Path, help="trusted env.sh and build-rattle directory")
     parser.add_argument("--builds", type=int, default=3)
     parser.add_argument("--warmups", type=int, default=1)
@@ -40,7 +40,7 @@ def parse_args():
     if args.comparators:
         args.comparators = args.comparators.resolve()
     if not args.tools:
-        args.tools = list(TOOLS) if args.comparators else ["gordan"]
+        args.tools = list(TOOLS) if args.comparators else ["gordon"]
     if len(args.tools) != len(set(args.tools)):
         parser.error("duplicate tools")
     if min(args.builds, args.runs) < 1 or args.warmups < 0:
@@ -138,7 +138,7 @@ def main():
     if sys.platform != "linux" or platform.machine() != "x86_64":
         sys.exit("requires Linux x86-64")
     os.environ["LC_ALL"] = "C"
-    os.environ.pop("GORDANC", None)
+    os.environ.pop("GORDONC", None)
     signal.signal(signal.SIGALRM, run.timeout)
     configs = {t: run.configure(t, args.comparators) for t in args.tools}
     report = {
@@ -154,7 +154,7 @@ def main():
         },
     }
     print(f"{'tool':8} {'build ms':>11} {'run ms':>11} {'empty ms':>11} {'stripped B':>12}", flush=True)
-    with tempfile.TemporaryDirectory(prefix="gordan-streams-") as directory:
+    with tempfile.TemporaryDirectory(prefix="gordon-streams-") as directory:
         tmp = Path(directory).resolve()
         if "blood" in configs:
             home = tmp / "home"

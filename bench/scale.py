@@ -100,15 +100,15 @@ def benchmark(size, args, configs, tmp):
         if "error" not in row:
             row["median_build_ns"] = median(b["build_ns"] for b in row["builds"])
             row["median_stripped_bytes"] = median(b["stripped_bytes"] for b in row["builds"])
-    baseline = samples.get("gordan", {}).get("median_build_ns")
+    baseline = samples.get("gordon", {}).get("median_build_ns")
     for tool, row in samples.items():
         if "error" in row:
             print(f"{size:9} {tool:12} {'FAILED':>11}", flush=True)
             continue
         ratio = "-"
         if baseline:
-            row["build_ratio_to_gordan"] = row["median_build_ns"] / baseline
-            ratio = f"{row['build_ratio_to_gordan']:.3f}"
+            row["build_ratio_to_gordon"] = row["median_build_ns"] / baseline
+            ratio = f"{row['build_ratio_to_gordon']:.3f}"
         print(f"{size:9} {tool:12} {row['median_build_ns']/1e6:11.3f} {ratio:>11}"
               f" {row['median_stripped_bytes']:12g}", flush=True)
     return {"functions": size, "helpers": helpers, "files": files,
@@ -126,7 +126,7 @@ def parse_args():
     if args.comparators:
         args.comparators = args.comparators.resolve()
     if not args.tools:
-        args.tools = ["gordan", "blood", "rattle", "rust"] if args.comparators else ["gordan"]
+        args.tools = ["gordon", "blood", "rattle", "rust"] if args.comparators else ["gordon"]
     if args.builds < 1 or min(args.sizes) < 1:
         parser.error("--builds and all --sizes must be positive")
     if len(set(args.tools)) != len(args.tools) or len(set(args.sizes)) != len(args.sizes):
@@ -137,7 +137,7 @@ def parse_args():
 def main():
     args = parse_args()
     os.environ["LC_ALL"] = "C"
-    os.environ.pop("GORDANC", None)
+    os.environ.pop("GORDONC", None)
     signal.signal(signal.SIGALRM, run.timeout)
     configs = {tool: run.configure(tool, args.comparators) for tool in args.tools}
     report = {
@@ -149,10 +149,10 @@ def main():
                      "tool_order": args.tools, "workload_order": args.sizes},
         "workloads": {},
     }
-    print(f"{'functions':>9} {'tool':12} {'build ms':>11} {'/gordan':>11} {'stripped B':>12}", flush=True)
+    print(f"{'functions':>9} {'tool':12} {'build ms':>11} {'/gordon':>11} {'stripped B':>12}", flush=True)
     failed = False
     for size in args.sizes:
-        with tempfile.TemporaryDirectory(prefix="gordan-scale-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="gordon-scale-") as tmp:
             workload = benchmark(size, args, configs, Path(tmp).resolve())
         report["workloads"][str(size)] = workload
         if any("error" in row for row in workload["samples"].values()):

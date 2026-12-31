@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gordan 0.1 性能对照</title>
+<title>Gordon 0.1 性能对照</title>
 <style>
 :root {
   color-scheme: light dark;
@@ -87,7 +87,7 @@ footer p {margin:5px 0}
   <div class="summary" aria-live="polite">
     <span id="total"></span><span id="score">项达到 10 倍目标</span><span id="smoke-badge" class="badge" hidden>SMOKE 试通样例，非正式结论</span><span id="unit"></span>
   </div>
-  <div class="grid scale"><span id="subject">Gordan</span><div class="axis"></div><span id="ratio" style="text-align:right">对照 ÷ Gordan</span></div>
+  <div class="grid scale"><span id="subject">Gordon</span><div class="axis"></div><span id="ratio" style="text-align:right">对照 ÷ Gordon</span></div>
   <div id="rows" aria-label="各任务的中位数及比值"></div>
   <footer><p id="method"></p><p id="env"></p><p id="legend"></p></footer>
 </main>
@@ -97,27 +97,27 @@ const meta = /* META */;
 const supplemental = /* SUPPLEMENTAL */;
 const labels = {blood:"Blood",rattle:"Rattle",rust:"Rust","rust-s":"Rust s","rust-z":"Rust z",
   "rust-nostd":"Rust no_std","blood-dev":"Blood dev","rattle-dev":"Rattle dev","rust-debug":"Rust debug",
-  "gordan-scalar":"Gordan 标量","gordan-debug":"Gordan -g","gordan-debug-scalar":"Gordan -g 标量",
+  "gordon-scalar":"Gordon 标量","gordon-debug":"Gordon -g","gordon-debug-scalar":"Gordon -g 标量",
   "blood-release-default":"Blood 默认 --release","blood-dev-symbols":"Blood dev --symbols",
   "blood-release-symbols":"Blood release --symbols","rattle-release-o3":"Rattle -O3",
   "rust-dev-nodebug":"Rust -O0 debuginfo=0","rust-dev-lines":"Rust -O0 line-tables",
   "rust-release-lines":"Rust -O3 line-tables",llvm:"LLVM",c:"C"};
 const shared = {best:"Blood 和 Rattle 中较快者",blood:"Blood（单对照）",rattle:"Rattle（单对照）",rust:"Rust（参考）"};
 const configs = {
-  run_ns: {...shared,"gordan-scalar":"Gordan 标量（整组消融）"},
-  find_ns: {...shared,"gordan-scalar":"Gordan 标量（整组消融）"},
+  run_ns: {...shared,"gordon-scalar":"Gordon 标量（整组消融）"},
+  find_ns: {...shared,"gordon-scalar":"Gordon 标量（整组消融）"},
   backend: {"llvm:run_ns":"LLVM 运行耗时","c:run_ns":"C 运行耗时",
     "llvm:build_ns":"LLVM 构建耗时","c:build_ns":"C 构建耗时","llvm:bytes":"LLVM 体积","c:bytes":"C 体积"},
-  kernel_ns: {...shared,"gordan-scalar":"Gordan 标量（整组消融）"},
-  edit_ns: {...shared,"gordan-scalar":"Gordan 标量（整组消融）"},
+  kernel_ns: {...shared,"gordon-scalar":"Gordon 标量（整组消融）"},
+  edit_ns: {...shared,"gordon-scalar":"Gordon 标量（整组消融）"},
   build_ns: {
     best:"旧重优化：Blood(full LTO)/Rattle(WP) 较快者",
     blood:"旧重优化：Blood（--lto full，单对照）",
     rattle:"旧重优化：Rattle（--whole-program，单对照）",
     rust:"旧重优化：Rust（-O3 无 LTO，参考）",
-    dev:"旧开发对照：Blood/Rattle dev（Gordan 无 DWARF）",
+    dev:"旧开发对照：Blood/Rattle dev（Gordon 无 DWARF）",
     "rust-debug":"Rust debug（-O0 debuginfo=2，参考）",
-    "gordan-scalar":"Gordan 标量（整组消融，非 dev）"
+    "gordon-scalar":"Gordon 标量（整组消融，非 dev）"
   },
   stripped_bytes: {rust:"Rust 常规发布",small:"Rust s 和 z 中较小者","rust-nostd":"Rust no_std 静态版",blood:"Blood（参考）",rattle:"Rattle（参考）"},
   supplemental: {}
@@ -127,24 +127,24 @@ const suppSpecs = {};
 if (supplemental["scaling-8cpu"]) {
   const s8 = supplemental["scaling-8cpu"];
   const has8 = t => s8.tools.includes(t);
-  if (has8("gordan") && (has8("blood") || has8("rattle") || has8("rust"))) {
+  if (has8("gordon") && (has8("blood") || has8("rattle") || has8("rust"))) {
     const dual = ["blood","rattle"].filter(has8);
     const refs = ["rust"].filter(has8);
     configs.supplemental["scaling-8cpu:best"] = "8 CPU · new-output · 旧重优化（Blood full LTO / Rattle WP；Rust 参考）";
     suppSpecs["scaling-8cpu:best"] = {
-      key:"scaling-8cpu", base:"gordan", ablation:has8("gordan-scalar")?"gordan-scalar":null,
+      key:"scaling-8cpu", base:"gordon", ablation:has8("gordon-scalar")?"gordon-scalar":null,
       goal:["blood","rattle"], dual, refs, unsupportedKey:null,
       note:"纯 new-output 旧重优化参数全核独立轨（与 overwrite 严格分轨，不与单核 7 套混算，不与 Blood 默认 --release 混轨；Rust 仅作参考，不计入双目标）"
     };
   }
-  if (has8("gordan") && (has8("blood-dev") || has8("rattle-dev") || has8("rust-debug"))) {
+  if (has8("gordon") && (has8("blood-dev") || has8("rattle-dev") || has8("rust-debug"))) {
     const dual = ["blood-dev","rattle-dev"].filter(has8);
     const refs = ["rust-debug"].filter(has8);
-    configs.supplemental["scaling-8cpu:dev"] = "8 CPU · new-output · 旧开发对照（Gordan 无 DWARF vs 对方 dev；Rust 参考）";
+    configs.supplemental["scaling-8cpu:dev"] = "8 CPU · new-output · 旧开发对照（Gordon 无 DWARF vs 对方 dev；Rust 参考）";
     suppSpecs["scaling-8cpu:dev"] = {
-      key:"scaling-8cpu", base:"gordan", ablation:has8("gordan-scalar")?"gordan-scalar":null,
+      key:"scaling-8cpu", base:"gordon", ablation:has8("gordon-scalar")?"gordon-scalar":null,
       goal:["blood-dev","rattle-dev"], dual, refs, unsupportedKey:null,
-      note:"纯 new-output 旧开发参数全核独立轨（Gordan 无 DWARF，与 overwrite 严格分轨，不与单核混算；Rust 仅作参考，不计入双目标）"
+      note:"纯 new-output 旧开发参数全核独立轨（Gordon 无 DWARF，与 overwrite 严格分轨，不与单核混算；Rust 仅作参考，不计入双目标）"
     };
   }
 }
@@ -160,40 +160,40 @@ for (const [k, trackLabel] of [
   const modeNote = s.output_mode === "overwrite"
     ? "overwrite 原地覆盖已有输出文件（独立分轨，不与 new-output 混用）"
     : "new-output 全新空目录新建输出（独立分轨，不与 overwrite 混用）";
-  if (has("gordan") && (has("blood-release-default") || has("rattle-release-o3") || has("rust"))) {
+  if (has("gordon") && (has("blood-release-default") || has("rattle-release-o3") || has("rust"))) {
     const dual = ["blood-release-default","rattle-release-o3"].filter(has);
     const refs = ["rust"].filter(has);
     configs.supplemental[k+":ga"] = trackLabel+" · 组 A 常用默认发布（Blood 默认 --release / Rattle -O3；Rust 参考）";
     suppSpecs[k+":ga"] = {
-      key:k, base:"gordan", ablation:has("gordan-scalar")?"gordan-scalar":null,
+      key:k, base:"gordon", ablation:has("gordon-scalar")?"gordon-scalar":null,
       goal:["blood-release-default","rattle-release-o3"], dual, refs, unsupportedKey:null,
-      note:"组 A 常用默认发布（无强制 full LTO / whole-program；Rust 另列参考，不计入双目标；单文件同构对照不含依赖解析与 gordan build --locked 的 CPython 工程冷启动成本，不可外推至多文件工程），"+modeNote
+      note:"组 A 常用默认发布（无强制 full LTO / whole-program；Rust 另列参考，不计入双目标；单文件同构对照不含依赖解析与 gordon build --locked 的 CPython 工程冷启动成本，不可外推至多文件工程），"+modeNote
     };
   }
-  if (has("gordan") && (has("blood-dev") || has("rattle-dev") || has("rust-dev-nodebug"))) {
+  if (has("gordon") && (has("blood-dev") || has("rattle-dev") || has("rust-dev-nodebug"))) {
     const dual = ["blood-dev","rattle-dev"].filter(has);
     const refs = ["rust-dev-nodebug"].filter(has);
     configs.supplemental[k+":gb"] = trackLabel+" · 组 B 无用户 DWARF 开发（Non-DWARF Dev；Rust 参考）";
     suppSpecs[k+":gb"] = {
-      key:k, base:"gordan", ablation:has("gordan-scalar")?"gordan-scalar":null,
+      key:k, base:"gordon", ablation:has("gordon-scalar")?"gordon-scalar":null,
       goal:["blood-dev","rattle-dev"], dual, refs, unsupportedKey:null,
-      note:"组 B 无用户 DWARF 开发对照（Gordan 无独立 dev 档；Rust 另列参考且仅含预编译标准库调试节、无用户 main.rs DWARF；单文件同构对照不含依赖解析与 gordan build --locked 的 CPython 工程冷启动成本），"+modeNote
+      note:"组 B 无用户 DWARF 开发对照（Gordon 无独立 dev 档；Rust 另列参考且仅含预编译标准库调试节、无用户 main.rs DWARF；单文件同构对照不含依赖解析与 gordon build --locked 的 CPython 工程冷启动成本），"+modeNote
     };
   }
-  if (has("gordan-debug") && (has("blood-dev-symbols") || has("blood-release-symbols") || has("rust-dev-lines") || has("rust-release-lines") || has("rust-debug"))) {
+  if (has("gordon-debug") && (has("blood-dev-symbols") || has("blood-release-symbols") || has("rust-dev-lines") || has("rust-release-lines") || has("rust-debug"))) {
     const singleTargets = ["blood-dev-symbols","blood-release-symbols"].filter(has);
     const refs = ["rust-dev-lines","rust-release-lines","rust-debug"].filter(has);
     const hasUnsup = s.unsupported?.["rattle-debug"]?.status === "unsupported";
-    configs.supplemental[k+":gc"] = trackLabel+" · 组 C 真实 DWARF 调试（gordan build -g"+(hasUnsup?"；Rattle 不支持":"")+"）";
+    configs.supplemental[k+":gc"] = trackLabel+" · 组 C 真实 DWARF 调试（gordon build -g"+(hasUnsup?"；Rattle 不支持":"")+"）";
     const secMap = s.debug_sections || {};
     const fmtSec = (t) => secMap[t]?.secs?.length ? (t+": "+secMap[t].secs.join(", ")) : "";
-    const secSamples = ["gordan-debug","blood-dev-symbols","rust-dev-lines","rust-debug"].map(fmtSec).filter(Boolean);
+    const secSamples = ["gordon-debug","blood-dev-symbols","rust-dev-lines","rust-debug"].map(fmtSec).filter(Boolean);
     const secNote = secSamples.length ? ("；实测调试节："+secSamples.join("；")) : "";
     const inputPart = s.max_input_note ? ("，"+s.max_input_note) : "";
     suppSpecs[k+":gc"] = {
-      key:k, base:"gordan-debug", ablation:has("gordan-debug-scalar")?"gordan-debug-scalar":null,
+      key:k, base:"gordon-debug", ablation:has("gordon-debug-scalar")?"gordon-debug-scalar":null,
       goal:null, dual:[], singleTargets, refs, unsupportedKey:hasUnsup?"rattle-debug":null,
-      note:"组 C 真实 DWARF（真实 gordan build -g 仅含 DWARF 4 行表+CU/函数名+.symtab，无变量类型/.debug_loc；blood --symbols 与 rust-debug 为全量 DWARF；仅 rust line-tables-only 粒度最接近；Linux x86-64 常规先 -o 后接连续 .gd 文件与旧源文件前置路径均直通 gordanc，免 Python 且不受 512 文件上限与暂存快照内存预算约束；至多 512 个连续 .gd 文件及编译器+全部源文件合并输入 <= min(RAM/16, RLIMIT_AS/4, 16 MiB) 且空闲 FD 充足仅适用于 -g/选定目标/显式原生后端/--emit-* 等暂存快照快路径"+inputPart+"，项目构建（如 gordan build --locked）及其他未覆盖情形回退 Python"+secNote+"），"+modeNote
+      note:"组 C 真实 DWARF（真实 gordon build -g 仅含 DWARF 4 行表+CU/函数名+.symtab，无变量类型/.debug_loc；blood --symbols 与 rust-debug 为全量 DWARF；仅 rust line-tables-only 粒度最接近；Linux x86-64 常规先 -o 后接连续 .gd 文件与旧源文件前置路径均直通 gordonc，免 Python 且不受 512 文件上限与暂存快照内存预算约束；至多 512 个连续 .gd 文件及编译器+全部源文件合并输入 <= min(RAM/16, RLIMIT_AS/4, 16 MiB) 且空闲 FD 充足仅适用于 -g/选定目标/显式原生后端/--emit-* 等暂存快照快路径"+inputPart+"，项目构建（如 gordon build --locked）及其他未覆盖情形回退 Python"+secNote+"），"+modeNote
     };
   }
 }
@@ -241,15 +241,15 @@ function formatOutlierNote(items) {
   return " 原始样本保留全部单轮尖峰（成因未做追踪定因，不剔除离群值）："+shown.join("；")+(items.length>4?" 等":"")+"。";
 }
 function formatStreamsRotationNote(sr) {
-  if (!sr || !sr.gordan) return "";
+  if (!sr || !sr.gordon) return "";
   const fmtSplit = (item) => {
     const segs = [];
     if (item.first_n > 0 && item.first_ms != null) segs.push("首位 " + item.first_n + "/" + sr.runs + " 轮 " + item.first_ms.toFixed(3) + " ms");
     if (item.after_pred_n > 0 && item.after_pred_ms != null) segs.push("紧随 " + item.pred + " " + item.after_pred_n + "/" + sr.runs + " 轮 " + item.after_pred_ms.toFixed(3) + " ms");
     return item.tool + "（" + segs.join("，") + "）";
   };
-  const parts = [fmtSplit(sr.gordan)];
-  if (sr.gordan_avx2) parts.push(fmtSplit(sr.gordan_avx2));
+  const parts = [fmtSplit(sr.gordon)];
+  if (sr.gordon_avx2) parts.push(fmtSplit(sr.gordon_avx2));
   return " 文件计数按固定 " + sr.n_tools + " 工具循环左移轮转，前序负载可能影响相邻读数（仅记录轮次拆分，不作因果定论；" + parts.join("；") + "）；保留全部 " + sr.runs + " 轮不剔除。";
 }
 function scoreLabel(value, size, restricted, suppState) {
@@ -259,7 +259,7 @@ function scoreLabel(value, size, restricted, suppState) {
     return "项规模同时快于 Blood 与 Rattle 至少 10 倍（独立分轨，Rust 仅作参考，不与 7 套混算）";
   }
   if (metric === "backend") return "项原生后端" + (size ? "体积更小或相等" : "更快或持平");
-  if (value === "gordan-scalar") return metric === "build_ns" ? "项默认配置构建更快或持平（仅整组消融，非 dev）" : "项默认配置运行更快或持平（仅整组消融）";
+  if (value === "gordon-scalar") return metric === "build_ns" ? "项默认配置构建更快或持平（仅整组消融，非 dev）" : "项默认配置运行更快或持平（仅整组消融）";
   if (metric === "stripped_bytes") {
     if (value === "rust") return "项不超过常规 Rust 发布版的 1/10";
     if (value === "small") return "项不超过 Rust s/z 较小者的 1/10";
@@ -272,7 +272,7 @@ function scoreLabel(value, size, restricted, suppState) {
     return "项同时比 Blood 和 Rattle 快至少 10 倍";
   }
   if (value === "dev") {
-    return "项在旧开发口径（Gordan 无 DWARF）下快至少 10 倍" + (restricted ? "（当前亲和核数下）" : "");
+    return "项在旧开发口径（Gordon 无 DWARF）下快至少 10 倍" + (restricted ? "（当前亲和核数下）" : "");
   }
   if (value === "blood" || value === "rattle") return "项相对该单对照快至少 10 倍（须同时领先 Blood 和 Rattle）";
   return "项相对该参考对照快至少 10 倍（非速度主目标）";
@@ -281,11 +281,11 @@ function draw() {
   const isSupp = metric === "supplemental";
   const internal = metric === "backend";
   const [value,suffix] = select.value.split(":");
-  const scalar = value === "gordan-scalar";
+  const scalar = value === "gordon-scalar";
   const threshold = (internal || scalar) ? 1 : 10;
   const key = internal ? "backend_" + suffix : metric;
-  let base = internal ? "native" : "gordan";
-  let subject = internal ? "原生" : "Gordan";
+  let base = internal ? "native" : "gordon";
+  let subject = internal ? "原生" : "Gordon";
   const size = !isSupp && key.endsWith("_bytes");
   const unit = size ? "字节" : "毫秒";
   const fmt = n => size ? n.toLocaleString("en-US") : (n/1e6).toFixed(3);
@@ -300,7 +300,7 @@ function draw() {
     const sp = suppSpecs[select.value];
     activeSupp = supplemental[sp.key];
     base = sp.base;
-    subject = base === "gordan-debug" ? "Gordan -g" : "Gordan";
+    subject = base === "gordon-debug" ? "Gordon -g" : "Gordon";
     smokeBadge.hidden = !activeSupp.smoke;
     const dualStat = suppPassCount(activeSupp, base, sp.goal);
     if (sp.unsupportedKey && activeSupp.unsupported?.[sp.unsupportedKey]) {
@@ -371,7 +371,7 @@ function draw() {
       }
       if (singleRows.length) {
         sections.push({
-          title: "单方对照：Blood 全量 DWARF（粒度高于 gordan -g 行表，且缺少 Rattle，不标达标）",
+          title: "单方对照：Blood 全量 DWARF（粒度高于 gordon -g 行表，且缺少 Rattle，不标达标）",
           rows: singleRows
         });
       }
@@ -393,7 +393,7 @@ function draw() {
         sections.push({
           title: sp.goal
             ? "参考对照：Rust（独立显示，不计入双目标达标率）"
-            : "参考对照：Rust（line-tables-only 粒度最接近 gordan -g；rust-debug 为全量 DWARF）",
+            : "参考对照：Rust（line-tables-only 粒度最接近 gordon -g；rust-debug 为全量 DWARF）",
           rows: refRows
         });
       }
@@ -435,7 +435,7 @@ function draw() {
     const mainRows = [];
     for (const item of Object.values(data)) {
       const a = item.rows[base]?.[key];
-      if (!a || (metric === "stripped_bytes" && !item.rows.gordan.run_ns)) continue;
+      if (!a || (metric === "stripped_bytes" && !item.rows.gordon.run_ns)) continue;
       if (!targets.every(t => item.rows[t]?.[key] > 0)) continue;
       const winner = targets.reduce((x,y) => item.rows[x][key] <= item.rows[y][key] ? x : y);
       const b = item.rows[winner][key];
@@ -512,7 +512,7 @@ function draw() {
     const mmOverflow = meta.matmul_overflow_checks ? "显式启用 overflow-checks=yes" : "使用默认溢出设置";
     const edOverflow = meta.edit_overflow_checks ? "显式启用 overflow-checks=yes" : "使用默认溢出设置";
     const edOpt = meta.edit_strip3
-      ? "Gordan 位并行档按上游 SPEC.md 采用 3 块（3×64 行）条带展开 Myers/Hyyrö（对照为单块循环）"
+      ? "Gordon 位并行档按上游 SPEC.md 采用 3 块（3×64 行）条带展开 Myers/Hyyrö（对照为单块循环）"
       : "位并行档均用 64 位分块算法";
     const findOpt = meta.find_adaptive ? "含自适应探针重选与失配前缀跳过" : "按样本选择第二个筛选字节";
     const runOutliers = outliers.filter(o => o.metric === "run" && (o.suite === "linux-x86_64" || o.suite === "streams"));
@@ -525,26 +525,26 @@ function draw() {
       for (const [fk, flbl] of [["fair-scaling-8cpu","8 CPU 新建"],["fair-scaling-8cpu-overwrite","8 CPU 覆盖"]]) {
         const fs = supplemental[fk];
         if (fs && !fs.smoke) {
-          const st = suppPassCount(fs, "gordan", ["blood-dev","rattle-dev"]);
+          const st = suppPassCount(fs, "gordon", ["blood-dev","rattle-dev"]);
           if (st && st.ok < st.total) drops.push(flbl+" "+st.ok+"/"+st.total);
         }
       }
       suppDevHint = " 公平默认发布、1/8 CPU 开发档" + (drops.length ? ("（8 CPU 开发档回落至 "+drops.join("、")+"）") : "") + "与真实 -g DWARF 对照见「补充编译」页。";
     }
-    const sizeItems = Object.values(data).filter(d => d.rows.gordan?.run_ns && d.rows.rust?.stripped_bytes);
-    const minRustItem = sizeItems.reduce((a,b) => (a.rows.rust.stripped_bytes/a.rows.gordan.stripped_bytes) <= (b.rows.rust.stripped_bytes/b.rows.gordan.stripped_bytes) ? a : b, sizeItems[0]);
-    const minRustText = minRustItem ? ("（全部 "+sizeItems.length+" 项中常规 Rust 最低为"+minRustItem.label+" "+(minRustItem.rows.rust.stripped_bytes/minRustItem.rows.gordan.stripped_bytes).toFixed(2)+"×）") : "";
+    const sizeItems = Object.values(data).filter(d => d.rows.gordon?.run_ns && d.rows.rust?.stripped_bytes);
+    const minRustItem = sizeItems.reduce((a,b) => (a.rows.rust.stripped_bytes/a.rows.gordon.stripped_bytes) <= (b.rows.rust.stripped_bytes/b.rows.gordon.stripped_bytes) ? a : b, sizeItems[0]);
+    const minRustText = minRustItem ? ("（全部 "+sizeItems.length+" 项中常规 Rust 最低为"+minRustItem.label+" "+(minRustItem.rows.rust.stripped_bytes/minRustItem.rows.gordon.stripped_bytes).toFixed(2)+"×）") : "";
     const nostdItems = sizeItems.filter(d => d.rows["rust-nostd"]?.stripped_bytes);
-    const nostdPass = nostdItems.filter(d => d.rows["rust-nostd"].stripped_bytes >= 10 * d.rows.gordan.stripped_bytes).length;
+    const nostdPass = nostdItems.filter(d => d.rows["rust-nostd"].stripped_bytes >= 10 * d.rows.gordon.stripped_bytes).length;
     const nostdText = nostdItems.length ? ("，实测 "+nostdPass+"/"+nostdItems.length+" 项达 10×") : "";
     document.getElementById("method").textContent = ({
       run_ns:"完整进程取 "+meta.fixed_runs+" 次中位数。周期扫描在均匀周期下仅填充余数前缀并以闭式公式生成直方图，样本区间 "+meta.scan_min_ms.toFixed(3)+"–"+meta.scan_max_ms.toFixed(3)+" 毫秒；堆排序启用 4 字节紧凑向量；文件计数读取 16 MiB 非周期输入。"+formatStreamsRotationNote(meta.streams_rotation)+formatOutlierNote(runOutliers),
-      build_ns:"全新空目录单文件新建输出（非增量重建，非覆盖热重建），含包装与链接，排除预装标准库与 Rattle 证明；不含多文件工程的依赖解析与 gordan build --locked 的 CPython 工程冷启动成本，不可外推实际多文件工程（Linux x86-64 常规先 -o 后接连续 .gd 文件与旧源文件前置路径均直通 gordanc，免 Python 且不受 512 文件与暂存快照预算约束；512 文件上限与 16 MiB 合并快照预算仅适用于 -g/选定目标/显式原生后端/--emit-* 等暂存快照快路径，项目与其他未覆盖情形走 Python）。旧重优化为 Blood --lto full / Rattle --whole-program / Rust -O3（无 LTO）；旧开发组为 Gordan 默认无 DWARF 对比对方开发构建；--scalar 为整组消融（非 dev，不能将全部变化归因于单项 reroll）。函数规模组采样 "+meta.scale_builds+" 次，其余 "+meta.fixed_builds+" 次，规模组默认触发 reroll 折叠。"+suppDevHint+formatOutlierNote(buildOutliers),
-      kernel_ns:meta.matmul_n+" × "+meta.matmul_n+" 单线程整数矩阵乘法，仅计内核（"+meta.matmul_procs+" 进程 × "+meta.matmul_reps+" 次）。前两档对照检查溢出（Rust "+mmOverflow+"，Blood/Rattle 未用 wrapping 变体），Blood（"+meta.matmul_blood_cpu+"）/Rust（"+meta.matmul_rust_cpu+"）及三方 optimized 面向 AVX2；Gordan 回绕并在支持的 CPU 上派发 AVX-512 / AVX-512 VNNI（动态 i16 缩窄）。",
-      find_ns:"端到端查找全部重叠匹配并打印偏移，"+meta.find_runs+" 次中位数。Gordan 调用标准库 str_find（"+findOpt+"，并可派发 AVX-512）；对照固定首尾字节筛选，Blood（"+meta.find_blood_cpu+"）/Rust（"+meta.find_rust_cpu+"）指令集上限不同。"+formatOutlierNote(findOutliers),
-      backend:"同一 Gordan 源码。LLVM 和 C 均用 Zig 静态链接 musl。运行取 "+meta.backend_runs+" 次中位数，构建取缓存预热后 "+meta.backend_builds+" 次中位数，体积按原始文件计。此组不计入跨语言 10 倍目标。"+formatOutlierNote(backendOutliers),
-      edit_ns:meta.edit_n+" 段文本全对编辑距离，单线程仅计内核（"+meta.edit_procs+" 进程 × "+meta.edit_reps+" 次）。前两档 Gordan 为 32 位表项且回绕，对照为 64 位且检查溢出（Rust "+edOverflow+"，tworow 中 Blood/Rattle 每行逐元素复制）；"+edOpt+"。",
-      stripped_bytes:"去符号后 ELF 字节数，共享库不计入。常规 Rust 与 s/z 仍动态链接 glibc"+minRustText+"；Rust no_std 与 Gordan 均无动态依赖（仅 "+nostdItems.length+" 项固定任务测了 s/z 与 no_std"+nostdText+"）。"
+      build_ns:"全新空目录单文件新建输出（非增量重建，非覆盖热重建），含包装与链接，排除预装标准库与 Rattle 证明；不含多文件工程的依赖解析与 gordon build --locked 的 CPython 工程冷启动成本，不可外推实际多文件工程（Linux x86-64 常规先 -o 后接连续 .gd 文件与旧源文件前置路径均直通 gordonc，免 Python 且不受 512 文件与暂存快照预算约束；512 文件上限与 16 MiB 合并快照预算仅适用于 -g/选定目标/显式原生后端/--emit-* 等暂存快照快路径，项目与其他未覆盖情形走 Python）。旧重优化为 Blood --lto full / Rattle --whole-program / Rust -O3（无 LTO）；旧开发组为 Gordon 默认无 DWARF 对比对方开发构建；--scalar 为整组消融（非 dev，不能将全部变化归因于单项 reroll）。函数规模组采样 "+meta.scale_builds+" 次，其余 "+meta.fixed_builds+" 次，规模组默认触发 reroll 折叠。"+suppDevHint+formatOutlierNote(buildOutliers),
+      kernel_ns:meta.matmul_n+" × "+meta.matmul_n+" 单线程整数矩阵乘法，仅计内核（"+meta.matmul_procs+" 进程 × "+meta.matmul_reps+" 次）。前两档对照检查溢出（Rust "+mmOverflow+"，Blood/Rattle 未用 wrapping 变体），Blood（"+meta.matmul_blood_cpu+"）/Rust（"+meta.matmul_rust_cpu+"）及三方 optimized 面向 AVX2；Gordon 回绕并在支持的 CPU 上派发 AVX-512 / AVX-512 VNNI（动态 i16 缩窄）。",
+      find_ns:"端到端查找全部重叠匹配并打印偏移，"+meta.find_runs+" 次中位数。Gordon 调用标准库 str_find（"+findOpt+"，并可派发 AVX-512）；对照固定首尾字节筛选，Blood（"+meta.find_blood_cpu+"）/Rust（"+meta.find_rust_cpu+"）指令集上限不同。"+formatOutlierNote(findOutliers),
+      backend:"同一 Gordon 源码。LLVM 和 C 均用 Zig 静态链接 musl。运行取 "+meta.backend_runs+" 次中位数，构建取缓存预热后 "+meta.backend_builds+" 次中位数，体积按原始文件计。此组不计入跨语言 10 倍目标。"+formatOutlierNote(backendOutliers),
+      edit_ns:meta.edit_n+" 段文本全对编辑距离，单线程仅计内核（"+meta.edit_procs+" 进程 × "+meta.edit_reps+" 次）。前两档 Gordon 为 32 位表项且回绕，对照为 64 位且检查溢出（Rust "+edOverflow+"，tworow 中 Blood/Rattle 每行逐元素复制）；"+edOpt+"。",
+      stripped_bytes:"去符号后 ELF 字节数，共享库不计入。常规 Rust 与 s/z 仍动态链接 glibc"+minRustText+"；Rust no_std 与 Gordon 均无动态依赖（仅 "+nostdItems.length+" 项固定任务测了 s/z 与 no_std"+nostdText+"）。"
     })[metric];
   }
   document.getElementById("legend").textContent = (internal || scalar)

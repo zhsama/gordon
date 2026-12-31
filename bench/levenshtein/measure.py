@@ -38,7 +38,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--comparators", type=Path, help="trusted toolchain directory with env.sh")
     parser.add_argument("--suite", type=Path, help="rattle-bench root (default: COMPARATORS/rattle-bench-src)")
-    parser.add_argument("--tools", nargs="+", choices=(*matrix.TOOLS, "gordan-scalar"))
+    parser.add_argument("--tools", nargs="+", choices=(*matrix.TOOLS, "gordon-scalar"))
     parser.add_argument("--variants", nargs="+", choices=VARIANTS, default=["tworow"])
     parser.add_argument("--n", type=int, default=50, help="number of generated texts")
     parser.add_argument("--reps", type=int, default=7, help="timed all-pairs runs per process")
@@ -50,8 +50,8 @@ def parse_args():
         if not args.suite:
             args.suite = args.comparators / "rattle-bench-src"
     if not args.tools:
-        args.tools = list(matrix.TOOLS) if args.suite else ["gordan"]
-    if not args.suite and set(args.tools) - run.GORDAN_FLAGS.keys():
+        args.tools = list(matrix.TOOLS) if args.suite else ["gordon"]
+    if not args.suite and set(args.tools) - run.GORDON_FLAGS.keys():
         parser.error("public sources require --suite or --comparators")
     if not 2 <= args.n <= 8_589_935 or min(args.reps, args.procs) < 1:
         parser.error("need 2 <= N <= 8589935 and positive --reps and --procs")
@@ -95,9 +95,9 @@ def oracle(n):
 
 def prepare_sources(args, source):
     sources = {}
-    if set(args.tools) & run.GORDAN_FLAGS.keys():
-        sources["gordan/main.gd"] = HERE / "main.gd"
-    public = set(args.tools) - run.GORDAN_FLAGS.keys()
+    if set(args.tools) & run.GORDON_FLAGS.keys():
+        sources["gordon/main.gd"] = HERE / "main.gd"
+    public = set(args.tools) - run.GORDON_FLAGS.keys()
     if public:
         for name in PUBLIC_SHA256:
             if name == "SPEC.md" or name.split("/")[0] in public:
@@ -150,9 +150,9 @@ def benchmark(args, variant, tmp, expected):
         row["median_ms"] = median(p["median_ms"] for p in row["processes"])
     for tool, row in samples.items():
         ratio = "-"
-        if "gordan" in samples:
-            row["ratio_to_gordan"] = row["median_ms"] / samples["gordan"]["median_ms"]
-            ratio = f"{row['ratio_to_gordan']:.3f}"
+        if "gordon" in samples:
+            row["ratio_to_gordon"] = row["median_ms"] / samples["gordon"]["median_ms"]
+            ratio = f"{row['ratio_to_gordon']:.3f}"
         rate = expected[0] / row["median_ms"] / 1e6
         print(f"{variant:10} {tool:14} {row['median_min_ms']:13.6f} {row['median_ms']:13.6f}"
               f" {rate:10.3f} {ratio:>10}", flush=True)
@@ -162,10 +162,10 @@ def benchmark(args, variant, tmp, expected):
 def main():
     args = parse_args()
     os.environ.update(matrix.THREAD_ENV, LC_ALL="C")
-    os.environ.pop("GORDANC", None)
+    os.environ.pop("GORDONC", None)
     os.environ.pop("LANG_LABEL", None)
     signal.signal(signal.SIGALRM, run.timeout)
-    with tempfile.TemporaryDirectory(prefix="gordan-edit-distance-") as directory:
+    with tempfile.TemporaryDirectory(prefix="gordon-edit-distance-") as directory:
         tmp = Path(directory).resolve()
         hashes = prepare_sources(args, tmp / "src")
         expected = oracle(args.n)
@@ -183,8 +183,8 @@ def main():
                 "order": "rotate left by process round, starting at zero per variant",
                 "command": ["{binary}", "{variant}", str(args.n), str(args.reps)],
                 "warmup_min_seconds": 1, "clock": "monotonic wall clock, kernel only",
-                "ratio": "median of process median_ms / same-variant Gordan median",
-                "environment": {**matrix.THREAD_ENV, "LC_ALL": "C", "LANG_LABEL": None, "GORDANC": None},
+                "ratio": "median of process median_ms / same-variant Gordon median",
+                "environment": {**matrix.THREAD_ENV, "LC_ALL": "C", "LANG_LABEL": None, "GORDONC": None},
             },
             "input": {"seed": 42, "state": "(1103515245 * state + 12345) mod 2^31",
                       "draw": "(state >> 16) mod k", "length": "100 + draw(401)",
@@ -195,7 +195,7 @@ def main():
         }
         print(f"N={args.n} reps={args.reps} procs={args.procs} threads=1 "
               f"work={expected[0]} checksum={expected[1]}")
-        print(f"{'variant':10} {'tool':14} {'median min ms':>13} {'median ms':>13} {'Gcells/s':>10} {'/gordan':>10}")
+        print(f"{'variant':10} {'tool':14} {'median min ms':>13} {'median ms':>13} {'Gcells/s':>10} {'/gordon':>10}")
         for variant in args.variants:
             report["workloads"][variant] = benchmark(args, variant, tmp, expected)
         for tool, details in report["tools"].items():

@@ -23,7 +23,7 @@ finally:
     sys.path.pop(0)
 
 
-TOOLS = ("gordan", "blood", "rattle", "rust")
+TOOLS = ("gordon", "blood", "rattle", "rust")
 VARIANTS = ("naive", "reordered", "optimized")
 THREAD_ENV = {"THREADS": "1", "BLOOD_THREADS": "1", "BLOOD_JOBS": "1"}
 COMMIT = "a90532a1db1208db5f20adeeca50513e45b43c82"
@@ -41,7 +41,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--comparators", type=Path, help="trusted toolchain directory with env.sh")
     parser.add_argument("--suite", type=Path, help="rattle-bench root (default: COMPARATORS/rattle-bench-src)")
-    parser.add_argument("--tools", nargs="+", choices=(*TOOLS, "gordan-scalar"))
+    parser.add_argument("--tools", nargs="+", choices=(*TOOLS, "gordon-scalar"))
     parser.add_argument("--variants", nargs="+", choices=VARIANTS, default=["reordered"])
     parser.add_argument("--n", type=int, default=256)
     parser.add_argument("--reps", type=int, default=7, help="timed multiplications per process")
@@ -53,8 +53,8 @@ def parse_args():
         if not args.suite:
             args.suite = args.comparators / "rattle-bench-src"
     if not args.tools:
-        args.tools = list(TOOLS) if args.suite else ["gordan"]
-    if not args.suite and set(args.tools) - run.GORDAN_FLAGS.keys():
+        args.tools = list(TOOLS) if args.suite else ["gordon"]
+    if not args.suite and set(args.tools) - run.GORDON_FLAGS.keys():
         parser.error("public sources require --suite or --comparators")
     if not 1 <= args.n <= 2048 or min(args.reps, args.procs) < 1:
         parser.error("need 1 <= N <= 2048 and positive --reps and --procs")
@@ -82,9 +82,9 @@ def checksum(n):
 
 def prepare_sources(args, source):
     sources = {}
-    if set(args.tools) & run.GORDAN_FLAGS.keys():
-        sources["gordan/main.gd"] = HERE / "main.gd"
-    public = set(args.tools) - run.GORDAN_FLAGS.keys()
+    if set(args.tools) & run.GORDON_FLAGS.keys():
+        sources["gordon/main.gd"] = HERE / "main.gd"
+    public = set(args.tools) - run.GORDON_FLAGS.keys()
     if public:
         for name in PUBLIC_SHA256:
             if name == "SPEC.md" or name.split("/")[0] in public:
@@ -139,7 +139,7 @@ def configure(tool, directory):
         details["env_sha256"] = run.digest(directory / "env.sh")
     env.update(THREAD_ENV)
     details.setdefault("environment", {}).update(THREAD_ENV)
-    details["cwd"] = "gordan" if tool in run.GORDAN_FLAGS else tool
+    details["cwd"] = "gordon" if tool in run.GORDON_FLAGS else tool
     return details, env
 
 
@@ -155,7 +155,7 @@ def build(tool, config, tmp):
 
 
 def parse_result(stdout, tool, variant, n, reps, expected):
-    label = {"rattle": "rattle-rust-dialect", "gordan-scalar": "gordan"}.get(tool, tool)
+    label = {"rattle": "rattle-rust-dialect", "gordon-scalar": "gordon"}.get(tool, tool)
     ms = r"([0-9]+(?:\.[0-9]+)?)"
     pattern = (f"RESULT lang={label} variant={variant} n={n} reps={reps} threads=1 "
                f"min_ms={ms} median_ms={ms} checksum={expected}\n")
@@ -187,9 +187,9 @@ def benchmark(args, variant, tmp, expected):
         row["median_ms"] = median(p["median_ms"] for p in row["processes"])
     for tool, row in samples.items():
         ratio = "-"
-        if "gordan" in samples:
-            row["ratio_to_gordan"] = row["median_ms"] / samples["gordan"]["median_ms"]
-            ratio = f"{row['ratio_to_gordan']:.3f}"
+        if "gordon" in samples:
+            row["ratio_to_gordon"] = row["median_ms"] / samples["gordon"]["median_ms"]
+            ratio = f"{row['ratio_to_gordon']:.3f}"
         print(f"{variant:10} {tool:14} {row['median_min_ms']:13.6f} {row['median_ms']:13.6f}"
               f" {ratio:>10}", flush=True)
     return {"samples": samples}
@@ -198,11 +198,11 @@ def benchmark(args, variant, tmp, expected):
 def main():
     args = parse_args()
     os.environ.update(THREAD_ENV, LC_ALL="C")
-    os.environ.pop("GORDANC", None)
+    os.environ.pop("GORDONC", None)
     os.environ.pop("LANG_LABEL", None)
     signal.signal(signal.SIGALRM, run.timeout)
     expected = checksum(args.n)
-    with tempfile.TemporaryDirectory(prefix="gordan-matmul-") as directory:
+    with tempfile.TemporaryDirectory(prefix="gordon-matmul-") as directory:
         tmp = Path(directory).resolve()
         hashes = prepare_sources(args, tmp / "src")
         configs = {tool: configure(tool, args.comparators) for tool in args.tools}
@@ -220,8 +220,8 @@ def main():
                 "order": "rotate left by process round, starting at zero per variant",
                 "command": ["{binary}", "{variant}", str(args.n), str(args.reps)],
                 "warmup_min_seconds": 1, "clock": "monotonic wall clock, kernel only",
-                "ratio": "median of process median_ms / same-variant Gordan median",
-                "environment": {**THREAD_ENV, "LC_ALL": "C", "LANG_LABEL": None, "GORDANC": None},
+                "ratio": "median of process median_ms / same-variant Gordon median",
+                "environment": {**THREAD_ENV, "LC_ALL": "C", "LANG_LABEL": None, "GORDONC": None},
             },
             "input": {"seed": 42, "state": "(1103515245 * state + 12345) mod 2^31",
                       "entry": "(state >> 16) mod 1000", "order": "A then B, row-major",
@@ -230,7 +230,7 @@ def main():
             "workloads": {},
         }
         print(f"N={args.n} reps={args.reps} procs={args.procs} threads=1 checksum={expected}")
-        print(f"{'variant':10} {'tool':14} {'median min ms':>13} {'median ms':>13} {'/gordan':>10}")
+        print(f"{'variant':10} {'tool':14} {'median min ms':>13} {'median ms':>13} {'/gordon':>10}")
         for variant in args.variants:
             report["workloads"][variant] = benchmark(args, variant, tmp, expected)
         for tool, details in report["tools"].items():

@@ -20,13 +20,13 @@ from oracle import CASES
 
 BENCH = Path(__file__).resolve().parent
 ROOT = BENCH.parent
-TOOLS = ("gordan", "gordan-scalar", "gordan-sse2", "gordan-avx2", "blood", "rattle", "rust", "rust-s", "rust-z",
+TOOLS = ("gordon", "gordon-scalar", "gordon-sse2", "gordon-avx2", "blood", "rattle", "rust", "rust-s", "rust-z",
          "rust-debug", "blood-dev", "rattle-dev", "rust-nostd")
 
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tools", nargs="+", choices=TOOLS, default=["gordan"])
+    parser.add_argument("--tools", nargs="+", choices=TOOLS, default=["gordon"])
     parser.add_argument("--workloads", nargs="+", choices=CASES, default=list(CASES))
     parser.add_argument("--builds", type=int, default=3)
     parser.add_argument("--runs", type=int, default=11)
@@ -71,17 +71,17 @@ def blood_environment(directory):
     return env
 
 
-GORDAN_FLAGS = {"gordan": [], "gordan-scalar": ["--scalar"], "gordan-sse2": ["--sse2"],
-                "gordan-avx2": ["--avx2"]}
+GORDON_FLAGS = {"gordon": [], "gordon-scalar": ["--scalar"], "gordon-sse2": ["--sse2"],
+                "gordon-avx2": ["--avx2"]}
 
 
 def configure(tool, directory):
     env = os.environ.copy()
     details = {}
-    if tool.startswith("gordan"):
-        compiler = executable(ROOT / "bin/gordan", env)
-        cmd = [compiler, "build", "{src}/main.gd", "-o", "{out}", *GORDAN_FLAGS[tool]]
-        details["gordanc_sha256"] = digest(ROOT / "bin/gordanc")
+    if tool.startswith("gordon"):
+        compiler = executable(ROOT / "bin/gordon", env)
+        cmd = [compiler, "build", "{src}/main.gd", "-o", "{out}", *GORDON_FLAGS[tool]]
+        details["gordonc_sha256"] = digest(ROOT / "bin/gordonc")
     elif tool.startswith("blood"):
         env = blood_environment(directory)
         compiler = executable("blood", env)
@@ -253,7 +253,7 @@ def benchmark(name, args, configs, tmp):
 def main():
     args = parse_args()
     os.environ["LC_ALL"] = "C"
-    os.environ.pop("GORDANC", None)
+    os.environ.pop("GORDONC", None)
     signal.signal(signal.SIGALRM, timeout)
     configs = {tool: configure(tool, args.comparators) for tool in args.tools}
     report = {
@@ -266,7 +266,7 @@ def main():
         "workloads": {},
     }
     print(f"{'workload':10} {'tool':12} {'build ms':>11} {'run ms':>11} {'stripped B':>12}", flush=True)
-    with tempfile.TemporaryDirectory(prefix="gordan-bench-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="gordon-bench-") as tmp:
         for name in args.workloads:
             report["workloads"][name] = benchmark(name, args, configs, Path(tmp).resolve())
     check_toolchains(report, args.comparators)

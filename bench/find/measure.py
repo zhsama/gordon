@@ -24,7 +24,7 @@ try:
 finally:
     sys.path[:] = saved_path
 
-TOOLS = ("gordan", "blood", "rattle", "rust")
+TOOLS = ("gordon", "blood", "rattle", "rust")
 COMPILER = sorted(RELEASE_INPUTS["compiler"].split())
 STD = sorted("std/" + name for name in RELEASE_INPUTS["std"].split() if name.startswith("src/"))
 SOURCES = ("main.gd", "main.blood", "package.blood", "main.rs", *STD)
@@ -35,7 +35,7 @@ RUNNERS = ("bench/find/measure.py", "bench/run.py", "bench/oracle.py", "build.py
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--comparators", type=Path, help="trusted env.sh and build-rattle directory")
-    parser.add_argument("--tools", nargs="+", choices=(*TOOLS, "gordan-scalar"))
+    parser.add_argument("--tools", nargs="+", choices=(*TOOLS, "gordon-scalar"))
     parser.add_argument("--file", choices=COMPILER, help="one unmodified compiler module instead of all joined once")
     parser.add_argument("--bytes", type=int, default=1 << 20, help="binary input length (default 1 MiB)")
     parser.add_argument("--warmups", type=int, default=1)
@@ -45,7 +45,7 @@ def parse_args():
     if args.comparators:
         args.comparators = args.comparators.resolve()
     if not args.tools:
-        args.tools = list(TOOLS) if args.comparators else ["gordan"]
+        args.tools = list(TOOLS) if args.comparators else ["gordon"]
     if len(args.tools) != len(set(args.tools)):
         parser.error("duplicate tools")
     if args.bytes < 256 or args.warmups < 0 or args.runs < 1:
@@ -114,7 +114,7 @@ def prepare_inputs(tmp, file, size):
 
 def configure(tool, directory):
     details, env = run.configure(tool, directory)
-    if tool in run.GORDAN_FLAGS:
+    if tool in run.GORDON_FLAGS:
         command = details["command"]
         main = command.index("{src}/main.gd")
         command[main:main] = ["{src}/" + name for name in STD]
@@ -179,10 +179,10 @@ def main():
     if sys.platform != "linux" or platform.machine() != "x86_64":
         sys.exit("requires Linux x86-64")
     os.environ["LC_ALL"] = "C"
-    os.environ.pop("GORDANC", None)
+    os.environ.pop("GORDONC", None)
     signal.signal(signal.SIGALRM, run.timeout)
     configs = {t: configure(t, args.comparators) for t in args.tools}
-    with tempfile.TemporaryDirectory(prefix="gordan-find-") as directory:
+    with tempfile.TemporaryDirectory(prefix="gordon-find-") as directory:
         tmp = Path(directory).resolve()
         inputs = prepare_inputs(tmp, args.file, args.bytes)
         report = {

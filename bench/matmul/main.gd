@@ -73,7 +73,7 @@ fn report(variant: str, n: i64, samples: vec, c: vec32) {
     // Round a half-nanosecond median to the nearest even nanosecond without adding lo and hi.
     let mid = lo + (hi - lo) / 2;
     let median = mid + ((hi - lo) & mid & 1);
-    print("RESULT lang=gordan variant=");
+    print("RESULT lang=gordon variant=");
     print(variant);
     print(" n=");
     print(n);

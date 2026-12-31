@@ -46,9 +46,9 @@ def rebuild(source, tmp, tool, *, libraries=()):
     # Neither the command nor an executable path from the report is trusted.
     binary = tmp / tool
     env = os.environ.copy()
-    env.pop("GORDANC", None)
-    subprocess.run([ROOT / "bin/gordan", "build", *libraries, source / "main.gd", "-o", binary,
-                    *run.GORDAN_FLAGS[tool]], cwd=source, env=env, check=True, timeout=120)
+    env.pop("GORDONC", None)
+    subprocess.run([ROOT / "bin/gordon", "build", *libraries, source / "main.gd", "-o", binary,
+                    *run.GORDON_FLAGS[tool]], cwd=source, env=env, check=True, timeout=120)
     return run.digest(binary), binary.stat().st_size
 
 
@@ -73,7 +73,7 @@ def _same_machine(report, fixed):
 def verify_find(report, fixed, local):
     _same_machine(report, fixed)
     protocol = report["protocol"]
-    tools = {*find.TOOLS, "gordan-scalar"}
+    tools = {*find.TOOLS, "gordon-scalar"}
     if (set(report["tools"]) != tools or set(report["builds"]) != tools
             or set(protocol["tool_order"]) != tools or len(protocol["tool_order"]) != len(tools)
             or (protocol["builds"], protocol["warmups"], protocol["runs"]) != (1, 1, 11)
@@ -105,13 +105,13 @@ def verify_find(report, fixed, local):
                 rows[tool] = {"find_ns": median(times)}
         for tool, spec in report["tools"].items():
             ref = fixed["tools"][tool]
-            if any(spec.get(k) != ref.get(k) for k in ("sha256", "version", "rustc_sha256", "gordanc_sha256")):
+            if any(spec.get(k) != ref.get(k) for k in ("sha256", "version", "rustc_sha256", "gordonc_sha256")):
                 raise ValueError(f"find compiler differs for {tool}")
             build = report["builds"][tool]
             if (not _samples([build[k] for k in ("build_ns", "raw_bytes", "stripped_bytes")], 3)
                     or not re.fullmatch("[0-9a-f]{64}", build["stripped_sha256"])):
                 raise ValueError(f"invalid find executable for {tool}")
-            if local and tool in run.GORDAN_FLAGS:
+            if local and tool in run.GORDON_FLAGS:
                 verify_binary(find.HERE, tmp, tool, {"builds": [build]},
                               libraries=[ROOT / p for p in find.STD])
     return data
@@ -159,8 +159,8 @@ def verify_backends(report, fixed, local):
         raise ValueError("inconsistent backend protocol")
     tools = report["tools"]
     if (tools["zig"]["version"] != backends.ZIG_VERSION
-            or tools["gordan"]["sha256"] != fixed["tools"]["gordan"]["sha256"]
-            or tools["gordanc"]["sha256"] != fixed["tools"]["gordan"]["gordanc_sha256"]
+            or tools["gordon"]["sha256"] != fixed["tools"]["gordon"]["sha256"]
+            or tools["gordonc"]["sha256"] != fixed["tools"]["gordon"]["gordonc_sha256"]
             or tools["driver_sha256"] != {k: run.digest(ROOT / k) for k in backends.DRIVER_FILES}
             or report["runner_sha256"] != {k: run.digest(BENCH / k) for k in backends.RUNNERS}):
         raise ValueError("backend toolchains or scripts changed")
@@ -170,7 +170,7 @@ def verify_backends(report, fixed, local):
         tmp = Path(directory)
         if local:
             env = backends.environment(None, tmp)
-            if run.digest(Path(env["GORDAN_ZIG"])) != tools["zig"]["sha256"]:
+            if run.digest(Path(env["GORDON_ZIG"])) != tools["zig"]["sha256"]:
                 raise ValueError("local Zig differs from measured toolchain")
         for name, work in report["workloads"].items():
             source = BENCH / ("streams" if name == "wc" else name)

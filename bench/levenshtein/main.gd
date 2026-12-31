@@ -394,7 +394,7 @@ fn report(variant: str, n: i64, samples: vec, work: i64, checksum: i64) {
     // Round ties to even without overflowing lo + hi.
     let mid = lo + (hi - lo) / 2;
     let median = mid + ((hi - lo) & mid & 1);
-    print("RESULT lang=gordan variant=");
+    print("RESULT lang=gordon variant=");
     print(variant);
     print(" n=");
     print(n);

@@ -1,4 +1,4 @@
-"""Compare Gordan's native, LLVM and C release builds on Linux x86-64."""
+"""Compare Gordon's native, LLVM and C release builds on Linux x86-64."""
 
 import argparse
 import json
@@ -19,7 +19,7 @@ try:
     import run
     from check_targets import check_format
     from streams import measure as streams
-    from gordan.toolchain import ZIG_VERSION
+    from gordon.toolchain import ZIG_VERSION
 finally:
     del sys.path[:2]
 
@@ -27,10 +27,10 @@ BACKENDS = ("native", "llvm", "c")
 WORKLOADS = (*run.CASES, "wc")
 TARGET = "x86_64-linux"
 TRIPLE = "x86_64-linux-musl"
-GORDAN = run.ROOT / "bin/gordan"
+GORDON = run.ROOT / "bin/gordon"
 RUNNERS = ("backends.py", "run.py", "oracle.py", "streams/measure.py", "../tools/check_targets.py")
-DRIVER_FILES = ("tools/cli.py", "tools/gordan/commands.py", "tools/gordan/targets.py",
-                "tools/gordan/toolchain.py", "tools/gordan/binary.py", "runtime/llvm.c", "runtime/portable_core.h",
+DRIVER_FILES = ("tools/cli.py", "tools/gordon/commands.py", "tools/gordon/targets.py",
+                "tools/gordon/toolchain.py", "tools/gordon/binary.py", "runtime/llvm.c", "runtime/portable_core.h",
                 "runtime/portable_io.h")
 
 
@@ -40,7 +40,7 @@ def parse_args():
     parser.add_argument("--warmups", type=int, default=1)
     parser.add_argument("--runs", type=int, default=11)
     parser.add_argument("--workloads", nargs="+", choices=WORKLOADS, default=list(WORKLOADS))
-    parser.add_argument("--zig", help=f"Zig {ZIG_VERSION} executable (default: gordan toolchain path zig)")
+    parser.add_argument("--zig", help=f"Zig {ZIG_VERSION} executable (default: gordon toolchain path zig)")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if min(args.builds, args.runs) < 1 or args.warmups < 0:
@@ -52,11 +52,11 @@ def parse_args():
 
 def environment(zig, tmp):
     env = os.environ.copy()
-    for key in ("GORDANC", "GORDAN_CC", "GORDAN_CLANG", "ZIG_LIB_DIR", "ZIG_LIBC"):
+    for key in ("GORDONC", "GORDON_CC", "GORDON_CLANG", "ZIG_LIB_DIR", "ZIG_LIBC"):
         env.pop(key, None)
     if zig is not None:
-        env["GORDAN_ZIG"] = zig
-    env["GORDAN_ZIG"] = run.output(GORDAN, "toolchain", "path", "zig", env=env)
+        env["GORDON_ZIG"] = zig
+    env["GORDON_ZIG"] = run.output(GORDON, "toolchain", "path", "zig", env=env)
     env["ZIG_LOCAL_CACHE_DIR"] = str(tmp / "zig-local")
     env["ZIG_GLOBAL_CACHE_DIR"] = str(Path(env.get("ZIG_GLOBAL_CACHE_DIR", tmp / "zig-global")).resolve())
     env["TMPDIR"] = str(tmp)
@@ -64,12 +64,12 @@ def environment(zig, tmp):
 
 
 def toolchains(env):
-    zig = Path(env["GORDAN_ZIG"])
+    zig = Path(env["GORDON_ZIG"])
     version = run.output(zig, "version", env=env)
     if version != ZIG_VERSION:
         raise RuntimeError(f"expected Zig {ZIG_VERSION}, got {version!r} from {zig}")
     tools = {}
-    for name in ("gordan", "gordanc", "python3"):
+    for name in ("gordon", "gordonc", "python3"):
         path = run.executable(name if name == "python3" else run.ROOT / "bin" / name, env)
         tools[name] = {"path": path, "version": run.output(path, "--version", env=env),
                        "sha256": run.digest(Path(path))}
@@ -81,7 +81,7 @@ def toolchains(env):
 
 def build_commands():
     # Measure both the direct default and the validated explicit build path.
-    build = [str(GORDAN), "build"]
+    build = [str(GORDON), "build"]
     files = ["{src}/main.gd", "-o", "{out}"]
     result = {"native": build + files}
     for name in BACKENDS:
@@ -195,7 +195,7 @@ def main():
         sys.exit("requires Linux x86-64")
     os.environ["LC_ALL"] = "C"
     signal.signal(signal.SIGALRM, run.timeout)
-    with tempfile.TemporaryDirectory(prefix="gordan-backends-") as directory:
+    with tempfile.TemporaryDirectory(prefix="gordon-backends-") as directory:
         tmp = Path(directory).resolve()
         env = environment(args.zig, tmp)
         commands = build_commands()

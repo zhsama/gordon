@@ -11,7 +11,7 @@ import tempfile
 
 if __name__ == "__main__":
     # Running --check inside an installed writable SDK must not write __pycache__
-    # files that invalidate .gordan-install.sha256.
+    # files that invalidate .gordon-install.sha256.
     sys.dont_write_bytecode = True
 
 if __package__:
@@ -42,12 +42,12 @@ NAMES = {
     "find-compiler": "编译器源码", "find-binary": "二进制数据", "find-prefix": "重复前缀",
     "100": "100 个函数", "1000": "1,000 个函数", "10000": "10,000 个函数",
 }
-PRIMARY = ("gordan", "blood", "rattle", "rust")
+PRIMARY = ("gordon", "blood", "rattle", "rust")
 DEV = ("blood-dev", "rattle-dev", "rust-debug")
-BASE = {*PRIMARY, "gordan-scalar"}
+BASE = {*PRIMARY, "gordon-scalar"}
 SUITES = {
     "linux-x86_64": (tuple(run.CASES), BASE | set(DEV) | {"rust-s", "rust-z", "rust-nostd"}),
-    "streams": (("wc",), BASE | {"gordan-sse2", "gordan-avx2"}),
+    "streams": (("wc",), BASE | {"gordon-sse2", "gordon-avx2"}),
     "scaling": (("100", "1000", "10000"), BASE | set(DEV)),
 }
 SUPPLEMENTAL_SPECS = {
@@ -63,10 +63,10 @@ LAUNCHER_STAGED_MAX_FILES = 512
 FORMAL_SCALING_SIZES = (100, 1000, 10000)
 MIN_FORMAL_SCALING_BUILDS = 3
 FAIR_TOOL_SPECS = {
-    "gordan": ("gordan", False, ["build", "{src}/main.gd", "-o", "{out}"]),
-    "gordan-scalar": ("gordan", False, ["build", "{src}/main.gd", "-o", "{out}", "--scalar"]),
-    "gordan-debug": ("gordan", True, ["build", "-g", "{src}/main.gd", "-o", "{out}"]),
-    "gordan-debug-scalar": ("gordan", True, ["build", "-g", "--scalar", "{src}/main.gd", "-o", "{out}"]),
+    "gordon": ("gordon", False, ["build", "{src}/main.gd", "-o", "{out}"]),
+    "gordon-scalar": ("gordon", False, ["build", "{src}/main.gd", "-o", "{out}", "--scalar"]),
+    "gordon-debug": ("gordon", True, ["build", "-g", "{src}/main.gd", "-o", "{out}"]),
+    "gordon-debug-scalar": ("gordon", True, ["build", "-g", "--scalar", "{src}/main.gd", "-o", "{out}"]),
     "blood-release-default": ("blood", False, ["build", "--release", "--offline", "-o", "{out}"]),
     "blood-dev": ("blood", False, ["build", "--dev", "--offline", "-o", "{out}"]),
     "blood-dev-symbols": ("blood", True, ["build", "--dev", "--symbols", "--offline", "-o", "{out}"]),
@@ -81,15 +81,15 @@ FAIR_TOOL_SPECS = {
 }
 FAIR_GROUPS = (
     ("group_a", "组 A：常用默认发布（Blood 实际默认 `--release` 无 `--lto full` / Rattle `-O3` 无 `--whole-program`）",
-     ("gordan", "gordan-scalar", "blood-release-default", "rattle-release-o3", "rust"),
-     "gordan", "gordan-scalar", ("blood-release-default", "rattle-release-o3"), ("rust",), ()),
+     ("gordon", "gordon-scalar", "blood-release-default", "rattle-release-o3", "rust"),
+     "gordon", "gordon-scalar", ("blood-release-default", "rattle-release-o3"), ("rust",), ()),
     ("group_b", "组 B：无用户 DWARF 开发配置（Non-DWARF Dev）",
-     ("gordan", "gordan-scalar", "blood-dev", "rattle-dev", "rust-dev-nodebug"),
-     "gordan", "gordan-scalar", ("blood-dev", "rattle-dev"), ("rust-dev-nodebug",), ()),
-    ("group_c", "组 C：真实用户源码 DWARF 调试（真实 `gordan build -g`）",
-     ("gordan-debug", "gordan-debug-scalar", "blood-dev-symbols", "blood-release-symbols",
+     ("gordon", "gordon-scalar", "blood-dev", "rattle-dev", "rust-dev-nodebug"),
+     "gordon", "gordon-scalar", ("blood-dev", "rattle-dev"), ("rust-dev-nodebug",), ()),
+    ("group_c", "组 C：真实用户源码 DWARF 调试（真实 `gordon build -g`）",
+     ("gordon-debug", "gordon-debug-scalar", "blood-dev-symbols", "blood-release-symbols",
       "rust-dev-lines", "rust-release-lines", "rust-debug"),
-     "gordan-debug", "gordan-debug-scalar", (),
+     "gordon-debug", "gordon-debug-scalar", (),
      ("blood-dev-symbols", "blood-release-symbols", "rust-dev-lines", "rust-release-lines", "rust-debug"),
      ("rattle-debug",)),
 )
@@ -182,20 +182,20 @@ def verify_kernel(suite, report, fixed, local):
         raise ValueError(f"mixed {name} benchmark environments")
     for tool, spec in report["tools"].items():
         ref = fixed["tools"][tool]
-        for field in ("sha256", "version", "rustc_sha256", "gordanc_sha256"):
+        for field in ("sha256", "version", "rustc_sha256", "gordonc_sha256"):
             if spec.get(field) != ref.get(field):
                 raise ValueError(f"{name} compiler differs for {tool}")
         binary = report["binaries"][tool]
         if (not re.fullmatch("[0-9a-f]{64}", binary["sha256"])
                 or type(binary["bytes"]) is not int or binary["bytes"] <= 0):
             raise ValueError(f"invalid {name} executable for {tool}")
-        if local and tool in run.GORDAN_FLAGS:
+        if local and tool in run.GORDON_FLAGS:
             with tempfile.TemporaryDirectory() as directory:
                 sha, size = rebuild(suite.HERE, Path(directory), tool)
                 if (sha, size) != (binary["sha256"], binary["bytes"]):
                     raise ValueError(f"rebuilt {tool} {name} executable differs from measured output")
     scripts = ("matmul/measure.py", "run.py", "oracle.py") if suite is matrix else suite.RUNNER_FILES
-    hashes = {**suite.PUBLIC_SHA256, "gordan/main.gd": run.digest(suite.HERE / "main.gd")}
+    hashes = {**suite.PUBLIC_SHA256, "gordon/main.gd": run.digest(suite.HERE / "main.gd")}
     if (report["runner_sha256"] != {k: run.digest(BENCH / k) for k in scripts}
             or report["upstream"]["commit"] != suite.COMMIT or report["sha256"] != hashes):
         raise ValueError(f"{name} sources or scripts changed")
@@ -215,26 +215,26 @@ def verify_kernel(suite, report, fixed, local):
         data[key] = {}
         for tool, row in rows.items():
             ms = kernel_row(suite, row, tool, variant, n, reps, procs, expected)
-            if row["ratio_to_gordan"] != ms / rows["gordan"]["median_ms"]:
+            if row["ratio_to_gordon"] != ms / rows["gordon"]["median_ms"]:
                 raise ValueError(f"incorrect {name} ratio for {variant}/{tool}")
             data[key][tool] = {metric: round(ms * 1e6)}
     return data
 
 
-def _verify_gordan_debug_rebuild(source, tmp, tool, row, *, output_mode="new-output"):
-    """Rebuild real `bin/gordan build -g` (never direct `gordanc`) and verify DWARF + stripped hash."""
-    flags = ["-g", "--scalar"] if tool == "gordan-debug-scalar" else ["-g"]
+def _verify_gordon_debug_rebuild(source, tmp, tool, row, *, output_mode="new-output"):
+    """Rebuild real `bin/gordon build -g` (never direct `gordonc`) and verify DWARF + stripped hash."""
+    flags = ["-g", "--scalar"] if tool == "gordon-debug-scalar" else ["-g"]
     binary = tmp / tool
     if output_mode == "overwrite":
         binary.write_bytes(b"overwrite-placeholder\n")
     elif binary.exists():
         binary.unlink()
     env = dict(run.os.environ)
-    env.pop("GORDANC", None)
+    env.pop("GORDONC", None)
     env.pop("LANG", None)
     env.pop("LANGUAGE", None)
     env["LC_ALL"] = "C"
-    subprocess.run([ROOT / "bin/gordan", "build", *flags, source / "main.gd", "-o", binary],
+    subprocess.run([ROOT / "bin/gordon", "build", *flags, source / "main.gd", "-o", binary],
                    cwd=source, env=env, check=True, timeout=120)
     sec = subprocess.check_output(["readelf", "-WS", str(binary)], env=env, text=True)
     secs = [n for n in re.findall(r"\[\s*\d+\]\s+(\S+)", sec)
@@ -256,9 +256,9 @@ def _verify_gordan_debug_rebuild(source, tmp, tool, row, *, output_mode="new-out
 def _verify_supplemental_tools(key, doc, ref_tools):
     """Bind every supplemental tool (including all 15 fair-scaling tools) to official toolchains and canonical flags."""
     tools = doc.get("tools") or {}
-    gordan_tools = [t for t in tools if t.startswith("gordan")]
-    if not gordan_tools:
-        raise ValueError(f"supplemental {key} missing Gordan toolchain record")
+    gordon_tools = [t for t in tools if t.startswith("gordon")]
+    if not gordon_tools:
+        raise ValueError(f"supplemental {key} missing Gordon toolchain record")
     is_fair = key.startswith("fair-")
     for t, spec in tools.items():
         if is_fair:
@@ -272,9 +272,9 @@ def _verify_supplemental_tools(key, doc, ref_tools):
             cmd = spec.get("command")
             if not isinstance(cmd, list) or len(cmd) < 2:
                 raise ValueError(f"supplemental {key} {t} missing valid command")
-            if family == "gordan":
-                if Path(cmd[0]).name != "gordan" or Path(str(spec.get("compiler", ""))).name != "gordan":
-                    raise ValueError(f"supplemental {key} {t} must invoke real bin/gordan launcher, got {cmd[0]!r}")
+            if family == "gordon":
+                if Path(cmd[0]).name != "gordon" or Path(str(spec.get("compiler", ""))).name != "gordon":
+                    raise ValueError(f"supplemental {key} {t} must invoke real bin/gordon launcher, got {cmd[0]!r}")
             if t == "rattle-release-o3":
                 if (cmd[1:9] != ["build", "--unproved", "-O3", "--crate-name", "app", "--output", "{out}", "--library-crates"]
                         or "--whole-program" in cmd or "--no-fallback" in cmd
@@ -283,14 +283,14 @@ def _verify_supplemental_tools(key, doc, ref_tools):
             elif cmd[1:] != want_args:
                 raise ValueError(f"supplemental {key} {t} command flags mismatch: {cmd[1:]!r} != {want_args!r}")
         else:
-            family = ("gordan" if t.startswith("gordan") else "blood" if t.startswith("blood")
+            family = ("gordon" if t.startswith("gordon") else "blood" if t.startswith("blood")
                       else "rattle" if t.startswith("rattle") else "rust" if t.startswith("rust") else "")
             if t in ref_tools and (spec.get("command") or [])[1:] != (ref_tools[t].get("command") or [])[1:]:
                 raise ValueError(f"supplemental {key} {t} command flags differ from official release")
 
-        if family == "gordan":
-            for field in ("sha256", "gordanc_sha256", "version"):
-                if spec.get(field) != ref_tools["gordan"].get(field):
+        if family == "gordon":
+            for field in ("sha256", "gordonc_sha256", "version"):
+                if spec.get(field) != ref_tools["gordon"].get(field):
                     raise ValueError(f"supplemental {key} {t}.{field} differs from official release (cross-version mismatch)")
         elif family == "blood":
             ref_b = ref_tools.get(t, ref_tools["blood"])
@@ -366,8 +366,8 @@ def load_supplemental(fixed_meta, local, *, directory=None, allow_smoke=False):
                 if td.get("throttled_usec", 0) > 0:
                     raise ValueError(f"supplemental {key} recorded cgroup throttling in formal metadata")
                 sdk_meta = meta.get("sdk") or {}
-                if (sdk_meta.get("gordan_sha256") != ref_tools["gordan"].get("sha256")
-                        or sdk_meta.get("gordanc_sha256") != ref_tools["gordan"].get("gordanc_sha256")):
+                if (sdk_meta.get("gordon_sha256") != ref_tools["gordon"].get("sha256")
+                        or sdk_meta.get("gordonc_sha256") != ref_tools["gordon"].get("gordonc_sha256")):
                     raise ValueError(f"supplemental {key} meta.sdk differs from official release")
 
         machine = doc["machine"]
@@ -451,17 +451,17 @@ def load_supplemental(fixed_meta, local, *, directory=None, allow_smoke=False):
                                 p = probes.get(tool) or {}
                                 if not (p.get("has_debug_line") and p.get("user_source_in_decodedline")):
                                     raise ValueError(f"supplemental {key}/{size_str}/{tool} reused DWARF missing verified elf_debug_probes")
-                    if local and tool.startswith("gordan"):
-                        if tool in run.GORDAN_FLAGS:
+                    if local and tool.startswith("gordon"):
+                        if tool in run.GORDON_FLAGS:
                             if expected_output_mode == "overwrite":
                                 (tmp / tool).write_bytes(b"overwrite-placeholder\n")
                             verify_binary(source, tmp, tool, row)
-                        elif tool in ("gordan-debug", "gordan-debug-scalar"):
-                            _verify_gordan_debug_rebuild(source, tmp, tool, row, output_mode=expected_output_mode)
-                if key == "scaling-8cpu" and "gordan" in work["samples"]:
-                    g_ns = work["samples"]["gordan"]["median_build_ns"]
+                        elif tool in ("gordon-debug", "gordon-debug-scalar"):
+                            _verify_gordon_debug_rebuild(source, tmp, tool, row, output_mode=expected_output_mode)
+                if key == "scaling-8cpu" and "gordon" in work["samples"]:
+                    g_ns = work["samples"]["gordon"]["median_build_ns"]
                     for tool, row in work["samples"].items():
-                        if row["build_ratio_to_gordan"] != row["median_build_ns"] / g_ns:
+                        if row["build_ratio_to_gordon"] != row["median_build_ns"] / g_ns:
                             raise ValueError(f"supplemental {key} incorrect ratio for {size_str}/{tool}")
 
         found[key] = {
@@ -491,13 +491,13 @@ def load_reports(local):
             key["args"] = spec["command"][1:]
             if common.setdefault(tool, key) != key:
                 raise ValueError(f"mixed compiler versions for {tool}")
-            if tool in run.GORDAN_FLAGS:
-                for field in ("gordanc_sha256", "sha256"):
-                    if spec[field] != report["tools"]["gordan"][field]:
-                        raise ValueError("mixed Gordan toolchains")
+            if tool in run.GORDON_FLAGS:
+                for field in ("gordonc_sha256", "sha256"):
+                    if spec[field] != report["tools"]["gordon"][field]:
+                        raise ValueError("mixed Gordon toolchains")
         if local:
-            for name, key in (("gordan", "sha256"), ("gordanc", "gordanc_sha256")):
-                if run.digest(ROOT / "bin" / name) != common["gordan"][key]:
+            for name, key in (("gordon", "sha256"), ("gordonc", "gordonc_sha256")):
+                if run.digest(ROOT / "bin" / name) != common["gordon"][key]:
                     raise ValueError(f"local bin/{name} differs from measured binary")
         data = {}
         for name in names:
@@ -512,14 +512,14 @@ def load_reports(local):
                 for tool, row in work["samples"].items():
                     try:
                         data[name][tool] = check_row(row, report["protocol"], baseline=baseline)
-                        if local and tool in run.GORDAN_FLAGS:
+                        if local and tool in run.GORDON_FLAGS:
                             verify_binary(source, tmp, tool, row)
                     except (ValueError, KeyError) as error:
                         raise ValueError(f"{filename}/{name}/{tool}: {error}") from error
             if filename == "scaling":
                 for tool, row in work["samples"].items():
-                    ratio = data[name][tool]["build_ns"] / data[name]["gordan"]["build_ns"]
-                    if row["build_ratio_to_gordan"] != ratio:
+                    ratio = data[name][tool]["build_ns"] / data[name]["gordon"]["build_ns"]
+                    if row["build_ratio_to_gordon"] != ratio:
                         raise ValueError(f"incorrect build ratio for {name}/{tool}")
         datasets.append((report, data))
     for suite, filename in ((matrix, "matmul"), (edit, "edit-distance")):
@@ -532,8 +532,8 @@ def load_reports(local):
 
 
 def detect_edit_strip3(edit_report):
-    """Return True only when the measured `gordan/main.gd` actually uses 3-strip Myers."""
-    recorded = (edit_report.get("sha256") or {}).get("gordan/main.gd")
+    """Return True only when the measured `gordon/main.gd` actually uses 3-strip Myers."""
+    recorded = (edit_report.get("sha256") or {}).get("gordon/main.gd")
     main_gd = BENCH / "levenshtein/main.gd"
     if not recorded or not main_gd.is_file() or run.digest(main_gd) != recorded:
         return False
@@ -558,8 +558,8 @@ def ratio(a, b):
 def table(data, tools, metric, *, ratios=False):
     def format_cell(row, tool):
         value = row[tool][metric]
-        if ratios and tool != "gordan":
-            return ratio(value, row["gordan"][metric])
+        if ratios and tool != "gordon":
+            return ratio(value, row["gordon"][metric])
         if metric.endswith("_bytes"):
             return f"{value:,}"
         return f"{value / 1e6:,.3f}"
@@ -572,19 +572,19 @@ def table(data, tools, metric, *, ratios=False):
 
 
 def passed(data, tools, metric):
-    return sum(all(row[t][metric] >= 10 * row["gordan"][metric] for t in tools)
+    return sum(all(row[t][metric] >= 10 * row["gordon"][metric] for t in tools)
                for row in data.values())
 
 
 def missed_names(data, tools, metric):
     return [NAMES[name.removeprefix("backend-")] for name, row in data.items()
-            if not all(row[t][metric] >= 10 * row["gordan"][metric] for t in tools)]
+            if not all(row[t][metric] >= 10 * row["gordon"][metric] for t in tools)]
 
 
 def slower_entries(data, tools, metric):
     items = []
     for name, row in data.items():
-        g = row["gordan"][metric]
+        g = row["gordon"][metric]
         if any(row[t][metric] < g for t in tools):
             parts = "、".join(f"`{t}` {ratio(row[t][metric], g)}" for t in tools)
             items.append(f"{NAMES[name.removeprefix('backend-')]}（{parts}）")
@@ -641,17 +641,17 @@ def _short_version(spec):
     return ver
 
 
-def _matching_gordanc_bytes(doc, meta=None):
+def _matching_gordonc_bytes(doc, meta=None):
     # Render strictly from JSON data so `bench_report.py --check` stays hermetic
     # across all 14 platform SDKs and clean checkouts before `./build.py`.
-    g_spec = (doc.get("tools") or {}).get("gordan") or {}
-    size = g_spec.get("gordanc_bytes")
+    g_spec = (doc.get("tools") or {}).get("gordon") or {}
+    size = g_spec.get("gordonc_bytes")
     if not (type(size) is int and size > 0):
         sdk = (meta or {}).get("sdk") or {}
-        doc_sha = g_spec.get("gordanc_sha256")
-        meta_sha = sdk.get("gordanc_sha256")
+        doc_sha = g_spec.get("gordonc_sha256")
+        meta_sha = sdk.get("gordonc_sha256")
         if not meta_sha or not doc_sha or meta_sha == doc_sha:
-            size = sdk.get("gordanc_bytes")
+            size = sdk.get("gordonc_bytes")
     return size if type(size) is int and size > 0 else None
 
 
@@ -774,16 +774,16 @@ def _track_reuse_info(doc, meta=None, tools=None):
 def _launcher_boundary_note(budget_note="", *, concise=False):
     if concise:
         return (
-            "启动器路径边界同上：常规先 `-o` 后接连续 `.gd` 文件与旧源文件前置均直通 `gordanc`（不受 512 文件与快照预算约束）；"
+            "启动器路径边界同上：常规先 `-o` 后接连续 `.gd` 文件与旧源文件前置均直通 `gordonc`（不受 512 文件与快照预算约束）；"
             f"至多 {LAUNCHER_STAGED_MAX_FILES} 个连续 `.gd` 文件与编译器及全部源文件**合并输入**不超过 `min(宿主总内存 / 16, RLIMIT_AS / 4, 16 MiB)`"
             f"仅适用于 `-g` 等暂存快照快路径，覆盖规范路径 `new-output` 与单硬链接常规文件 `overwrite`{budget_note}；项目与未覆盖情形回退 Python CLI。"
         )
     return (
-        "当前 Linux x86-64 启动器按路径区分：常规构建支持先 `-o` 后接连续 `.gd` 文件直通 `gordanc`（与旧源文件前置可交错选项的直通路径并存），"
+        "当前 Linux x86-64 启动器按路径区分：常规构建支持先 `-o` 后接连续 `.gd` 文件直通 `gordonc`（与旧源文件前置可交错选项的直通路径并存），"
         "均免 Python 且不受 512 文件上限与暂存快照内存预算约束；"
         f"至多 {LAUNCHER_STAGED_MAX_FILES} 个连续 `.gd` 文件及编译器与全部源文件合并输入不超过 `min(宿主总内存 / 16, RLIMIT_AS / 4, 16 MiB)`"
         "（且空闲 FD 充足、匿名映射成功）仅适用于 `-g`、选定 `--target`、显式原生后端及 `--emit-*` 等暂存快照快路径（覆盖规范路径的 `new-output` 与单硬链接常规已有产物 `overwrite`）；"
-        f"项目构建（`gordan.toml`/`gordan build --locked`）及其他未覆盖情形（暂存快路径超 {LAUNCHER_STAGED_MAX_FILES} 文件或合并输入超预算、低 FD、选项夹在源文件间、非规范/符号链接/多硬链接/特殊路径、外部后端及非 Linux x86-64 主机）仍回退 Python CLI。"
+        f"项目构建（`gordon.toml`/`gordon build --locked`）及其他未覆盖情形（暂存快路径超 {LAUNCHER_STAGED_MAX_FILES} 文件或合并输入超预算、低 FD、选项夹在源文件间、非规范/符号链接/多硬链接/特殊路径、外部后端及非 Linux x86-64 主机）仍回退 Python CLI。"
     )
 
 
@@ -792,14 +792,14 @@ def _streams_rotation_stats(streams_meta):
     order = list(proto.get("tool_order") or ())
     runs = proto.get("runs") or 0
     samples = ((streams_meta.get("workloads") or {}).get("wc") or {}).get("samples") or {}
-    if len(order) < 2 or runs < 1 or "gordan" not in order or "gordan" not in samples:
+    if len(order) < 2 or runs < 1 or "gordon" not in order or "gordon" not in samples:
         return None
     n = len(order)
     out = {"n_tools": n, "runs": runs}
-    for key, tool in (("gordan", "gordan"), ("gordan_avx2", "gordan-avx2")):
+    for key, tool in (("gordon", "gordon"), ("gordon_avx2", "gordon-avx2")):
         vals = (samples.get(tool) or {}).get("run_ns") or []
         if tool not in order or len(vals) != runs:
-            if tool == "gordan":
+            if tool == "gordon":
                 return None
             continue
         idx = order.index(tool)
@@ -820,7 +820,7 @@ def _format_streams_rotation_note(streams_meta):
         return ""
     runs = st["runs"]
     details = []
-    for key in ("gordan", "gordan_avx2"):
+    for key in ("gordon", "gordon_avx2"):
         item = st.get(key)
         if not item:
             continue
@@ -853,13 +853,13 @@ def _format_input_budget_note(doc, scale_meta, cc_bytes):
         mib = total / (1024 * 1024)
         mb = total / 1_000_000
         status = "均在 16 MiB 上限内" if total <= LAUNCHER_SNAPSHOT_BUDGET_BYTES else "超过 16 MiB 上限，须回退 Python CLI"
-        note = (f"本轨 {size_list} 函数最大项 `main.gd` = {gd_bytes:,} B，与 `gordanc` {cc_bytes:,} B 合计 "
+        note = (f"本轨 {size_list} 函数最大项 `main.gd` = {gd_bytes:,} B，与 `gordonc` {cc_bytes:,} B 合计 "
                 f"{total:,} B，即 {mib:.2f} MiB / {mb:.2f} MB，{status}")
     else:
         gd_mib = gd_bytes / (1024 * 1024)
         gd_mb = gd_bytes / 1_000_000
         note = (f"本轨 {size_list} 函数最大项 `main.gd` = {gd_bytes:,} B（{gd_mib:.2f} MiB / {gd_mb:.2f} MB），"
-                "连同同版本 Linux x86-64 `gordanc` 的合并输入仍须不超过 16 MiB 上限")
+                "连同同版本 Linux x86-64 `gordonc` 的合并输入仍须不超过 16 MiB 上限")
     ref_workloads = (scale_meta or {}).get("workloads") or {}
     if ref_workloads:
         ref_max_s = max(ref_workloads, key=int)
@@ -868,7 +868,7 @@ def _format_input_budget_note(doc, scale_meta, cc_bytes):
             if cc_bytes is not None:
                 ref_total = ref_gd + cc_bytes
                 note += (f"；官方 `scale.py` {int(ref_max_s):,} 函数 `main.gd` = {ref_gd:,} B，"
-                         f"与 `gordanc` 合计 {ref_total:,} B（{ref_total / (1024 * 1024):.2f} MiB / {ref_total / 1_000_000:.2f} MB）")
+                         f"与 `gordonc` 合计 {ref_total:,} B（{ref_total / (1024 * 1024):.2f} MiB / {ref_total / 1_000_000:.2f} MB）")
             else:
                 note += f"；官方 `scale.py` {int(ref_max_s):,} 函数 `main.gd` = {ref_gd:,} B"
     return f"（{note}）"
@@ -967,7 +967,7 @@ def _format_outliers_markdown(outliers):
 
 
 def tool_options_table(fixed_tools, matmul_tools, supplemental=None):
-    order = ("gordan", "gordan-scalar", "blood", "blood-dev", "rattle", "rattle-dev",
+    order = ("gordon", "gordon-scalar", "blood", "blood-dev", "rattle", "rattle-dev",
              "rust", "rust-debug", "rust-s", "rust-z", "rust-nostd")
     fair_specs, fair_evidence, fair_unsupported = _collect_fair_debug_evidence(supplemental)
     lines = ["| 配置 | 版本 | 实际构建标志与关键环境 |", "| --- | --- | --- |"]
@@ -980,7 +980,7 @@ def tool_options_table(fixed_tools, matmul_tools, supplemental=None):
         lines.append(f"| `{label}` | `{_short_version(spec)}` | `{command_flags(spec)}` |")
     if fair_specs or fair_unsupported:
         extra_order = (
-            "gordan-debug", "gordan-debug-scalar", "blood-release-default",
+            "gordon-debug", "gordon-debug-scalar", "blood-release-default",
             "blood-dev-symbols", "blood-release-symbols", "rattle-release-o3",
             "rust-dev-nodebug", "rust-dev-lines", "rust-release-lines",
         )
@@ -1010,13 +1010,13 @@ def affinity_note(machine):
                 f"（亲和集合 `{avail}`），这会限制多线程编译器与工具的并行度；"
                 "进程亲和集、容器 `cpuset` 与实际生效的 cgroup `cpu.max` 配额须分别核对，且虚拟机/容器内允许调度的逻辑 CPU 不等于硬件独占物理核心。")
     return (f"系统可见 {total} 个在线逻辑 CPU（全核可用，采样进程亲和集合 `{avail}`；允许调度的逻辑 CPU 不等于硬件独占物理核心，实际配额以 cgroup `cpu.max` 为准）；"
-            "可用核数不代表所有编译器均使用满额线程（例如 Blood 默认按内存/cgroup 上限约束并发且 `--lto full` 链接期呈单线程瓶颈，Gordan 编译器为单线程）。")
+            "可用核数不代表所有编译器均使用满额线程（例如 Blood 默认按内存/cgroup 上限约束并发且 `--lto full` 链接期呈单线程瓶颈，Gordon 编译器为单线程）。")
 
 
 def needed_summary(fixed_meta):
     first = next(iter(fixed_meta["workloads"].values()))["samples"]
     groups = {}
-    for tool in ("gordan", "rattle", "rust-nostd", "blood", "rust", "rust-s", "rust-z"):
+    for tool in ("gordon", "rattle", "rust-nostd", "blood", "rust", "rust-s", "rust-z"):
         deps = tuple(first[tool]["builds"][0]["needed"])
         groups.setdefault(deps, []).append(f"`{tool}`")
     parts = []
@@ -1035,13 +1035,13 @@ def _render_formal_supplemental_overview(supplemental):
     if "scaling-8cpu" in formal:
         doc8 = formal["scaling-8cpu"]["report"]
         sub = []
-        rel8 = _track_pass_summary(doc8, "gordan", ("blood", "rattle"))
+        rel8 = _track_pass_summary(doc8, "gordon", ("blood", "rattle"))
         if rel8:
             sub.append(f"旧重优化 **{rel8[0]}/{rel8[1]}**")
-        dev8 = _track_pass_summary(doc8, "gordan", ("blood-dev", "rattle-dev"))
+        dev8 = _track_pass_summary(doc8, "gordon", ("blood-dev", "rattle-dev"))
         if dev8:
             miss = f"（未达标：{'、'.join(dev8[2])}）" if dev8[2] else ""
-            sub.append(f"旧开发（Gordan 无 DWARF）**{dev8[0]}/{dev8[1]}**{miss}")
+            sub.append(f"旧开发（Gordon 无 DWARF）**{dev8[0]}/{dev8[1]}**{miss}")
         if sub:
             parts.append(f"全核可用（{len(doc8['machine']['affinity'])}/{doc8['machine']['logical_cpus']} 逻辑 CPU）纯 `new-output` 同参数旧口径轨：{'、'.join(sub)}")
 
@@ -1062,26 +1062,26 @@ def _render_formal_supplemental_overview(supplemental):
         gc_present = False
         for k, lbl in loaded_fair:
             doc = formal[k]["report"]
-            ga = _track_pass_summary(doc, "gordan", ("blood-release-default", "rattle-release-o3"))
+            ga = _track_pass_summary(doc, "gordon", ("blood-release-default", "rattle-release-o3"))
             if ga:
                 ga_tracks += 1
                 ga_pass += ga[0]
                 ga_total += ga[1]
                 if ga[2]:
                     ga_missed.append(f"{lbl}（{'、'.join(ga[2])}）")
-            ga_s = _track_pass_summary(doc, "gordan-scalar", ("blood-release-default", "rattle-release-o3"))
+            ga_s = _track_pass_summary(doc, "gordon-scalar", ("blood-release-default", "rattle-release-o3"))
             if ga_s:
                 ga_abl_pass += ga_s[0]
                 ga_abl_total += ga_s[1]
-            gb = _track_pass_summary(doc, "gordan", ("blood-dev", "rattle-dev"))
+            gb = _track_pass_summary(doc, "gordon", ("blood-dev", "rattle-dev"))
             if gb:
-                gb_s = _track_pass_summary(doc, "gordan-scalar", ("blood-dev", "rattle-dev"))
+                gb_s = _track_pass_summary(doc, "gordon-scalar", ("blood-dev", "rattle-dev"))
                 miss = f"未达标：{'、'.join(gb[2])}" if gb[2] else ""
                 abl = f"`--scalar` 整组消融 {gb_s[0]}/{gb_s[1]}" if gb_s else ""
                 extra = "；".join(x for x in (miss, abl) if x)
                 extra_txt = f"（{extra}）" if extra else ""
                 gb_parts.append(f"{lbl} **{gb[0]}/{gb[1]}**{extra_txt}")
-            if "gordan-debug" in doc.get("tools", {}):
+            if "gordon-debug" in doc.get("tools", {}):
                 gc_present = True
                 if (doc.get("unsupported") or {}).get("rattle-debug", {}).get("status") == "unsupported":
                     gc_has_rattle_unsup = True
@@ -1094,13 +1094,13 @@ def _render_formal_supplemental_overview(supplemental):
             fair_clauses.append(f"无用户 DWARF 开发档（组 B，对比 `blood-dev` 与 `rattle-dev`，Rust 另作参考）为 {'、'.join(gb_parts)}")
         if gc_present:
             if gc_has_rattle_unsup:
-                fair_clauses.append("真实 DWARF 调试档（组 C，`gordan build -g`）因 Rattle 不支持 DWARF 无法计入双目标 10× 达标率，且 `gordan -g` 仅含 DWARF 4 行表与函数名，区别于 `blood --symbols` / `rust-debug` 的全量 DWARF")
+                fair_clauses.append("真实 DWARF 调试档（组 C，`gordon build -g`）因 Rattle 不支持 DWARF 无法计入双目标 10× 达标率，且 `gordon -g` 仅含 DWARF 4 行表与函数名，区别于 `blood --symbols` / `rust-debug` 的全量 DWARF")
             else:
-                fair_clauses.append("真实 DWARF 调试档（组 C，`gordan build -g`）仅含 DWARF 4 行表与函数名，区别于全量 DWARF")
+                fair_clauses.append("真实 DWARF 调试档（组 C，`gordon build -g`）仅含 DWARF 4 行表与函数名，区别于全量 DWARF")
         if fair_clauses:
             parts.append(
                 f"单文件同构重复函数 `scale.py` 公平补充编译（与上文 7 套严格分轨、`new-output` 与 `overwrite` 互不混算）：{'；'.join(fair_clauses)}。"
-                "该对照仅测单文件同构函数，不含依赖解析与 `gordan build --locked` 等多文件工程的 CPython 冷启动成本，不可外推至实际多文件工程；"
+                "该对照仅测单文件同构函数，不含依赖解析与 `gordon build --locked` 等多文件工程的 CPython 冷启动成本，不可外推至实际多文件工程；"
                 "`--scalar` 为关闭多项可选优化（含 `reroll` 等）的整组消融，不能将其全部耗时或体积变化归因于单项 `reroll`"
             )
     if not parts:
@@ -1118,10 +1118,10 @@ def _render_supplemental_markdown(supplemental, scale_single, scale_meta=None):
             "> **【SMOKE 试通样例，严禁用于正式结论】**：以下含经 `--allow-smoke-supplemental` 加载的试通样本，仅用于验证报告生成与归档结构，不代表正式采集结果。"
         )
     blocks.append(
-        "以下补充数据均经严格同版本 `bin/gordan` / `bin/gordanc` 与对照工具链摘要校验，单列统计，**不替换官方单核 `scaling.json`，也不跨组混算同一通过率**；"
+        "以下补充数据均经严格同版本 `bin/gordon` / `bin/gordonc` 与对照工具链摘要校验，单列统计，**不替换官方单核 `scaling.json`，也不跨组混算同一通过率**；"
         "Blood 实际默认 `--release`（无 `--lto full`）与旧重优化组（`--lto full`）严格分轨，**`new-output`（全新规范路径新建输出）与 `overwrite`（覆盖已有输出文件）严格分轨，绝不混用**。"
         "另须区分采样进程亲和性（`affinity`）、容器可用 CPU 集（`cpuset`）与实际生效的 cgroup `cpu.max`/配额，且虚拟机/容器内允许调度的逻辑 CPU 不等于硬件独占物理核心，"
-        "可用 CPU 核数亦不等于所有工具均启用满额线程（Blood 默认按物理/cgroup 内存约束并发，Gordan 编译器单线程）。"
+        "可用 CPU 核数亦不等于所有工具均启用满额线程（Blood 默认按物理/cgroup 内存约束并发，Gordon 编译器单线程）。"
     )
 
     if "scaling-8cpu" in supplemental:
@@ -1143,26 +1143,26 @@ def _render_supplemental_markdown(supplemental, scale_single, scale_meta=None):
             f"进程亲和 `{m['affinity']}`、容器 `cpuset={cpuset}`、有效 `cpu.max` 配额 `{quota}`、虚拟化 `{hv}`；"
             "允许调度的逻辑 CPU 不等于硬件独占物理核心）。下表与官方单核 `scaling.json` 并列对照，严禁混算。"
         )
-        rows = ["| 规模 | 工具 | 1 CPU (ms) | 全核 (ms) | 相对本组 `gordan` |",
+        rows = ["| 规模 | 工具 | 1 CPU (ms) | 全核 (ms) | 相对本组 `gordon` |",
                 "| --- | --- | ---: | ---: | ---: |"]
         for s in sizes:
             samples = doc["workloads"][s]["samples"]
-            g_ns = samples["gordan"]["median_build_ns"] if "gordan" in samples else None
+            g_ns = samples["gordon"]["median_build_ns"] if "gordon" in samples else None
             for t in tools:
                 cur_ns = samples[t]["median_build_ns"]
                 ref_ns = scale_single.get(s, {}).get(t, {}).get("build_ns")
                 ref_cell = f"{ref_ns / 1e6:,.3f}" if ref_ns else "-"
-                rat_cell = "-" if (t == "gordan" or not g_ns) else ratio(cur_ns, g_ns)
+                rat_cell = "-" if (t == "gordon" or not g_ns) else ratio(cur_ns, g_ns)
                 rows.append(f"| {int(s):,} 函数 | `{t}` | {ref_cell} | {cur_ns / 1e6:,.3f} | {rat_cell} |")
         stat_parts = []
-        rel8 = _track_pass_summary(doc, "gordan", ("blood", "rattle"))
+        rel8 = _track_pass_summary(doc, "gordon", ("blood", "rattle"))
         if rel8:
             miss = f"（未达标：{'、'.join(rel8[2])}）" if rel8[2] else ""
             stat_parts.append(f"旧重优化发布 **{rel8[0]}/{rel8[1]}**{miss}")
-        dev8 = _track_pass_summary(doc, "gordan", ("blood-dev", "rattle-dev"))
+        dev8 = _track_pass_summary(doc, "gordon", ("blood-dev", "rattle-dev"))
         if dev8:
             miss = f"（未达标：{'、'.join(dev8[2])}）" if dev8[2] else ""
-            stat_parts.append(f"旧开发对照（Gordan 无 DWARF）**{dev8[0]}/{dev8[1]}**{miss}")
+            stat_parts.append(f"旧开发对照（Gordon 无 DWARF）**{dev8[0]}/{dev8[1]}**{miss}")
         if stat_parts:
             rows.append("")
             rows.append(f"- 本轨独立达标数（同时相对 Blood 与 Rattle ≥ 10×，Rust 仅作参考，不与单核 7 套混算）：{'；'.join(stat_parts)}。")
@@ -1187,10 +1187,10 @@ def _render_supplemental_markdown(supplemental, scale_single, scale_meta=None):
         cpuset = cg.get("cpuset_effective", "未附元文件")
         hv = cg.get("hypervisor", "unknown")
         out_mode = item["output_mode"]
-        cc_bytes = _matching_gordanc_bytes(doc, meta)
+        cc_bytes = _matching_gordonc_bytes(doc, meta)
         over_budget_gd = (
             [
-                f"{int(s):,} 函数（`main.gd`={doc['workloads'][s]['files']['main.gd']['bytes']:,} B + `gordanc`={cc_bytes:,} B > 16 MiB）"
+                f"{int(s):,} 函数（`main.gd`={doc['workloads'][s]['files']['main.gd']['bytes']:,} B + `gordonc`={cc_bytes:,} B > 16 MiB）"
                 for s in sizes
                 if doc["workloads"][s]["files"].get("main.gd", {}).get("bytes", 0) + cc_bytes > LAUNCHER_SNAPSHOT_BUDGET_BYTES
             ]
@@ -1238,10 +1238,10 @@ def _render_supplemental_markdown(supplemental, scale_single, scale_meta=None):
         blocks.append(f"### 公平补充比较：{track_label}{tag}")
         blocks.append(
             f"输出模式 `{out_mode}`；进程亲和 `{m['affinity']}` / 在线逻辑 CPU `{m['logical_cpus']}` / 容器 `cpuset={cpuset}` / 有效 `cpu.max` 配额 `{quota}` / 虚拟化 `{hv}`。"
-            "全部 Gordan 配置均经真实 `bin/gordan build`（含真实 `bin/gordan build -g`）构建，剥离前用 `readelf --debug-dump=decodedline` 核验用户源码 DWARF；"
+            "全部 Gordon 配置均经真实 `bin/gordon build`（含真实 `bin/gordon build -g`）构建，剥离前用 `readelf --debug-dump=decodedline` 核验用户源码 DWARF；"
             f"{reuse_note}"
             f"{_launcher_boundary_note(budget_note, concise=True)}"
-            f"`new-output` 与 `overwrite` 须严格分轨记录；该单文件同构对照不含依赖解析与 `gordan build --locked` 的 CPython 工程冷启动成本，切勿将单文件发布或 `-g` 达标结果外推到实际多文件工程、跨平台或超预算大文件。{large_note}"
+            f"`new-output` 与 `overwrite` 须严格分轨记录；该单文件同构对照不含依赖解析与 `gordon build --locked` 的 CPython 工程冷启动成本，切勿将单文件发布或 `-g` 达标结果外推到实际多文件工程、跨平台或超预算大文件。{large_note}"
         )
         for g_key, g_title, g_tools, base_t, abl_t, goal_tools, ref_tools, unsup_keys in FAIR_GROUPS:
             present = [t for t in g_tools if t in tools]
@@ -1274,9 +1274,9 @@ def _render_supplemental_markdown(supplemental, scale_single, scale_meta=None):
             lines = [f"**{g_title}**", ""]
             if g_key == "group_c":
                 lines.extend([
-                    "调试级别口径差异：`gordan -g` 仅输出 DWARF 4 行表 + CU/函数名 + `.symtab`（不含局部变量类型、位置或 `.debug_loc`）；"
+                    "调试级别口径差异：`gordon -g` 仅输出 DWARF 4 行表 + CU/函数名 + `.symtab`（不含局部变量类型、位置或 `.debug_loc`）；"
                     "`blood-dev-symbols`、`blood-release-symbols` 与 `rust-debug`（`-C debuginfo=2`）输出全量 DWARF（含 `.debug_loc` 等）；"
-                    "`rust-dev-lines` / `rust-release-lines`（`-C debuginfo=line-tables-only`）在调试信息粒度上最接近 `gordan -g`。各配置实测 ELF 调试节见文末配置表。",
+                    "`rust-dev-lines` / `rust-release-lines`（`-C debuginfo=line-tables-only`）在调试信息粒度上最接近 `gordon -g`。各配置实测 ELF 调试节见文末配置表。",
                     "",
                 ])
             lines.extend([header, sep])
@@ -1401,7 +1401,7 @@ def render_markdown(datasets, supplemental=None):
     mm_pass = passed(kernels, targets, "kernel_ns")
     ed_pass = passed(distance, targets, "edit_ns")
     find_pass = passed(search, targets, "find_ns")
-    scalar = ("gordan", "gordan-scalar")
+    scalar = ("gordon", "gordon-scalar")
 
     restricted = len(machine["affinity"]) < machine["logical_cpus"]
     affinity_clause = (
@@ -1423,38 +1423,38 @@ def render_markdown(datasets, supplemental=None):
     scan_work = fixed_meta["workloads"]["scan"]
     scan_n = int(scan_work["arg"])
     scan_rem = scan_n % 32768
-    scan_runs = scan_work["samples"]["gordan"]["run_ns"]
+    scan_runs = scan_work["samples"]["gordon"]["run_ns"]
     scan_min_ms, scan_max_ms = min(scan_runs) / 1e6, max(scan_runs) / 1e6
     scan_spread = max(scan_runs) / min(scan_runs)
-    scan_zero_ms = scan_work["samples"]["gordan"]["median_zero_ns"] / 1e6
-    scan_rattle_ratio = ratio(fixed["scan"]["rattle"]["run_ns"], fixed["scan"]["gordan"]["run_ns"])
+    scan_zero_ms = scan_work["samples"]["gordon"]["median_zero_ns"] / 1e6
+    scan_rattle_ratio = ratio(fixed["scan"]["rattle"]["run_ns"], fixed["scan"]["gordon"]["run_ns"])
 
     largest_scale = max(scale_data, key=int)
-    sc_g = scale_data[largest_scale]["gordan"]
-    sc_s = scale_data[largest_scale]["gordan-scalar"]
+    sc_g = scale_data[largest_scale]["gordon"]
+    sc_s = scale_data[largest_scale]["gordon-scalar"]
     sc_r = scale_data[largest_scale]["rust"]
     sc_rdev = scale_data[largest_scale]["rattle-dev"]
     dev_affinity_note = (
         f"注意：本次采样亲和性限定为 {len(machine['affinity'])}/{machine['logical_cpus']} 个逻辑 CPU"
         f"（`{machine['affinity']}`），会约束多线程编译器（Blood、Rattle、Rust）的构建并行度，"
-        f"而 Gordan 编译器为单线程；上表结果（含 {NAMES[largest_scale]}相对 `rattle-dev` 的 "
+        f"而 Gordon 编译器为单线程；上表结果（含 {NAMES[largest_scale]}相对 `rattle-dev` 的 "
         f"{ratio(sc_rdev['build_ns'], sc_g['build_ns'])}）仅反映该亲和限制下的构建时间，"
         "不能直接等同于不限核环境下的编译速度比。"
         if restricted else
-        "注意：全核可用并不意味着所有工具均使用满额线程（Blood 默认按物理/cgroup 内存约束并发，Gordan 编译器为单线程）。"
+        "注意：全核可用并不意味着所有工具均使用满额线程（Blood 默认按物理/cgroup 内存约束并发，Gordon 编译器为单线程）。"
     )
     dev_missed_note = f"未达标项：{'、'.join(dev_missed)}。" if dev_missed else ""
 
     nostd_items = sorted((fixed[k]["rust-nostd"]["stripped_bytes"], NAMES[k]) for k in fixed)
-    nostd_ratios = [fixed[k]["rust-nostd"]["stripped_bytes"] / fixed[k]["gordan"]["stripped_bytes"] for k in fixed]
+    nostd_ratios = [fixed[k]["rust-nostd"]["stripped_bytes"] / fixed[k]["gordon"]["stripped_bytes"] for k in fixed]
     nostd_detail = "、".join(f"{label} {size:,}" for size, label in nostd_items)
-    rust_all_ratios = [(programs[k]["rust"]["stripped_bytes"] / programs[k]["gordan"]["stripped_bytes"], NAMES[k]) for k in programs]
+    rust_all_ratios = [(programs[k]["rust"]["stripped_bytes"] / programs[k]["gordon"]["stripped_bytes"], NAMES[k]) for k in programs]
     min_all_r, min_all_name = min(rust_all_ratios)
     max_all_r, _ = max(rust_all_ratios)
-    rust_fixed_ratios = [(fixed[k]["rust"]["stripped_bytes"] / fixed[k]["gordan"]["stripped_bytes"], NAMES[k]) for k in fixed]
+    rust_fixed_ratios = [(fixed[k]["rust"]["stripped_bytes"] / fixed[k]["gordon"]["stripped_bytes"], NAMES[k]) for k in fixed]
     min_fixed_r, min_fixed_name = min(rust_fixed_ratios)
     small_ratios = [
-        min(fixed[k]["rust-s"]["stripped_bytes"], fixed[k]["rust-z"]["stripped_bytes"]) / fixed[k]["gordan"]["stripped_bytes"]
+        min(fixed[k]["rust-s"]["stripped_bytes"], fixed[k]["rust-z"]["stripped_bytes"]) / fixed[k]["gordon"]["stripped_bytes"]
         for k in fixed
     ]
 
@@ -1462,7 +1462,7 @@ def render_markdown(datasets, supplemental=None):
     mm_rust_cpu = flag_value(matmul_meta["tools"]["rust"], "target-cpu=") or "默认"
     mm_rust_overflow = has_flag(matmul_meta["tools"]["rust"], "overflow-checks=yes")
     mm_overflow_text = "显式启用了 `-C overflow-checks=yes`" if mm_rust_overflow else "沿用默认溢出设置"
-    mm_opt_g = kernels["optimized"]["gordan"]["kernel_ns"]
+    mm_opt_g = kernels["optimized"]["gordon"]["kernel_ns"]
     mm_opt_ratios = "、".join(
         f"`{t}` {ratio(kernels['optimized'][t]['kernel_ns'], mm_opt_g)}"
         for t in ("blood", "rattle", "rust")
@@ -1471,10 +1471,10 @@ def render_markdown(datasets, supplemental=None):
     ed_rust_overflow = has_flag(texts["tools"]["rust"], "overflow-checks=yes")
     ed_overflow_text = "显式启用 `-C overflow-checks=yes`" if ed_rust_overflow else "沿用默认溢出设置"
     ed_slower = slower_entries(distance, ("blood", "rattle", "rust"), "edit_ns")
-    ed_slower_text = f"其中 Gordan 慢于对照的档位：{'；'.join(ed_slower)}。" if ed_slower else ""
+    ed_slower_text = f"其中 Gordon 慢于对照的档位：{'；'.join(ed_slower)}。" if ed_slower else ""
     edit_strip3 = detect_edit_strip3(texts)
     edit_opt_sentence = (
-        "Gordan 位并行档按上游 `SPEC.md` 采用 3 块（3×64 行）条带展开的 Myers/Hyyrö 实现，"
+        "Gordon 位并行档按上游 `SPEC.md` 采用 3 块（3×64 行）条带展开的 Myers/Hyyrö 实现，"
         "与 Blood、Rattle、Rust 上游单块循环源码不同，构建掩码也计入耗时。"
         if edit_strip3 else
         "位并行档均采用 Myers/Hyyrö 64 位分块算法，构建掩码也计入耗时。"
@@ -1538,26 +1538,26 @@ def render_markdown(datasets, supplemental=None):
     )
 
     docs = [
-        "# Gordan 0.1 实测报告",
+        "# Gordon 0.1 实测报告",
         f"以下全部 7 套基准均在 **Linux x86-64 本机**采集，不替代其他目标平台的真实硬件测试（跨目标真实执行与模拟边界见[平台表](targets.md)）。"
         f"在六个端到端运行任务中，**{runtime}/{len(programs)}** 项同时比 Blood 和 Rattle 的发布配置快至少 10 倍"
         f"（{runtime_missed_clause}）；独立统计的三组扩展运行任务为矩阵乘法 **{mm_pass}/{len(kernels)}**"
         f"（前两档存在溢出检查与指令集差异）、编辑距离 **{ed_pass}/{len(distance)}**、子串查找 **{find_pass}/{len(search)}**。"
         f"编译耗时须按具体标志口径区分，不可笼统归为一般意义上的 release/dev 达标："
         f"旧重优化发布配置（Blood 强制 `--lto full`、Rattle `--whole-program`、Rust `-O3` 不开 LTO）下为 **{compile_count}/{len(all_rows)}** 项达标；"
-        f"旧开发配置对照（Gordan 默认无 DWARF 构建对比对方开发构建，`--scalar` 仅作整组消融）下为 **{dev_count}/{len(dev_rows)}** 项（未测文件计数）。"
+        f"旧开发配置对照（Gordon 默认无 DWARF 构建对比对方开发构建，`--scalar` 仅作整组消融）下为 **{dev_count}/{len(dev_rows)}** 项（未测文件计数）。"
         f"{affinity_clause}"
         f"去符号 ELF 体积相对普通 Rust 发布版为 **{sizes}/{len(programs)}** 项不超过 1/10（比值 {min_all_r:.2f}×–{max_all_r:.2f}×，最低为{min_all_name} {min_all_r:.2f}×）；"
         f"五项固定任务中，相对 Rust `s`/`z` 较小者为 **{small}/{len(fixed)}** 项（{min(small_ratios):.2f}×–{max(small_ratios):.2f}×），相对直接系统调用的 Rust `no_std` 为 **{nostd}/{len(fixed)}** 项（{min(nostd_ratios):.2f}×–{max(nostd_ratios):.2f}×）。"
         "这些结果仅描述给定输入、工具版本、编译选项与机器，不能推出任意程序的加速比。",
         *([supp_overview] if supp_overview else []),
-        "倍数为对照中位数除以 Gordan 中位数。大于 1 表示 Gordan 更快或文件更小。"
+        "倍数为对照中位数除以 Gordon 中位数。大于 1 表示 Gordon 更快或文件更小。"
         "所有门槛都用未四舍五入的中位数判断。各程序逐项列出，未用平均值掩盖未达标的结果。",
         "## 运行时间",
         "完整进程墙钟时间，单位为毫秒。包括进程启动、输入输出和分配。"
         "回显主要反映启动开销。文件计数读取 16 MiB 非周期合成输入，保留系统页缓存。",
         table(programs, PRIMARY, "run_ns"),
-        "下表首列为 Gordan 的毫秒数，其余列为运行速度倍数。",
+        "下表首列为 Gordon 的毫秒数，其余列为运行速度倍数。",
         table(programs, PRIMARY, "run_ns", ratios=True),
         f"{runtime_missed_sentence}周期扫描的 {p['runs']} 次运行样本分布于 "
         f"{scan_min_ms:.3f}–{scan_max_ms:.3f} 毫秒（极值比 (max/min) {scan_spread:.2f}×，参数 0 基准中位数 {scan_zero_ms:.3f} 毫秒），"
@@ -1566,44 +1566,44 @@ def render_markdown(datasets, supplemental=None):
         "单位为毫秒。官方 7 套及旧口径 8 CPU 轨均为纯 `new-output`：每轮在全新空目录从源码生成**全新输出文件**（不是增量重建，也不是覆盖已有输出文件的热重建），"
         "计时涵盖命令包装/启动器与链接，排除预安装标准库、Rattle 证明（`--unproved`）、下载、去符号和结果核对。"
         f"{_launcher_boundary_note()}"
-        "该单文件对照不含多文件工程的依赖解析与 `gordan build --locked` 的 CPython 工程冷启动成本，补充对照仍须将 `new-output` 与 `overwrite` 分轨记录，不得将单文件耗时或达标数外推到实际多文件工程或超预算大文件。",
+        "该单文件对照不含多文件工程的依赖解析与 `gordon build --locked` 的 CPython 工程冷启动成本，补充对照仍须将 `new-output` 与 `overwrite` 分轨记录，不得将单文件耗时或达标数外推到实际多文件工程或超预算大文件。",
         "### 旧重优化发布配置对照（Blood full LTO / Rattle whole-program / Rust -O3 不开 LTO）",
         "下表保留既有 7 套参数口径：`blood` 强制使用 `--release --opt 3 --lto full`（显著慢于 Blood 实际默认 `--release`），"
         "`rattle` 使用 `--unproved -O3 --whole-program --no-fallback`，`rust` 使用 `-C opt-level=3 -C strip=symbols`（不开 LTO）；"
-        "`gordan` 为默认无 DWARF 构建，在单文件同构 `scale.py` 上触发 `reroll` 折叠。不可将本表直接视作各工具默认 release 标志的对比。",
+        "`gordon` 为默认无 DWARF 构建，在单文件同构 `scale.py` 上触发 `reroll` 折叠。不可将本表直接视作各工具默认 release 标志的对比。",
         table(all_rows, PRIMARY, "build_ns"),
-        "下表首列为 Gordan 的毫秒数，其余列为上述旧重优化发布配置的编译速度倍数。",
+        "下表首列为 Gordon 的毫秒数，其余列为上述旧重优化发布配置的编译速度倍数。",
         table(all_rows, PRIMARY, "build_ns", ratios=True),
-        "### 旧开发配置对照（Gordan 默认无 DWARF 对比对方开发构建）",
-        f"Gordan 无独立 dev 档；下表中 `gordan` 仍为默认构建（不含 DWARF 调试信息、含 `reroll`），"
+        "### 旧开发配置对照（Gordon 默认无 DWARF 对比对方开发构建）",
+        f"Gordon 无独立 dev 档；下表中 `gordon` 仍为默认构建（不含 DWARF 调试信息、含 `reroll`），"
         f"对照方为 `blood-dev`（仅 `.symtab` 无用户 DWARF）、`rattle-dev`（仅 `.symtab` 无用户 DWARF）与 `rust-debug`（`-C opt-level=0 -C debuginfo=2` 全量 DWARF）。"
         f"在本次采样亲和限制下，该非对等旧口径中同时快于 `blood-dev` 和 `rattle-dev` 至少 10 倍的有 **{dev_count}/{len(dev_rows)}** 项。"
-        f"{dev_missed_note}未测文件计数的开发配置。全表均为毫秒。带调试信息的 `gordan build -g` 未计入旧 7 套，另见补充公平对照流程。",
-        table(dev_rows, ("gordan", *DEV), "build_ns"),
+        f"{dev_missed_note}未测文件计数的开发配置。全表均为毫秒。带调试信息的 `gordon build -g` 未计入旧 7 套，另见补充公平对照流程。",
+        table(dev_rows, ("gordon", *DEV), "build_ns"),
         "".join(part for part in (
             dev_affinity_note,
-            f"`gordan-scalar` 仅作为关闭可选优化（含 `reroll`）的消融参照（同样无 DWARF），不是 dev 档，且属于整组消融，不能将与默认构建的全部耗时或体积变化归因于单项 `reroll`。"
-            f"在 {NAMES[largest_scale]}（单文件同构单参纯整数函数树）上，`gordan-scalar` 构建耗时 "
+            f"`gordon-scalar` 仅作为关闭可选优化（含 `reroll`）的消融参照（同样无 DWARF），不是 dev 档，且属于整组消融，不能将与默认构建的全部耗时或体积变化归因于单项 `reroll`。"
+            f"在 {NAMES[largest_scale]}（单文件同构单参纯整数函数树）上，`gordon-scalar` 构建耗时 "
             f"{sc_s['build_ns'] / 1e6:,.3f} 毫秒、产物 {sc_s['stripped_bytes']:,} 字节"
             f"（默认构建启用 `reroll` 后为 {sc_g['stripped_bytes']:,} 字节，Rust 发布版为 {sc_r['stripped_bytes']:,} 字节，"
             f"默认构建相对 Rust 体积比值 {ratio(sc_r['stripped_bytes'], sc_g['stripped_bytes'])}、"
-            f"`gordan-scalar` 整组消融相对 Rust 体积比值仅 {ratio(sc_r['stripped_bytes'], sc_s['stripped_bytes'])}、"
-            f"相对 `gordan-scalar` 对 `rattle-dev` 构建比值 {ratio(sc_rdev['build_ns'], sc_s['build_ns'])}）。",
+            f"`gordon-scalar` 整组消融相对 Rust 体积比值仅 {ratio(sc_r['stripped_bytes'], sc_s['stripped_bytes'])}、"
+            f"相对 `gordon-scalar` 对 `rattle-dev` 构建比值 {ratio(sc_rdev['build_ns'], sc_s['build_ns'])}）。",
         ) if part),
         "## 可执行文件体积",
-        "去符号后的 ELF 文件字节数。Gordan 直接生成没有节表的独立 ELF。"
+        "去符号后的 ELF 文件字节数。Gordon 直接生成没有节表的独立 ELF。"
         f"共享库体积不计入文件大小；固定任务中，{needed_summary(fixed_meta)}。",
         table(programs, PRIMARY, "stripped_bytes"),
-        f"全部 {len(programs)} 项端到端任务中，常规动态链接 Rust 发布版相对 Gordan 为 **{sizes}/{len(programs)}** 项不超过 1/10"
+        f"全部 {len(programs)} 项端到端任务中，常规动态链接 Rust 发布版相对 Gordon 为 **{sizes}/{len(programs)}** 项不超过 1/10"
         f"（比值 {min_all_r:.2f}×–{max_all_r:.2f}×，最低项为{min_all_name} {min_all_r:.2f}×）。"
         f"{size_fixed_note}"
-        f"五个固定任务中，Gordan 文件至多为 Rust 的 `s`、`z` 两种体积优化中较小者的十分之一的有 **{small}/{len(fixed)}** 项"
+        f"五个固定任务中，Gordon 文件至多为 Rust 的 `s`、`z` 两种体积优化中较小者的十分之一的有 **{small}/{len(fixed)}** 项"
         f"（{min(small_ratios):.2f}×–{max(small_ratios):.2f}×）。"
         f"与直接调用 Linux 接口、同样无动态库依赖的 Rust `no_std` 对照时，有 **{nostd}/{len(fixed)}** 项达到同一目标"
         f"（`rust-nostd` 去符号字节数为{nostd_detail} 字节，比值 {min(nostd_ratios):.2f}×–{max(nostd_ratios):.2f}×）。",
-        table(fixed, ("gordan", "rust", "rust-s", "rust-z", "rust-nostd"), "stripped_bytes", ratios=True),
+        table(fixed, ("gordon", "rust", "rust-s", "rust-z", "rust-nostd"), "stripped_bytes", ratios=True),
         "## 优化的适用范围",
-        "下表是同一 Gordan 源码、同一编译器在不同优化设置下的运行毫秒数。"
+        "下表是同一 Gordon 源码、同一编译器在不同优化设置下的运行毫秒数。"
         "`--scalar` 仅作整组消融开关（同时禁用多项可选转换），不代表开发构建档，差值也不能单独归因于 SIMD 或单项优化。",
         table(programs, scalar, "run_ns"),
         f"- [周期扫描](benchmarks.md)的字节来自已知仿射移位公式。默认编译器会合并 64 次只读查询为共享直方图；"
@@ -1617,45 +1617,45 @@ def render_markdown(datasets, supplemental=None):
         "实际项目的异构函数体、模块和调用关系会改变编译耗时与体积表现。",
         "[文件计数](streams.md)使用与周期扫描不同的非周期外部输入。默认配置可流式分块处理并按 CPU 能力选择指令集。"
         "`--sse2` 和 `--avx2` 分别设置指令集上限，标量配置会保留整份文件。单位为毫秒。",
-        table(streams, (*scalar, "gordan-sse2", "gordan-avx2"), "run_ns"),
+        table(streams, (*scalar, "gordon-sse2", "gordon-avx2"), "run_ns"),
         *([note] if (note := _format_streams_rotation_note(streams_meta)) else []),
         "## 单线程矩阵乘法",
         f"采用 [rattle-bench 的公开规格](matmul.md)，矩阵边长 {kernel['n']}。"
         f"每项启动 {kernel['procs']} 个进程，每个进程预热至少一秒，测 {kernel['reps']} 次。"
         "下表为各进程中位数的中位数，单位为毫秒。仅计乘法内核，不计启动和生成输入。"
         "该组与上面的端到端运行分开统计。",
-        table(kernels, (*PRIMARY, "gordan-scalar"), "kernel_ns"),
+        table(kernels, (*PRIMARY, "gordon-scalar"), "kernel_ns"),
         f"按同一档比较，**{mm_pass}/{len(kernels)}** 项同时领先 Blood 和 Rattle 至少 10 倍。前两档存在显著的基线与指令集不对称："
         f"（1）Blood（`BLOOD_CPU={mm_blood_cpu}`）、Rust（`-C target-cpu={mm_rust_cpu}`）及三方 `optimized` 源码（`i32x8` / `micro_avx2`）"
-        "均面向 256 位 AVX2 `i32`；Gordan 默认构建在支持的 CPU 上运行时派发 512 位指令，对 `naive` 调用行向量内核（AVX-512 `vpmulld`），"
+        "均面向 256 位 AVX2 `i32`；Gordon 默认构建在支持的 CPU 上运行时派发 512 位指令，对 `naive` 调用行向量内核（AVX-512 `vpmulld`），"
         "对 `reordered` 与 `optimized` 调用批处理内核，并在运行时确认输入元素全部落入有符号 16 位范围（本规格为 0–999）后缩窄打包并启用 AVX-512 VNNI（`vpdpwssd`）或 AVX2 `vpmaddwd`；"
         f"（2）前两档中 Blood、Rattle 使用默认带溢出检查的源码（未选用上游 `-wrapping` 变体），本次 Rust 构建{mm_overflow_text}，"
-        "而 Gordan 整数运算默认回绕，溢出检查会阻碍对照编译器的循环重排与自动向量化。"
+        "而 Gordon 整数运算默认回绕，溢出检查会阻碍对照编译器的循环重排与自动向量化。"
         f"在三方均关闭热循环溢出检查并采用显式 SIMD 的 `optimized` 档，比值为 {mm_opt_ratios}（未达 10 倍门槛）。"
-        "下表首列为 Gordan 毫秒数，其余列为速度倍数。",
-        table(kernels, (*PRIMARY, "gordan-scalar"), "kernel_ns", ratios=True),
+        "下表首列为 Gordon 毫秒数，其余列为速度倍数。",
+        table(kernels, (*PRIMARY, "gordon-scalar"), "kernel_ns", ratios=True),
         "## 单线程文本编辑距离",
         f"按[公开规格](edit-distance.md)生成 {edit_protocol['n']} 段四字符表文本，长度为 100 至 500。"
         f"每轮计算所有两两组合，共涉及 {texts['input']['expected_work']:,} 个动态规划单元，"
         f"距离总和为 {texts['input']['expected_checksum']:,}。每档启动 {edit_protocol['procs']} 个进程，"
         f"每个进程预热至少一秒后测 {edit_protocol['reps']} 次。下表为各进程中位数的中位数，单位为毫秒。",
-        table(distance, (*PRIMARY, "gordan-scalar"), "edit_ns"),
+        table(distance, (*PRIMARY, "gordon-scalar"), "edit_ns"),
         f"按同一档比较，**{ed_pass}/{len(distance)}** 项同时领先 Blood 和 Rattle 至少 10 倍。{ed_slower_text}"
-        f"前两档使用相同递推，但 Gordan 表项为 32 位且算术回绕，三方对照为 64 位表项并检查溢出"
+        f"前两档使用相同递推，但 Gordon 表项为 32 位且算术回绕，三方对照为 64 位表项并检查溢出"
         f"（Blood/Rattle 未用 `-wrapping` 变体，本次 Rust {ed_overflow_text}）；"
-        "另外在 `tworow` 档中 Blood 与 Rattle 每行逐元素复制数组，Gordan 与 Rust 交换行引用。"
-        f"{edit_opt_sentence}下表首列为 Gordan 毫秒数，其余列为速度倍数。",
-        table(distance, (*PRIMARY, "gordan-scalar"), "edit_ns", ratios=True),
+        "另外在 `tworow` 档中 Blood 与 Rattle 每行逐元素复制数组，Gordon 与 Rust 交换行引用。"
+        f"{edit_opt_sentence}下表首列为 Gordon 毫秒数，其余列为速度倍数。",
+        table(distance, (*PRIMARY, "gordon-scalar"), "edit_ns", ratios=True),
         "## 子串查找",
         "对[同一批原始字节](find.md)查出全部匹配位置，包含重叠匹配。三种输入复用同一组可执行文件。"
-        f"Gordan 调用标准库 `str_find`（{find_strategy_desc}）；"
+        f"Gordon 调用标准库 `str_find`（{find_strategy_desc}）；"
         f"对照源码固定筛选首尾字节，且 Blood（`BLOOD_CPU={find_blood_cpu}`）与 Rust（`-C target-cpu={find_rust_cpu}`）目标指令集上限不同。"
         "单位为毫秒，包含启动、读取数据及查询、打印全部偏移量。该组与前六项端到端任务分开统计；单轮构建耗时与体积另记于原始 JSON。",
-        table(search, (*PRIMARY, "gordan-scalar"), "find_ns"),
+        table(search, (*PRIMARY, "gordon-scalar"), "find_ns"),
         f"三种输入中，**{find_pass}/{len(search)}** 种同时领先 Blood 和 Rattle 至少 10 倍。{find_missed_text}"
-        "下表首列为 Gordan 毫秒数，其余列为速度倍数。",
-        table(search, (*PRIMARY, "gordan-scalar"), "find_ns", ratios=True),
-        "## 同一份 Gordan 源码的三种后端",
+        "下表首列为 Gordon 毫秒数，其余列为速度倍数。",
+        table(search, (*PRIMARY, "gordon-scalar"), "find_ns", ratios=True),
+        "## 同一份 Gordon 源码的三种后端",
         f"在 Linux x86-64 上比较[原生直出、LLVM 和 C](backend-bench.md)。"
         f"后两种通过 Zig {builds['tools']['zig']['version']} 优化并静态链接 musl。"
         "为每种方式先预构建一次，再测 3 次，保留 Zig 缓存。上文跨语言编译速度与体积特征仅针对默认原生直出后端。"
@@ -1684,8 +1684,8 @@ def render_markdown(datasets, supplemental=None):
             "- [三个后端原始数据](../bench/results/backends.json)包含首次构建、热缓存构建、运行和体积数据。",
             *supp_links,
         ]),
-        f"编译器 `bin/gordanc` 的 SHA-256 为 `{tools['gordan']['gordanc_sha256']}`，"
-        f"启动器 `bin/gordan` 的 SHA-256 为 `{tools['gordan']['sha256']}`。"
+        f"编译器 `bin/gordonc` 的 SHA-256 为 `{tools['gordon']['gordonc_sha256']}`，"
+        f"启动器 `bin/gordon` 的 SHA-256 为 `{tools['gordon']['sha256']}`。"
         "Rattle 使用与上游对应提交匹配的非官方预编译包，并以 `--unproved` 构建（跳过证明）。"
         "矩阵与编辑距离套件运行及构建均固定 `THREADS=1`、`BLOOD_THREADS=1`、`BLOOD_JOBS=1`。"
         "下表从原始 JSON 汇总各配置实际使用的版本与构建参数（含已收录补充轨的实测 ELF 调试节证据），来源和复现步骤见[对照环境](comparators.md)。",
@@ -1693,7 +1693,7 @@ def render_markdown(datasets, supplemental=None):
         "从仓库根目录运行 `python3 tools/bench_report.py --check` 可重建输入及参考输出，并核对七组（以及同目录中已收录的任何补充编译对照 JSON）的样本、中位数、脚本、源码清单、本报告及 HTML 模板渲染；"
         "当默认 `build/benchmarks.html` 存在于本地（或显式传入 `--html-out` / `--require-html`）时，也会同步校验 HTML 与当前渲染输出完全一致"
         "（SDK 发行包默认不含本地派生的 `build/benchmarks.html`，全新解包或只读 SDK 中缺省时不会因缺失该本地派生文件而报错；若改写了 `--markdown-out` 而未指定 `--html-out`/`--require-html`，则仅校验指定的 Markdown 与模板可渲染性）。"
-        "加 `--require-local` 还会核对本地编译器与启动器，并重新编译各档 Gordan 程序（含 `gordan build -g` 时的真实 DWARF 核验），核对每轮记录的 ELF 大小与 SHA-256。"
+        "加 `--require-local` 还会核对本地编译器与启动器，并重新编译各档 Gordon 程序（含 `gordon build -g` 时的真实 DWARF 核验），核对每轮记录的 ELF 大小与 SHA-256。"
         "运行 `python3 tools/bench_report.py` 可从原始 JSON 重新生成本报告及 `build/benchmarks.html`。"
         "这些检查只能发现不一致，不能替代在目标机器上复测。",
     ]
@@ -1707,7 +1707,7 @@ def _supplemental_html_payload(supplemental, scale_meta=None):
         meta = item["meta"] or {}
         cg = meta.get("cgroup_before") or {}
         sizes = [str(s) for s in doc["protocol"]["workload_order"]]
-        cc_bytes = _matching_gordanc_bytes(doc, meta)
+        cc_bytes = _matching_gordonc_bytes(doc, meta)
         max_input_note = ""
         if sizes:
             max_s = max(sizes, key=int)
@@ -1764,7 +1764,7 @@ def render_html(datasets, supplemental=None):
         for name, rows in data.items():
             values[name] = {"label": NAMES[name.removeprefix("backend-")], "rows": rows}
     machine = fixed_meta["machine"]
-    scan_runs = fixed_meta["workloads"]["scan"]["samples"]["gordan"]["run_ns"]
+    scan_runs = fixed_meta["workloads"]["scan"]["samples"]["gordon"]["run_ns"]
     meta = {
         "cpu": machine["cpu"],
         "logical_cpus": machine["logical_cpus"],
@@ -1811,7 +1811,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true",
                         help="verify the Markdown report (and HTML chart when present or required) instead of writing files")
-    parser.add_argument("--require-local", action="store_true", help="also check toolchain hashes and rebuild the measured Gordan programs")
+    parser.add_argument("--require-local", action="store_true", help="also check toolchain hashes and rebuild the measured Gordon programs")
     parser.add_argument("--require-html", action="store_true",
                         help="require the HTML chart to exist and match during --check")
     parser.add_argument("--supplemental-dir", type=Path, help="optional directory containing supplemental 1/8-CPU scaling JSONs (default: bench/results)")
