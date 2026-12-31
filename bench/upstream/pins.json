@@ -1,0 +1,190 @@
+{
+  "repos": {
+    "grace": {
+      "url": "https://github.com/egoist/grace.git",
+      "origin_url": "https://github.com/egoist/grace",
+      "rev_v052": "abfe919327c6edf4a094bba423ef0173ed3c487c",
+      "rev_v0217": "f71fc0aa0600a7b594348cd4d23cc272299f24b6",
+      "license_sha256": "864055f1a1316e626303804974238ffd4fb1732e500f1059e69a841b9cad0ab4"
+    },
+    "ichor": {
+      "url": "https://github.com/yetone/ichor.git",
+      "origin_url": "https://github.com/yetone/ichor",
+      "rev_v020": "6e22019522f99683516ba93519312d186dbfa5bf",
+      "rev_v010": "2e211e14683db4ddba74dda275321135391c75d4",
+      "license_sha256": "79d2c8444715d4bc453ec4f8a0aaf2051a4c1ee5ac08f5bd2e5848aef87c7572",
+      "v020_seed_gz_sha256": "a6c0e9f0a96b7c266a3ff54e6b9858b8ae54595d2936422214264f36d06da800",
+      "v020_bin_sha256": "f4074453c3f7591be601fe46b36b55308c18a8b7abd00b2c92cc2565cbb8b920",
+      "v010_seed_gz_sha256": "fdddaea9caa3e5690f7e0d8135f7d22ecec7610c06f12352227a7c194a15de3b",
+      "v010_stage1_ll_sha256": "e8f8cfccbceddf3244fb94e1a7902301e7ae2133cdbb6b8f24099e53c7164da2"
+    },
+    "blood_benchmarks": {
+      "url": "https://github.com/anomalyco/blood-benchmarks.git",
+      "origin_url": "https://github.com/anomalyco/blood-benchmarks",
+      "rev": "ea998302e1b75bf83ada955fad752a2c7487bb68",
+      "license_sha256": "a58ea346eb30077da23dec14fd73f84929b4136a41dd61c78c89f2ea66a52cc8"
+    }
+  },
+  "releases": {
+    "grace-v0.5.2": {
+      "url": "https://github.com/egoist/grace/releases/download/v0.5.2/grace-v0.5.2-x86_64-unknown-linux-gnu.tar.gz",
+      "filename": "grace-v0.5.2-x86_64-unknown-linux-gnu.tar.gz",
+      "tar_sha256": "f374659474b51f2dc181636f6ba71e28155c912e6707b8524e268a5f9e882698",
+      "bin_rel": "grace",
+      "bin_sha256": "b80308dc11eb5522e87d370c9fe5f978b3477442a30f40234e5bb7c97f28f4b5"
+    },
+    "grace-v0.2.17": {
+      "url": "https://github.com/egoist/grace/releases/download/v0.2.17/grace-v0.2.17-x86_64-unknown-linux-gnu.tar.gz",
+      "filename": "grace-v0.2.17-x86_64-unknown-linux-gnu.tar.gz",
+      "tar_sha256": "054b33533374899e2ef13799bb05c658acac8ce8ee58d372413c2b19dbf41090",
+      "bin_rel": "grace",
+      "bin_sha256": "753d0f609b2b1fd181a605295b4f460b38ac576925609d49fd31785c856db29c"
+    },
+    "blood-0.0.26": {
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-linux-x86_64.tar.gz",
+      "filename": "blood-0.0.26-linux-x86_64.tar.gz",
+      "tar_sha256": "48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6",
+      "bin_rel": "blood",
+      "bin_sha256": "f6f1c44da629d35f7fc79dfb3fe16bbc4ed8aaeaba0877659229b579e2413f40"
+    }
+  },
+  "json_fixture": {
+    "default_path": "/tmp/grace_std_bench/payload.json",
+    "bytes": 7827791,
+    "sha256": "3e902759134b5aea659e3c8204569a7fd767aaf81e6aa6afe8815b2c10f4c156"
+  },
+  "threeway_cases": [
+    ["collatz", "track1_codegen", "131434424\n"],
+    ["vec_sum", "track1_codegen", "248998078500\n"],
+    ["sieve_50m", "track1_codegen", "72619546875435\n"],
+    ["quicksort_2m", "track1_codegen", "529663518\n"],
+    ["tail_lcg", "track1_codegen", "1042931114\n"],
+    ["crc32c", "track2_stdlib", "2380675165\n"],
+    ["sha256", "track2_stdlib", "c46af5afefd58e2679edfeb6c3823706b8796e6494d8c9c76d3d8dfdde43fc11\n"],
+    ["base64", "track2_stdlib", "33595392\n"],
+    ["churn", "track2_stdlib", "248999187750\n"],
+    ["mapint", "track2_stdlib", "1500006000000\n"],
+    ["heap", "track2_stdlib", "1701327552\n"],
+    ["sort", "track2_stdlib", "529663518\n"],
+    ["json", "track2_stdlib", "100000\n"]
+  ],
+  "json_strict_stdout": "499950000\n",
+  "grace_sources": {
+    "collatz": ["bench/grace/collatz.grace", "1d7cb3324e677200880c228100d97a988f48b796991ab2022433c3432f822c47"],
+    "vec_sum": ["bench/grace/vec_sum.grace", "8fd7c4aa855d651b3ed36433f27e766d703dd0c402f03140fe8d2c80e708a0e3"],
+    "sieve_50m": ["bench/grace/sieve_50m.grace", "604aa73cac9be96f0041a16b3456af1436d5ac652e97660e1bff7ca99d8b4fbc"],
+    "quicksort_2m": ["bench/grace/quicksort_2m.grace", "e543654f9181f4c16ffd1cb20d4de7ebe8fa0fd3d4cf368eb96c5a4fdbbe5585"],
+    "tail_lcg": ["bench/grace/tail_lcg.grace", "1b248d2eed1d62e39823b977a4b9ec2bd6c4b726c78faaaf05cad438dc161841"],
+    "crc32c": ["bench/std_grace/crc32c.grace", "6a716118c01d05d28cb5a0f12a9a0719eb9ef459c418a763bdea51fff520604b"],
+    "sha256": ["bench/std_grace/sha256.grace", "2d6dcd9611618d270f91067aaa69814fc45e882c4bf452858d58014cffc84024"],
+    "base64": ["bench/std_grace/base64.grace", "3909e71b1a8e14138b40d0c3bd66f81427c29735ba9f2902e532b3164a849477"],
+    "churn": ["bench/std_grace/churn.grace", "d949a880db8757ebe2f2e77e3da333a3c65e44e71c3dad70f2c787d6923d3403"],
+    "mapint": ["bench/std_grace/mapint.grace", "84704448213dcb6e2ad51c8d01e4e2181b6a8f851c6ca5f582b3528269f00cee"],
+    "heap": ["bench/std_grace/heap.grace", "012db832bbb1372801ee219ebf24bee9ce09e2b5913a0219bc34454b54c865f7"],
+    "sort": ["bench/std_grace/sort.grace", "eecebc24cbdce0237a51504eec1883039126ca72043cb4ef2c0c705e92d1c781"],
+    "json": ["bench/std_grace/json.grace", "69267ff5846a72fed23a9f5510db8387a537e47b9fa5792c7b5712d04cc3f2d3"]
+  },
+  "ichor_sources": {
+    "collatz": ["bench/codegen/collatz.ichor", "e946af13e8d2482fdaad4867329473df7e4178805c6ffb1276395d2ac50b9336"],
+    "vec_sum": ["bench/codegen/vec_sum.ichor", "7ba77ce8b8c1d10eb7528a0bcc73c7f48e6e6c988ea79428c7da0145b7867be2"],
+    "sieve_50m": ["bench/codegen/sieve_50m.ichor", "2873d7e5f55198632f3f5e051bb3fdaf549812dc6cf268f84a9f187dcd1806e0"],
+    "quicksort_2m": ["bench/codegen/quicksort.ichor", "eb7bd9905e1fa3d9b3df3b97a93e9334201421e1f95ed7753dd5b04c69865d86"],
+    "tail_lcg": ["bench/codegen/tailcall.ichor", "65f3d0ab8b646628f058822df4169cca7cf21534e8904d7cc9318d1fa0c44ee7"],
+    "crc32c": ["bench/std_ichor/crc32c.ichor", "01542eec9ac2f6be47a7f9df5b15bee91da4ed74594ce9d7b669334dc10e8ee5"],
+    "sha256": ["bench/std_ichor/sha256.ichor", "dbd6757dd76f0d141cb51ac6bdf121e86f3e9b2d7affd3565cb757bebe318852"],
+    "base64": ["bench/std_ichor/base64.ichor", "44816e1f6745c41c2c9bcbde25650e7572e352209dc288558d2ba06afe1ce790"],
+    "churn": ["bench/std_ichor/churn.ichor", "1a8f8c04e9d5847e7d9c9f32da20b6a17bb11b5a0a17e68c724421c058fdf6bf"],
+    "mapint": ["bench/std_ichor/mapint.ichor", "7edc392709f0dcc9498031ec0253e2e2e312e8209eda58c70278692188338eb9"],
+    "heap": ["bench/std_ichor/heap.ichor", "54f7d71777d21ab313f43815e0575abda5b0f966959f4b8cc49e0c149134a92c"],
+    "sort": ["bench/std_ichor/sort.ichor", "a3d638bbed6ae22bcbdbbc449be958992c6cb66eb81eed5d20dac89684dcb1ab"],
+    "json": ["bench/std_ichor/json.ichor", "5caddde0afc8647fd03a1b760e1b4c681b0bd39ac843c26150ea6e1f1036adbb"],
+    "json_strict": ["bench/std_ichor/json_strict.ichor", "59c3f25da44fe8001f76a791dc36313c6c98491463395ec67306c3cae9c529de"]
+  },
+  "grace_blood_files": {
+    "bench/blood/package.blood": "96619f10be135fbb9fe2f71bbd056dd2696751c2ed720c37ada1803f7f8e9cab",
+    "bench/blood/main.blood": "d55f27389167e786db3f91c3c4981ad651c7e318c4c534dfad314252786c376e",
+    "bench/blood/std_bench.blood": "ba5de6d0ade4c982423fa5dc74c494c062fce5afe31865084b211c4450ed140a"
+  },
+  "blood_wrap_cases": ["collatz", "vec_sum", "sieve_50m", "quicksort_2m", "tail_lcg", "churn"],
+  "bt_arena_n18_sha256": "a30935fe7dfa41e5b51d1774c123b9a242a0dea7c96291c41f8539d5c3d03b75",
+  "clbg_cases": [
+    {
+      "case": "nbody", "n": "5000000", "semantic_tier": "strict-1to1-soa", "is_arena": false,
+      "entry": "nbody.main", "c_rel": "c/main.c", "scrub_n": "1000",
+      "pkg_sha256": "6d3728c3352cd38dfe6196fd1aa2446f6d65acfe5dd1d0bf8d610c8f82faec03",
+      "blood_sha256": "c50451015b07c537ea54da13046aa25028923f2683ae86d06f0c66b6ffbdb7f2",
+      "c_sha256": "7425cd19484b5e981a4f58dc4df61cd70928f8c507ae94af52efdfedb64c5759",
+      "expected_stdout": "-0.169075164\n-0.169083134\n",
+      "expected_stdout_sha256": "a209785651d3f855b56ffcac6bce1eda49dff67124f34418aedd4ddb91c384c8",
+      "expected_stdout_bytes": 26,
+      "c_builds": [
+        ["nbody-clang", "original", true, [], "Primary C rival (default FMA)."],
+        ["nbody-clang-nofma", "nofma", false, ["-ffp-contract=off"], "Strict IEEE-754 0-FMA C variant."]
+      ],
+      "note": "Strict 1:1 SoA [f64; 5]; bench.toml default N=5M (CLBG N=50M)."
+    },
+    {
+      "case": "spectral-norm", "n": "2500", "semantic_tier": "strict-1to1", "is_arena": false,
+      "entry": "spectral_norm.main", "c_rel": "c/main.c", "scrub_n": "100",
+      "pkg_sha256": "cc49f71f83ae35f3b7f813857d50df0360326ce1dd9f69e04227be44faf68a8a",
+      "blood_sha256": "a04a245c501eb4266161a533f333dd8175e7783f58f1e64fdd2d6c1a03ceac34",
+      "c_sha256": "941423a18ba3ff055b4066830c84de432967957508625e6ef79e5340bcc507d5",
+      "expected_stdout": "1.274224153\n",
+      "expected_stdout_sha256": "f9d5b5e3eb7657cf1bbba4cc856651864df9cd9fd9a6be9b9bc5fcbb67150deb",
+      "expected_stdout_bytes": 12,
+      "c_builds": [
+        ["spectral-norm-clang", "original", true, [], "Primary C rival (default FMA)."],
+        ["spectral-norm-clang-nofma", "nofma", false, ["-ffp-contract=off"], "Strict IEEE-754 0-FMA C variant."]
+      ],
+      "note": "Strict 1:1 power iteration; bench.toml default N=2,500 (CLBG N=5,500)."
+    },
+    {
+      "case": "fannkuch-redux", "n": "10", "semantic_tier": "strict-1to1", "is_arena": false,
+      "entry": "fannkuch_redux.main", "c_rel": "c/main.c", "scrub_n": "7",
+      "pkg_sha256": "2f3e72c6f4be4dc525a22aebde3b0c03d49bd0704ff518bc8e969091545ce342",
+      "blood_sha256": "27ad1514e881c622383b38946f0b4665bca073dad9a4f11cd13132f3e9e76cfb",
+      "c_sha256": "ab931ad23db0db1337a3c3897e3fba5c6d3758be6f9b5d2c864d458a9193b4d8",
+      "expected_stdout": "73196\nPfannkuchen(10) = 38\n",
+      "expected_stdout_sha256": "26f4debed9b9f8db7609e17f35756a3f72c1d85d40977a4377a1ef34ffc4d4c8",
+      "expected_stdout_bytes": 27,
+      "c_builds": [["fannkuch-redux-clang", "original", true, [], "Primary C rival."]],
+      "note": "Strict 1:1 permutation loop; bench.toml default N=10 (CLBG N=12)."
+    },
+    {
+      "case": "mandelbrot", "n": "4000", "semantic_tier": "strict-1to1-ieee754", "is_arena": false,
+      "entry": "mandelbrot.main", "c_rel": "c/main.c", "scrub_n": "200",
+      "pkg_sha256": "fa34914b3558f16a321511c6757a4ce3d4da1db12b2a1776135c79bfbffb0e1d",
+      "blood_sha256": "661a9c9ef84079bf883d2b5f25c8203bc6e34cb8fd3e34b160e6aa7e2a81c0d2",
+      "c_sha256": "319b1a5435c6a2e966850b21a8f8c0dd5f7d81cf5e6360d029aae91905c602e4",
+      "expected_stdout": null,
+      "expected_stdout_sha256": "d7c903ec07c9bbbb7747b58cd1f174d7ba88b61ad172fb306288bd0fe9140a07",
+      "expected_stdout_bytes": 2000013,
+      "c_builds": [["mandelbrot-clang-nofma", "original", true, ["-ffp-contract=off"], "Primary C rival (-ffp-contract=off required for PBM boundary parity)."]],
+      "note": "Strict 1:1 binary PBM P4 stdout (2,000,013 B at N=4,000; CLBG N=16,000); verify via SHA-256 + byte length."
+    },
+    {
+      "case": "binary-trees", "n": "16", "semantic_tier": "strict-1to1-per-node-alloc", "is_arena": false,
+      "entry": "binary_trees.main", "c_rel": "c/main.c", "scrub_n": "10",
+      "pkg_sha256": "1b6c42c97a926a7cbbeecdd58fb4387fafbeb472ab82c7d2ab7498509fc6dd16",
+      "blood_sha256": "1c948e69997c75d876077cfdf1b7b9ec7c9282126f0b3c599e57b516f9f14cee",
+      "c_sha256": "4180da169aa9877c8d42d52629b705b80ab40162dd78fd055eb6addbd7bb097f",
+      "expected_stdout": "stretch tree of depth 17\t check: 262143\n65536\t trees of depth 4\t check: 2031616\n16384\t trees of depth 6\t check: 2080768\n4096\t trees of depth 8\t check: 2093056\n1024\t trees of depth 10\t check: 2096128\n256\t trees of depth 12\t check: 2096896\n64\t trees of depth 14\t check: 2097088\n16\t trees of depth 16\t check: 2097136\nlong lived tree of depth 16\t check: 131071\n",
+      "expected_stdout_sha256": "3b9e63e2b3523d282d08c35b889a2343c0ee7a24a2540ce6a41bc58f782cd7ff",
+      "expected_stdout_bytes": 357,
+      "c_builds": [["binary-trees-clang", "original", true, [], "Primary C per-node malloc/free rival."]],
+      "note": "Strict 1:1 per-node allocation (2^(d+1)-1 allocs/tree; N=16, CLBG N=21). Never mix with binary-trees-arena."
+    },
+    {
+      "case": "binary-trees-arena", "n": "16", "semantic_tier": "idiomatic-safe", "is_arena": true,
+      "entry": "binary_trees_arena.main", "c_rel": "c_arena.c", "scrub_n": "10",
+      "pkg_sha256": "ac06f860e842df7573e0d575fe7b1fd25792df760be0c145bf416b2ddbb084c4",
+      "blood_sha256": "67323091c572be5ecf1b1235b0268b72141fd0a417693a576effc19a340d2523",
+      "c_sha256": "07f4cca1c1e5daa5784922706a4a6ec85336aca9ed1beb4a15cc314236c856f9",
+      "expected_stdout": "stretch tree of depth 17\t check: 262143\n65536\t trees of depth 4\t check: 2031616\n16384\t trees of depth 6\t check: 2080768\n4096\t trees of depth 8\t check: 2093056\n1024\t trees of depth 10\t check: 2096128\n256\t trees of depth 12\t check: 2096896\n64\t trees of depth 14\t check: 2097088\n16\t trees of depth 16\t check: 2097136\nlong lived tree of depth 16\t check: 131071\n",
+      "expected_stdout_sha256": "3b9e63e2b3523d282d08c35b889a2343c0ee7a24a2540ce6a41bc58f782cd7ff",
+      "expected_stdout_bytes": 357,
+      "c_builds": [["binary-trees-arena-clang", "idiomatic_safe_arena", false, [], "Matched flat-arena C rival (8 B Node, 1 malloc/tree)."]],
+      "note": "Idiomatic-safe flat Vec<Node> arena variant (8 B/node, 1 alloc/tree). Separate variant group; never mix into strict-1to1."
+    }
+  ]
+}
