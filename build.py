@@ -20,18 +20,18 @@ sys.path.insert(0, str(ROOT / "tools"))
 if __name__ == "__main__":
     # Running the installed uninstaller must leave the installation unchanged.
     sys.dont_write_bytecode = True
-from gordan import __version__
-from gordan.targets import HOST, NATIVE
+from gordon import __version__
+from gordon.targets import HOST, NATIVE
 
 SUFFIX = ".exe" if os.name == "nt" else ""
-RELEASE = f"gordan-{__version__}-{'linux-x86_64' if HOST == NATIVE else HOST}"
-RECEIPT = ".gordan-install.sha256"
+RELEASE = f"gordon-{__version__}-{'linux-x86_64' if HOST == NATIVE else HOST}"
+RECEIPT = ".gordon-install.sha256"
 
 # Each entry names an input, even when a checkout has no Git metadata. Globs would
 # also select local projects, verification records and unreviewed source files.
-COMMANDS = ("gordan", "gordanc")
+COMMANDS = ("gordon", "gordonc")
 SYMLINKS = () if SUFFIX else COMMANDS
-EXECUTABLES = {"build.py", "gordan", *("bin/" + name + SUFFIX for name in COMMANDS)}
+EXECUTABLES = {"build.py", "gordon", *("bin/" + name + SUFFIX for name in COMMANDS)}
 RELEASE_INPUTS = {
     ".": "README.md assets/icon.svg build/runtime.gd",
     "bootstrap": "launcher.c portable.py seed.h seed.py seed_windows.h windows.c",
@@ -50,41 +50,41 @@ RELEASE_INPUTS = {
         arena.s decimal.gd uint_io.gd uint_math.gd direct.c direct.ld direct.py embed.py freeze.py linux.json LICENSE-Zig flag_queue.s flags.s float_io.gd float_text.gd io.s library.h llvm.c macos.json macos.py madd.s parallel.c parallel.s parallel_linux.h reduce.h schedule.c schedule.h spawn_legacy.h spawn_mainframe.h spawn_risc.h portable_core.h portable_io.h rows.s runtime.s scan.s snapshots.s streams.s strides.s strings.s wasm.c wasm.json wasm.py wasm_alloc.h wasm_io.h windows.c windows.json windows.py x86.py x86.json
     """,
     "tools": "bench_report.py bench_samples.py benchmarks.html check_abi.py check_exports.py check_host.py check_seed.py check_targets.py check_x86.py cli.py distribute.py",
-    "tools/gordan": """
+    "tools/gordon": """
         __init__.py artifacts.py backend_plugin.py binary.py bootstrap.py catalog.py commands.py dev.py doc.py doctor.py export.py fmt.py lex.py library.py link.py lint.py lsp.py
         lsp_actions.py lsp_calls.py lsp_document.py lsp_features.py lsp_index.py lsp_project.py lsp_references.py lsp_syntax.py packages.py project.py
         registry.py replay.py sdk.py sdk_payload.py source_build.py targets.py toolchain.py wasm_library.mjs workspace.py z3.py
     """,
-    "tools/gordan/verify": """
+    "tools/gordon/verify": """
         __init__.py bitops.py branches.py checked.py counts.py division.py effects.py engine.py errors.py finite.py floats.py function.py loops.py permutations.py quantifiers.py recursion.py relations.py sequences.py
         solver.py trials.py values.py
     """,
     "std": """
-        gordan.lock gordan.toml src/binary.gd src/bytes.gd src/collections.gd src/lib.gd src/option.gd src/parse.gd src/radix.gd src/strings.gd
+        gordon.lock gordon.toml src/binary.gd src/bytes.gd src/collections.gd src/lib.gd src/option.gd src/parse.gd src/radix.gd src/strings.gd
         src/utf8.gd src/vec.gd src/writer.gd tests/binary.gd tests/collections.gd tests/integers.gd tests/option.gd tests/text.gd
         tests/utf8.gd tests/vec.gd tests/writer.gd
     """,
     "examples/backends": "calls.gd",
-    "examples/frequencies": "gordan.lock gordan.toml src/main.gd tests/count.gd",
-    "examples/generics": "gordan.lock gordan.toml src/main.gd src/types.gd tests/values.gd",
+    "examples/frequencies": "gordon.lock gordon.toml src/main.gd tests/count.gd",
+    "examples/generics": "gordon.lock gordon.toml src/main.gd src/types.gd tests/values.gd",
     "examples/interop": "calibrate.c calibrate.gd sort.c sort.mjs sort.py sort.rs",
     "examples/language": "events.gd imports.gd",
     "examples/names": """
-        gordan.lock gordan.toml src/main.gd tests/points.gd metric/gordan.toml
-        metric/src/lib.gd pixels/gordan.toml pixels/src/lib.gd
+        gordon.lock gordon.toml src/main.gd tests/points.gd metric/gordon.toml
+        metric/src/lib.gd pixels/gordon.toml pixels/src/lib.gd
     """,
     "examples/proofs": """
         affine.gd binary_search.gd bindings.gd bitops.gd checked_input.gd checked_math.gd choices.gd color.gd counterexamples.gd grayscale.gd in_place.gd interval.gd line_count.gd mutual.gd packet.gd parallel.gd permutation.gd polynomial.gd pure.gd quantified.gd range_guard.gd recursion.gd
         sequences.gd series.gd stack.gd sum.gd swap_prefix.gd transfer.gd updates.gd verified.gd
     """,
-    "examples/stats": "gordan.lock gordan.toml src/main.gd",
+    "examples/stats": "gordon.lock gordon.toml src/main.gd",
     "examples/verified_search": """
-        gordan.lock gordan.toml src/main.gd src/search.gd tests/cli.py tests/search.gd
+        gordon.lock gordon.toml src/main.gd src/search.gd tests/cli.py tests/search.gd
     """,
-    "examples/wordcount": "gordan.lock gordan.toml src/main.gd",
+    "examples/wordcount": "gordon.lock gordon.toml src/main.gd",
     "editors/vscode": """
         .gitignore .vscodeignore extension.js language-configuration.json package.json
-        package-lock.json syntaxes/gordan.tmLanguage.json
+        package-lock.json syntaxes/gordon.tmLanguage.json
     """,
     "docs": """
         android.md architecture.md arm64.md backend-bench.md backend-plugins.md backends.md benchmarks.md binary-search.md bootstrap.md catalog.md checked-math.md comparators.md debugging.md distribution.md doctor.md edit-distance.md editor.md extern.md find.md
@@ -149,7 +149,7 @@ def replace(source: Path, destination: Path):
 
 
 def bootstrap(*, release=False, frozen_x86=False):
-    from gordan.source_build import build_from_seed
+    from gordon.source_build import build_from_seed
 
     BUILD.mkdir(exist_ok=True)
     BIN.mkdir(exist_ok=True)
@@ -160,7 +160,7 @@ def bootstrap(*, release=False, frozen_x86=False):
     else:
         modules = compiler.glob("*.gd")
     binary, launcher = build_from_seed(ROOT, modules, frozen_x86=frozen_x86)
-    replace(binary, BIN / ("gordanc" + SUFFIX))
+    replace(binary, BIN / ("gordonc" + SUFFIX))
     replace(launcher, BIN / launcher.name)
     print(f"stage1 = stage2 = stage3  sha256 {fingerprint(binary)}", flush=True)
 
@@ -197,19 +197,19 @@ def test(root: Path, *, release=False):
     if HOST != NATIVE:
         print(f"Running {HOST} SDK and project tests", flush=True)
         run(sys.executable, "tools/check_host.py", "--backend", "native", cwd=root)
-        cli = root / "bin" / ("gordan" + SUFFIX)
+        cli = root / "bin" / ("gordon" + SUFFIX)
         env = os.environ.copy()
-        env.pop("GORDANC", None)
-        for lock in sorted(root.rglob("gordan.lock")):
+        env.pop("GORDONC", None)
+        for lock in sorted(root.rglob("gordon.lock")):
             run(cli, "test", "--locked", cwd=lock.parent, env=env)
         return
     env = dict(os.environ, PATH=f"{root / 'bin'}:{os.environ['PATH']}")
-    env.pop("GORDANC", None)
-    cli = root / "bin/gordan"
+    env.pop("GORDONC", None)
+    cli = root / "bin/gordon"
     run(cli, "doctor", cwd=root, env=env)
     run(cli, "bootstrap", "--backend", "native", cwd=root, env=env)
     sources = sorted(root.rglob("*.gd"))
-    print(f"Checking formatting of {len(sources)} Gordan sources", flush=True)
+    print(f"Checking formatting of {len(sources)} Gordon sources", flush=True)
     run(cli, "fmt", "--check", *sources, cwd=root, env=env)
 
     # Keep local test discovery during development. A release must pass on its own.
@@ -220,7 +220,7 @@ def test(root: Path, *, release=False):
     for mode in ((), ("--parallel",)):
         run(sys.executable, "tools/check_abi.py", *mode, "--backend", "native",
             "--target", "x86_64-linux", "--require-run", cwd=root, env=env)
-    for lock in sorted(root.rglob("gordan.lock")):
+    for lock in sorted(root.rglob("gordon.lock")):
         print(f"Testing {lock.parent.relative_to(root)} --locked", flush=True)
         run(cli, "test", "--locked", cwd=lock.parent, env=env)
 
@@ -270,7 +270,7 @@ def write_archive(root: Path, paths, output: Path, release: str):
             for name, path in files:
                 info = zipfile.ZipInfo(f"{release}/{name}", date_time=(1980, 1, 1, 0, 0, 0))
                 info.create_system = 3
-                mode = 0o755 if name in {"bin/gordan.exe", "bin/gordanc.exe"} else release_mode(Path(name))
+                mode = 0o755 if name in {"bin/gordon.exe", "bin/gordonc.exe"} else release_mode(Path(name))
                 info.external_attr = (0o100000 | mode) << 16
                 package.writestr(info, path.read_bytes(), zipfile.ZIP_DEFLATED, compresslevel=9)
         return
@@ -309,7 +309,7 @@ def _manifest():
 
 
 def installed_digest(root: Path):
-    from gordan import sdk
+    from gordon import sdk
 
     try:
         return sdk.installed_digest(root)
@@ -319,7 +319,7 @@ def installed_digest(root: Path):
 
 def install(prefix: Path, *, source: Path | None = None, from_source: bool = False,
             sha256: str | None = None, frozen_x86: bool = False):
-    from gordan import sdk
+    from gordon import sdk
 
     try:
         return sdk.install(prefix, root=ROOT, manifest=_manifest(), source=source,
@@ -330,7 +330,7 @@ def install(prefix: Path, *, source: Path | None = None, from_source: bool = Fal
 
 def upgrade(prefix: Path, *, source: Path | None = None, from_source: bool = False,
             sha256: str | None = None, frozen_x86: bool = False):
-    from gordan import sdk
+    from gordon import sdk
 
     try:
         return sdk.upgrade(prefix, root=ROOT, manifest=_manifest(), source=source,
@@ -340,7 +340,7 @@ def upgrade(prefix: Path, *, source: Path | None = None, from_source: bool = Fal
 
 
 def uninstall(prefix: Path):
-    from gordan import sdk
+    from gordon import sdk
 
     try:
         return sdk.uninstall(prefix, release=RELEASE)
@@ -380,7 +380,7 @@ def main(argv=None):
     bootstrap(release=args.command == "dist", frozen_x86=args.frozen_x86)
     if args.command in {"test", "dist"}:
         # Package the tested copy even if the working tree changes during the suite.
-        with tempfile.TemporaryDirectory(prefix="gordan release ") as directory:
+        with tempfile.TemporaryDirectory(prefix="gordon release ") as directory:
             root = Path(directory).resolve()
             copy_release(root)
             test(root, release=args.command == "dist")

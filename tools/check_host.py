@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise an unpacked Gordan SDK on its own host, without downloading tools."""
+"""Exercise an unpacked Gordon SDK on its own host, without downloading tools."""
 
 import argparse
 from http.client import parse_headers
@@ -15,12 +15,12 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SUFFIX = ".exe" if os.name == "nt" else ""
-CLI = ROOT / "bin" / ("gordan" + SUFFIX)
+CLI = ROOT / "bin" / ("gordon" + SUFFIX)
 EXAMPLE = Path("examples/frequencies")
 
 
-def gordan(cwd, command, *args, data=b"", timeout=None):
-    print("+ gordan", command, *args, flush=True)
+def gordon(cwd, command, *args, data=b"", timeout=None):
+    print("+ gordon", command, *args, flush=True)
     result = subprocess.run([CLI, command, *args], cwd=cwd, input=data, stdout=subprocess.PIPE,
                             timeout=timeout)
     if result.stdout and (result.returncode or command not in {"run", "lsp"}):
@@ -43,7 +43,7 @@ def check_lsp(project):
         + frame("shutdown", id=3)
         + frame("exit")
     )
-    stream = BytesIO(gordan(project, "lsp", "--stdio", data=requests, timeout=30))
+    stream = BytesIO(gordon(project, "lsp", "--stdio", data=requests, timeout=30))
 
     def response(number):
         length = int(parse_headers(stream).get("Content-Length", "-1"))
@@ -66,24 +66,24 @@ def check_lsp(project):
 
 def check(work, backend, verify):
     flags = "--backend", backend
-    gordan(work, "doctor")
-    if b"stage1 = stage2" not in gordan(work, "bootstrap", *flags):
+    gordon(work, "doctor")
+    if b"stage1 = stage2" not in gordon(work, "bootstrap", *flags):
         raise ValueError("expected the first two compiler stages to match")
 
     # Keep the locked relative dependency and exclude any existing build outputs.
     for package in ("std", EXAMPLE):
         destination = work / package
         destination.mkdir(parents=True)
-        for name in ("gordan.toml", "gordan.lock"):
+        for name in ("gordon.toml", "gordon.lock"):
             shutil.copyfile(ROOT / package / name, destination / name)
         shutil.copytree(ROOT / package / "src", destination / "src")
     project = work / EXAMPLE
     shutil.copytree(ROOT / EXAMPLE / "tests", project / "tests")
-    gordan(project, "build", "--locked", *flags)
-    output = gordan(project, "run", "--locked", *flags, data=b"7 2 7 -1 2 7\n")
+    gordon(project, "build", "--locked", *flags)
+    output = gordon(project, "run", "--locked", *flags, data=b"7 2 7 -1 2 7\n")
     if output != b"7 3\n2 2\n-1 1\n":
         raise ValueError(f"unexpected frequencies output: {output!r}")
-    tests = gordan(project, "test", "--locked", *flags)
+    tests = gordon(project, "test", "--locked", *flags)
     if not re.search(rb"(?m)^[1-9]\d* passed,", tests):
         raise ValueError("no frequencies tests passed")
     check_lsp(project)
@@ -92,8 +92,8 @@ def check(work, backend, verify):
         source = ROOT / "examples/proofs/verified.gd"
         binary = work / ("verified" + SUFFIX)
         trace = work / "proof record"
-        gordan(work, "verify", source, "--total", *flags, "-o", binary, "--emit-smt", trace)
-        gordan(work, "replay", trace, "--source", source, "--binary", binary)
+        gordon(work, "verify", source, "--total", *flags, "-o", binary, "--emit-smt", trace)
+        gordon(work, "replay", trace, "--source", source, "--binary", binary)
         subprocess.run([binary], cwd=work, check=True)
 
 
@@ -103,11 +103,11 @@ def main():
     parser.add_argument("--verify", action="store_true", help="also prove and replay a program (requires Z3)")
     args = parser.parse_args()
     # Exercise the bundled compiler even if the caller has selected a different SDK.
-    os.environ.pop("GORDANC", None)
-    for key in ("GORDAN_CC", "GORDAN_CLANG", "GORDAN_ZIG", "GORDAN_Z3", "GORDAN_PYTHON"):
+    os.environ.pop("GORDONC", None)
+    for key in ("GORDON_CC", "GORDON_CLANG", "GORDON_ZIG", "GORDON_Z3", "GORDON_PYTHON"):
         if os.path.dirname(os.environ.get(key, "")):
             os.environ[key] = os.path.abspath(os.environ[key])
-    with tempfile.TemporaryDirectory(prefix="gordan host ") as directory:
+    with tempfile.TemporaryDirectory(prefix="gordon host ") as directory:
         check(Path(directory).resolve(), args.backend, args.verify)
     print("Host checks passed.")
 

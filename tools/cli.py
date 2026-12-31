@@ -1,4 +1,4 @@
-"""Unified Gordan package and developer command line."""
+"""Unified Gordon package and developer command line."""
 
 import argparse
 import os
@@ -6,9 +6,9 @@ import sys
 from contextlib import ExitStack, chdir
 from pathlib import Path
 
-from gordan import __version__
-from gordan.project import canonical, regular_file, require_workspace_selection
-from gordan.targets import (DIRECT, EMISSIONS, HOST, NATIVE, WASI, add_backend, add_link, add_workers,
+from gordon import __version__
+from gordon.project import canonical, regular_file, require_workspace_selection
+from gordon.targets import (DIRECT, EMISSIONS, HOST, NATIVE, WASI, add_backend, add_link, add_workers,
                             parse_backend, parse_links, parse_target, parse_workers, select_backend, wasi_runner)
 
 TOOLS = {
@@ -17,7 +17,7 @@ TOOLS = {
     "toolchain": "Manage Zig and Z3 installations",
     "link": "Link emitted LLVM IR, C or assembly for a target",
     "export": "Export functions as a C ABI or WebAssembly library",
-    "fmt": "Format Gordan source code",
+    "fmt": "Format Gordon source code",
     "lint": "Find likely mistakes without changing or running the program",
     "doc": "Generate API documentation",
     "verify": "Verify function contracts",
@@ -99,11 +99,11 @@ def _add_selection(parser: argparse.ArgumentParser) -> None:
 
 
 def parser(first: str | None = None) -> argparse.ArgumentParser:
-    cli = argparse.ArgumentParser(prog="gordan", description="Gordan package and developer tools",
+    cli = argparse.ArgumentParser(prog="gordon", description="Gordon package and developer tools",
                                   epilog="Use -C DIR before COMMAND to run from another directory. " + WORKSPACE_HELP,
                                   allow_abbrev=False)
     cli.set_defaults(file=None, files=None)
-    cli.add_argument("-V", "--version", action="version", version=f"gordan {__version__}")
+    cli.add_argument("-V", "--version", action="version", version=f"gordon {__version__}")
     commands = cli.add_subparsers(dest="command", required=True, metavar="COMMAND")
 
     def command(name, help_text, *, lock=False):
@@ -111,12 +111,12 @@ def parser(first: str | None = None) -> argparse.ArgumentParser:
         if name in WORKSPACE_COMMANDS:
             _add_selection(sub)
         if lock:
-            sub.add_argument("--locked", action="store_true", help="require an up-to-date gordan.lock")
+            sub.add_argument("--locked", action="store_true", help="require an up-to-date gordon.lock")
         if name in LINK_COMMANDS:
             add_backend(sub)
             add_link(sub)
             sub.epilog = ("With --link, auto selects LLVM. Use --backend c for C11 or --backend native "
-                          "for targets with a Gordan assembly emitter.")
+                          "for targets with a Gordon assembly emitter.")
         if name in {"build", "run", "test", "bench"}:
             add_workers(sub)
         if name in {"build", "run"}:
@@ -141,7 +141,7 @@ def parser(first: str | None = None) -> argparse.ArgumentParser:
         if name == "build":
             mode = sub.add_mutually_exclusive_group()
             mode.add_argument("--target", action="append", metavar="TARGET",
-                              help="build for a target listed by 'gordan targets'")
+                              help="build for a target listed by 'gordon targets'")
             for key, plan in EMISSIONS.items():
                 mode.add_argument(plan.emit, dest="emit", action="store_const", const=key,
                                   help=f"emit {plan.description} without linking")
@@ -216,7 +216,7 @@ def parser(first: str | None = None) -> argparse.ArgumentParser:
                   lock=True)
     sub.add_argument("release", nargs="?", metavar="NAME@VERSION")
     sub.add_argument("--registry", type=_registry, metavar="DIR|HTTPS_URL", help=REGISTRY_HELP)
-    for name, help_text in (("lock", "Create or refresh gordan.lock"),
+    for name, help_text in (("lock", "Create or refresh gordon.lock"),
                             ("tree", "Show the dependency tree"),
                             ("metadata", "Print package metadata as JSON"),
                             ("package", "Create a reproducible source archive")):
@@ -252,13 +252,13 @@ def _tool(command: str, argv: list[str]) -> int:
     """Keep the existing tools' parsers in charge of their own command lines."""
     import importlib
 
-    tool = importlib.import_module("gordan." + command)
+    tool = importlib.import_module("gordon." + command)
     invoke = tool.main
     if command not in WORKSPACE_COMMANDS:
         return invoke(argv)
-    from gordan import workspace
+    from gordon import workspace
 
-    parser = argparse.ArgumentParser(prog=f"gordan {command}", add_help=False,
+    parser = argparse.ArgumentParser(prog=f"gordon {command}", add_help=False,
                                      usage=argparse.SUPPRESS, allow_abbrev=False)
     _add_selection(parser)
     selection, flags = parser.parse_known_args(argv)
@@ -310,7 +310,7 @@ def main(argv: list[str], cli: argparse.ArgumentParser | None = None) -> int:
                 cli.error("help expects command names")
             return main([*args.topic, "--help"], cli)
         if args.command == "dev":
-            from gordan.dev import session
+            from gordon.dev import session
 
             return session(args.steps, args.timings, lambda words: main(words, cli))
         args.program_args = program_args
@@ -386,12 +386,12 @@ def main(argv: list[str], cli: argparse.ArgumentParser | None = None) -> int:
             cli.error("install a release with NAME@VERSION --registry DIR|HTTPS_URL, or use --path PROJECT")
         if args.command == "bench" and args.iterations < 1:
             cli.error("--iterations must be positive")
-        from gordan.commands import execute
+        from gordon.commands import execute
 
         with ExitStack() as resources:
             if args.command in WORKSPACE_COMMANDS:
                 if args.workspace or args.package:
-                    from gordan import workspace
+                    from gordon import workspace
 
                     if args.file or args.files:
                         cli.error("workspace selection cannot be combined with explicit files")

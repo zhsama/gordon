@@ -4,6 +4,8 @@
 *.py[cod]
 .venv/
 .gordan-cache/
+.gordon-cache/
 target/
 node_modules/
 *.vsix
+/a.out

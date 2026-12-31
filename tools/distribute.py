@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Package portable Gordan hosts in build/ after running ./build.py.
+"""Package portable Gordon hosts in build/ after running ./build.py.
 
 Use direct compiler output wherever the host has a standalone encoder.
-Other hosts and the Windows launcher need Zig on PATH or GORDAN_ZIG.
-The installed CLI needs Python 3.11+ (GORDAN_PYTHON on Windows). Direct builds
+Other hosts and the Windows launcher need Zig on PATH or GORDON_ZIG.
+The installed CLI needs Python 3.11+ (GORDON_PYTHON on Windows). Direct builds
 need no external driver. Verification optionally uses Z3.
 """
 
@@ -16,13 +16,13 @@ import tempfile
 
 if __name__ == "__main__":
     if sys.version_info < (3, 11):
-        sys.exit("error: Gordan requires Python 3.11+")
+        sys.exit("error: Gordon requires Python 3.11+")
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import build
-from gordan import __version__, targets
-from gordan.binary import check_format
+from gordon import __version__, targets
+from gordon.binary import check_format
 
 # Resolve one portable ABI per host. In particular, the x86-64 Linux
 # package uses the explicit musl target, distinct from the native bootstrap.
@@ -32,7 +32,7 @@ HOSTS = tuple("x86_64-linux-musl" if host == targets.NATIVE else host
 
 
 def distribute(hosts):
-    required = (build.BIN / "gordan", build.BIN / "gordanc", build.BUILD / "runtime.gd")
+    required = (build.BIN / "gordon", build.BIN / "gordonc", build.BUILD / "runtime.gd")
     if not all(path.is_file() for path in required):
         raise SystemExit("run ./build.py before packaging portable hosts")
     with tempfile.TemporaryDirectory(dir=build.BUILD) as directory:
@@ -41,15 +41,15 @@ def distribute(hosts):
         build.copy_release(root)
         # Compile the same manifest snapshot that goes into every archive.
         modules = [*sorted(p.relative_to(root) for p in (root / "compiler").glob("*.gd")), "build/runtime.gd"]
-        seed = (root / "bin/gordanc").rename(work / "seed")
-        source = work / "gordanc.c"
-        (root / "bin/gordan").unlink()
+        seed = (root / "bin/gordonc").rename(work / "seed")
+        source = work / "gordonc.c"
+        (root / "bin/gordon").unlink()
 
         for target in hosts:
             suffix = targets.TARGETS[target].suffix
             windows = suffix == ".exe"
-            compiler = root / "bin" / ("gordanc" + suffix)
-            launcher = root / "bin" / ("gordan" + suffix)
+            compiler = root / "bin" / ("gordonc" + suffix)
+            launcher = root / "bin" / ("gordon" + suffix)
             if target in targets.DIRECT:
                 subprocess.run([seed, targets.DIRECT[target].emit, *modules, "-o", compiler], cwd=root, check=True)
                 check_format(compiler, target)
@@ -64,7 +64,7 @@ def distribute(hosts):
             compiler.chmod(0o755)
             launcher.chmod(0o755)
 
-            release = f"gordan-{__version__}-{target}"
+            release = f"gordon-{__version__}-{target}"
             output = work / (release + (".zip" if windows else ".tar.gz"))
             files = (path for path in root.rglob("*") if path.is_file())
             build.write_archive(root, files, output, release)

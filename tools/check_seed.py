@@ -22,11 +22,11 @@ if __name__ == "__main__":
 
 if __package__:
     from . import check_targets as checks, check_x86
-    from .gordan import targets, toolchain
+    from .gordon import targets, toolchain
 else:
     import check_targets as checks
     import check_x86
-    from gordan import targets, toolchain
+    from gordon import targets, toolchain
 
 ROOT = Path(__file__).resolve().parents[1]
 HOSTS = [name for name in targets.DIRECT if name != targets.WASI]
@@ -100,7 +100,7 @@ def check_host(args, target, sources, tmp, env):
     prefix = checks.runner_prefix(runner, tool, work)
     if runner.startswith("qemu-") and target in MODELS:
         prefix.extend(["-cpu", MODELS[target]])
-    native = args.root / "bin" / ("gordanc.exe" if os.name == "nt" else "gordanc")
+    native = args.root / "bin" / ("gordonc.exe" if os.name == "nt" else "gordonc")
     output = Path(target) / ("reference" + spec.suffix)
     reference = checks.emit([native], sources, output, tmp, env, flag)
     checks.check_format(tmp / output, target)
@@ -126,7 +126,7 @@ def check_host(args, target, sources, tmp, env):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    cli.add_argument("root", nargs="?", type=Path, default=ROOT, help="built Gordan tree (default: this tree)")
+    cli.add_argument("root", nargs="?", type=Path, default=ROOT, help="built Gordon tree (default: this tree)")
     group = cli.add_mutually_exclusive_group()
     group.add_argument("--target", nargs="+", action="extend", choices=HOSTS, metavar="TARGET",
                        help=f"{', '.join(HOSTS)} (default: {targets.HOST})")
@@ -144,7 +144,7 @@ def main():
         cli.error(f"unknown host {targets.HOST}, specify --target")
     args.root = args.root.resolve()
     try:
-        with tempfile.TemporaryDirectory(prefix="gordan-seed-") as directory:
+        with tempfile.TemporaryDirectory(prefix="gordon-seed-") as directory:
             tmp = Path(directory).resolve()
             env = dict(os.environ, TMPDIR=str(tmp), ZIG_GLOBAL_CACHE_DIR=str(tmp / "zig-global"),
                        ZIG_LOCAL_CACHE_DIR=str(tmp / "zig-local"))

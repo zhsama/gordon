@@ -10,7 +10,7 @@ import tempfile
 
 from check_targets import (add_runner_options, check_format, missing_android_config, runner_for,
                            runner_prefix, wine_environment)
-from gordan.targets import (ANDROID_LINK_FLAGS, HOST, TARGETS, WASI, absolute_drivers,
+from gordon.targets import (ANDROID_LINK_FLAGS, HOST, TARGETS, WASI, absolute_drivers,
                             compiler_driver, is_android)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,24 +20,24 @@ EXPECTED = b"-8 1 5 5 12\n2\n"
 
 
 def export(directory, options):
-    subprocess.run([ROOT / "bin/gordan", "export", ROOT / "std", "--locked", *EXPORTS,
+    subprocess.run([ROOT / "bin/gordon", "export", ROOT / "std", "--locked", *EXPORTS,
                     *options, "-o", directory], check=True, cwd=directory.parent, timeout=600)
-    return [(directory / item).read_bytes() for item in ("gordan.c", "gordan.h")]
+    return [(directory / item).read_bytes() for item in ("gordon.c", "gordon.h")]
 
 
 def consumer(directory, target, driver, local, kind):
     windows = target.endswith("-windows")
     output = directory / ("consumer" + TARGETS[target].suffix)
     if kind == "object":
-        args = [directory / "gordan.o", "-lm"]
+        args = [directory / "gordon.o", "-lm"]
         if not local and "-musl" in TARGETS[target].triple:
             args.append("-static")
     elif windows:
-        args = [directory / "gordan.lib"]
+        args = [directory / "gordon.lib"]
     elif target.endswith("-macos"):
-        args = [directory / "gordan.dylib", "-Wl,-rpath,@loader_path"]
+        args = [directory / "gordon.dylib", "-Wl,-rpath,@loader_path"]
     else:
-        args = [directory / "gordan.so", "-Wl,-rpath,$ORIGIN"]
+        args = [directory / "gordon.so", "-Wl,-rpath,$ORIGIN"]
     if is_android(target):
         args.extend(("-fPIE", "-pie", *ANDROID_LINK_FLAGS))
     subprocess.run([*driver, "-std=c11", "-I", directory, ROOT / "examples/interop/sort.c", *args,
@@ -93,9 +93,9 @@ def main():
     cli.add_argument("--verify", action="store_true", help="prove the library before testing (requires Z3)")
     add_runner_options(cli)
     args = cli.parse_args()
-    os.environ["GORDANC"] = str(ROOT / "bin/gordanc")
+    os.environ["GORDONC"] = str(ROOT / "bin/gordonc")
     try:
-        with absolute_drivers(), tempfile.TemporaryDirectory(prefix="gordan-exports-") as directory:
+        with absolute_drivers(), tempfile.TemporaryDirectory(prefix="gordon-exports-") as directory:
             check(args, Path(directory).resolve())
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         raise SystemExit(f"check_exports: {exc}") from exc

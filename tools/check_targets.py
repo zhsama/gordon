@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""Check a built Gordan tree offline on Linux x86-64, in temporary storage.
+r"""Check a built Gordon tree offline on Linux x86-64, in temporary storage.
 
 By default check all targets buildable with the available tools. Use --targets
 to require specific builds. Missing runners mean format checks only. Run only
@@ -20,11 +20,11 @@ import sys
 import tempfile
 
 if __package__:
-    from .gordan import targets, toolchain
-    from .gordan.binary import check_format, image_kind
+    from .gordon import targets, toolchain
+    from .gordon.binary import check_format, image_kind
 else:
-    from gordan import targets, toolchain
-    from gordan.binary import check_format, image_kind
+    from gordon import targets, toolchain
+    from gordon.binary import check_format, image_kind
 
 
 NATIVE = targets.NATIVE
@@ -273,7 +273,7 @@ def compare_image(cli, target, original, data, extension, env):
         source.write_bytes(data)
         rebuilt = original.with_name("rebuilt-" + original.name)
         subprocess.run([cli, "link", "--target", target, source, "-o", rebuilt],
-                       env=dict(env, GORDANC=str(source.parent / "no-frontend")), check=True, timeout=300)
+                       env=dict(env, GORDONC=str(source.parent / "no-frontend")), check=True, timeout=300)
         data = rebuilt.read_bytes()
     if data != original.read_bytes():
         raise ValueError(f"{target}: rebuilt {original.name} differs from its first generation")
@@ -306,21 +306,21 @@ def missing_android_config(target):
 
 def verify(args, tmp):
     root = args.root.resolve()
-    cli = root / "bin/gordan"
-    native = root / "bin/gordanc"
-    env = dict(os.environ, GORDANC=str(native), TMPDIR=str(tmp),
+    cli = root / "bin/gordon"
+    native = root / "bin/gordonc"
+    env = dict(os.environ, GORDONC=str(native), TMPDIR=str(tmp),
                ZIG_GLOBAL_CACHE_DIR=str(tmp / "zig-global"), ZIG_LOCAL_CACHE_DIR=str(tmp / "zig-local"))
     backend = getattr(args, "backend", "auto")
     selected = args.targets or (targets.BACKENDS["native"] if backend == "native" else TARGETS)
     if args.zig and any(not targets.is_android(t) and targets.output_plan(t, backend).link for t in selected):
-        env["GORDAN_ZIG"] = str(args.zig)
+        env["GORDON_ZIG"] = str(args.zig)
         version = subprocess.check_output([args.zig, "version"], cwd=tmp, env=env, text=True, timeout=15)
         print(f"Zig {version.strip()}", flush=True)
     listing = subprocess.check_output([cli, "targets"], cwd=tmp, env=env, text=True, timeout=15)
     listed = {line.split()[0] for line in listing.splitlines() if line.strip()}
     missing = set(selected) - listed
     if missing:
-        raise ValueError(f"gordan targets did not list {sorted(missing)}")
+        raise ValueError(f"gordon targets did not list {sorted(missing)}")
 
     inputs = tmp / "inputs"
     inputs.mkdir()
@@ -332,8 +332,8 @@ def verify(args, tmp):
         modules = sorted((root / "compiler").glob("*.gd"))
         if not modules:
             raise ValueError(f"no compiler sources in {root / 'compiler'}")
-        sources["gordanc"] = [p.relative_to(root) for p in modules] + [Path("build/runtime.gd")]
-        for path in sources["gordanc"]:
+        sources["gordonc"] = [p.relative_to(root) for p in modules] + [Path("build/runtime.gd")]
+        for path in sources["gordonc"]:
             (inputs / path).parent.mkdir(exist_ok=True)
             shutil.copyfile(root / path, inputs / path)
         reference = dict(bootstrap_outputs([native], sources, inputs, env))
@@ -379,7 +379,7 @@ def verify(args, tmp):
                 check_cases([*prefix, color], work, run_env, [((), b"", 0, b"0\n128\n255\n", b"")])
                 print("  EXECUTED: verified program produced the expected channel values", flush=True)
             if args.bootstrap:
-                command = [*runner_prefix(runner, tool, inputs), binaries["gordanc"]]
+                command = [*runner_prefix(runner, tool, inputs), binaries["gordonc"]]
                 plan = targets.output_plan(target, backend)
                 expected = {name + plan.extension: binary for name, binary in binaries.items()}
                 for output, data in bootstrap_outputs(command, sources, inputs, run_env, write_exe=target != WASI):
@@ -407,7 +407,7 @@ def executable(name):
 def target_runner(argument):
     target, sep, path = argument.partition("=")
     if target not in TARGETS or not sep or not path:
-        raise argparse.ArgumentTypeError("expected TARGET=PATH with a target listed by 'gordan targets'")
+        raise argparse.ArgumentTypeError("expected TARGET=PATH with a target listed by 'gordon targets'")
     return target, executable(path)
 
 
@@ -420,10 +420,14 @@ def add_runner_options(cli):
         qemu = f"qemu-{cpu}"
         cli.add_argument(f"--{qemu}", type=executable, metavar="PATH",
                          default=shutil.which(qemu) or shutil.which(qemu + "-static"))
-    cli.add_argument("--wine", type=executable, default=shutil.which("wine64") or shutil.which("wine"),
-                     help="Wine executable, run with a fresh temporary prefix")
-    cli.add_argument("--wine-arm64", type=executable,
-                     help="ARM64 Wine loader with a matching wineserver in its directory")
+    wine_default = (shutil.which(os.environ["GORDON_WINE"]) if os.environ.get("GORDON_WINE")
+                    else shutil.which("wine64") or shutil.which("wine"))
+    wine_arm64_default = (shutil.which(os.environ["GORDON_WINE_ARM64"]) if os.environ.get("GORDON_WINE_ARM64")
+                          else None)
+    cli.add_argument("--wine", type=executable, default=wine_default,
+                     help="Wine executable, run with a fresh temporary prefix (default: GORDON_WINE or wine64/wine)")
+    cli.add_argument("--wine-arm64", type=executable, default=wine_arm64_default,
+                     help="ARM64 Wine loader with a matching wineserver in its directory (default: GORDON_WINE_ARM64)")
     cli.add_argument("--node", type=executable, default=shutil.which("node"),
                      help="Node.js with WASI Preview 1 support (default: node on PATH)")
 
@@ -431,7 +435,7 @@ def add_runner_options(cli):
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("root", type=Path, nargs="?", default=Path(__file__).resolve().parents[1],
-                     help="built Gordan tree (default: this tree)")
+                     help="built Gordon tree (default: this tree)")
     cli.add_argument("--targets", "--target", choices=TARGETS, nargs="+", action="extend",
                      metavar="TARGET", help=", ".join(TARGETS))
     targets.add_backend(cli)
@@ -440,7 +444,7 @@ def main():
     cli.add_argument("--verify", action="store_true",
                      help="prove color.gd, replay the proof, check the binary and run it when supported")
     cli.add_argument("--zig", type=executable, default=toolchain.find_zig(),
-                     help=f"Zig {toolchain.ZIG_VERSION} executable (default: GORDAN_ZIG, managed install or PATH)")
+                     help=f"Zig {toolchain.ZIG_VERSION} executable (default: GORDON_ZIG, managed install or PATH)")
     add_runner_options(cli)
     args = cli.parse_args()
     args.backend = targets.parse_backend(cli, args.backend, NATIVE)
@@ -451,7 +455,7 @@ def main():
     if args.targets and not args.zig and any(needs_zig(t, args.backend) for t in args.targets):
         cli.error(f"requested cross builds need Zig {toolchain.ZIG_VERSION}, specify --zig PATH")
     try:
-        with targets.absolute_drivers(), tempfile.TemporaryDirectory(prefix="gordan-targets-") as tmp:
+        with targets.absolute_drivers(), tempfile.TemporaryDirectory(prefix="gordon-targets-") as tmp:
             verify(args, Path(tmp).resolve())
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         raise SystemExit(f"check_targets: {error}") from error

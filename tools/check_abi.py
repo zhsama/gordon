@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check Gordan calling conventions against an independent Python model.
+"""Check Gordon calling conventions against an independent Python model.
 
     python3 tools/check_abi.py
     python3 tools/check_abi.py --backend native c llvm
@@ -23,8 +23,8 @@ import tempfile
 
 from check_targets import (TARGETS, add_runner_options, check_format, executable,
                            executable_suffix, image_kind, runner_for, runner_prefix, wine_environment)
-from gordan.targets import BACKENDS, HOST, WASI, absolute_drivers
-from gordan.toolchain import find_zig
+from gordon.targets import BACKENDS, HOST, WASI, absolute_drivers
+from gordon.toolchain import find_zig
 
 ROOT = Path(__file__).resolve().parents[1]
 MIN = -(1 << 63)
@@ -43,7 +43,7 @@ def weighted(words):
 
 
 def expected(depth, words, data):
-    # Unwind the rotations iteratively, independently of the Gordan call tree.
+    # Unwind the rotations iteratively, independently of the Gordon call tree.
     result = 0
     for level in range(depth, -1, -1):
         offset = level % len(words)
@@ -57,7 +57,7 @@ def expected(depth, words, data):
     value, = struct.unpack("<d", struct.pack("<q", raw))
     scaled = value * ((result & 255) + 1)
     bits = 0x7ff8000000000000 if math.isnan(scaled) else f64_bits(scaled)
-    # Gordan passes the unsigned seed after all register arguments. The
+    # Gordon passes the unsigned seed after all register arguments. The
     # low eight bytes of the concatenation are exactly the surviving bits.
     mask = (1 << 64) - 1
     stamped = ((~result & mask).to_bytes(8, "big") + data)[-8:]
@@ -171,16 +171,16 @@ def check_program(path, prefix, tests, env):
 
 def verify(args, tmp):
     root = args.root.resolve()
-    env = dict(os.environ, GORDANC=str(root / "bin/gordanc"), TMPDIR=str(tmp),
+    env = dict(os.environ, GORDONC=str(root / "bin/gordonc"), TMPDIR=str(tmp),
                ZIG_GLOBAL_CACHE_DIR=str(tmp / "zig-global"), ZIG_LOCAL_CACHE_DIR=str(tmp / "zig-local"))
     if args.zig:
-        env["GORDAN_ZIG"] = str(args.zig)
+        env["GORDON_ZIG"] = str(args.zig)
     imports = getattr(args, "imports", False)
     parallel = getattr(args, "parallel", False)
     if imports:
         source = ROOT / "tests/extern.gd"
-        header = tmp / "gordan_extern.h"
-        subprocess.run([root / "bin/gordan", "build", "--emit-extern-header", source, "-o", header],
+        header = tmp / "gordon_extern.h"
+        subprocess.run([root / "bin/gordon", "build", "--emit-extern-header", source, "-o", header],
                        check=True, cwd=tmp, env=env, timeout=30)
         extra = ["--link", shutil.copy(source.with_suffix(".c"), tmp)]
         tests = list(import_cases())
@@ -201,7 +201,7 @@ def verify(args, tmp):
         binaries = []
         for backend in dict.fromkeys(backends):
             path = work / (backend + executable_suffix(target))
-            build = subprocess.run([root / "bin/gordan", "build", "--backend", backend, "--target", target,
+            build = subprocess.run([root / "bin/gordon", "build", "--backend", backend, "--target", target,
                                     source, *extra, "-o", path], cwd=work, env=env, timeout=300,
                                    stderr=subprocess.PIPE if parallel else None, text=True, errors="replace")
             if build.returncode and build.stderr:
@@ -235,7 +235,7 @@ def verify(args, tmp):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    cli.add_argument("root", nargs="?", type=Path, default=ROOT, help="built Gordan tree (default: this tree)")
+    cli.add_argument("root", nargs="?", type=Path, default=ROOT, help="built Gordon tree (default: this tree)")
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--imports", action="store_true", help="exercise C imports and the generated header")
     mode.add_argument("--parallel", action="store_true", help="exercise worker captures and joins with --workers 4")
@@ -249,7 +249,7 @@ def main():
     if not args.target and HOST not in TARGETS:
         cli.error(f"unknown host {HOST}, specify --target")
     try:
-        with absolute_drivers(), tempfile.TemporaryDirectory(prefix="gordan-abi-") as tmp:
+        with absolute_drivers(), tempfile.TemporaryDirectory(prefix="gordon-abi-") as tmp:
             verify(args, Path(tmp).resolve())
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         raise SystemExit(f"check_abi: {error}") from error

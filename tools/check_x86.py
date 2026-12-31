@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a built Gordan tree against native and emulated x86-64 CPUs, offline.
+"""Check a built Gordon tree against native and emulated x86-64 CPUs, offline.
 
 Run ./build.py first. From that tree, run python3 tools/check_x86.py [--qemu PATH].
 All outputs go into temporary storage. --out DIR keeps binaries and QEMU traces.
@@ -393,8 +393,8 @@ def verify(root, qemu, tmp, trace):
     subprocess.run(["cc", "-O2", "-march=x86-64", "-x", "c", "-", "-o", probe],
                    input=PROBE.encode(), check=True)
     inputs = [*sorted((root / "compiler").glob("*.gd")), root / "build/runtime.gd"]
-    native = (root / "bin/gordanc").read_bytes()
-    print("gordanc", hashlib.sha256(native).hexdigest(), flush=True)
+    native = (root / "bin/gordonc").read_bytes()
+    print("gordonc", hashlib.sha256(native).hexdigest(), flush=True)
     programs = list(cases(root, tmp))
     for label, cpu in CPUS.items():
         prefix = [qemu, "-cpu", cpu] if cpu else []
@@ -406,7 +406,7 @@ def verify(root, qemu, tmp, trace):
             rebuilt = work / f"stage{stage}"
             run([*prefix, compiler, *inputs, "-o", rebuilt])
             if rebuilt.read_bytes() != native:
-                raise RuntimeError(f"{label} stage{stage} differs from native gordanc")
+                raise RuntimeError(f"{label} stage{stage} differs from native gordonc")
             compiler = rebuilt
         print("  stage1 = stage2 = stage3 = native", flush=True)
         total = 0
@@ -447,5 +447,5 @@ if __name__ == "__main__":
         args.out.mkdir()
         verify(args.root.resolve(), qemu, args.out.resolve(), True)
     else:
-        with tempfile.TemporaryDirectory(prefix="gordan-x86-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="gordon-x86-") as tmp:
             verify(args.root.resolve(), qemu, Path(tmp), False)
