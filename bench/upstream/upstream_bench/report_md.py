@@ -105,6 +105,15 @@ def render_markdown(report: dict[str, Any]) -> str:
     if not is_formal:
         lines.append(f"> **WARNING ({mode.upper()} MODE):** {report.get('disclaimer', 'Not a formal benchmark run.')}")
         lines.append("")
+    errata = report.get("errata_display") or {}
+    if errata.get("refreshed_items"):
+        note = errata.get("note") or (
+            f"{errata['refreshed_items']} descriptive disclosure label(s) refreshed from "
+            "the current registry for display; raw timing samples, RSS/minflt, rankings, and original runner_sha256 "
+            "are strictly recomputed and unchanged from the input measurement JSON."
+        )
+        lines.append(f"> **Errata Display Note:** {note}")
+        lines.append("")
 
     # 1. Protocol & Host Summary
     lines.append("## 1. Measurement Protocol & Host Summary")
@@ -116,7 +125,7 @@ def render_markdown(report: dict[str, Any]) -> str:
     lines.append(f"| Platform / Arch | `{machine.get('platform', '—')}` (`{machine.get('arch', '—')}`) |")
     lines.append(f"| CPU Model | {_md_esc(machine.get('cpu_model'))} ({machine.get('logical_cpus', '—')} logical CPUs) |")
     lines.append(f"| Pinned CPU / ASLR | `{machine.get('pinned_cpus', [])}` (single-core={machine.get('single_core_pinned')}) · default OS ASLR=`{machine.get('aslr_default_va_space')}` |")
-    lines.append(f"| Clock / RSS / Faults | `{proto.get('clock', '—')}` / `{machine.get('rss_method', '—')}` (captures `ru_maxrss` & `ru_minflt`) |")
+    lines.append(f"| Clock / RSS / Faults | `{proto.get('clock', '—')}` / `{machine.get('rss_method', '—')}` (captures median of per-run peak `ru_maxrss` & median `ru_minflt`) |")
     if startup.get("available"):
         lines.append(
             f"| Startup Reference (`true`, n={startup.get('runs')}, NEVER subtracted) | "
@@ -175,31 +184,47 @@ def render_markdown(report: dict[str, Any]) -> str:
         rankable = sdata.get("rankable_unmodified_cases", [])
         obs_only = sdata.get("observation_only_cases", [])
         common = sdata.get("common_rankable_cases", [])
-        lines.append(
-            f"- Unmodified cases: **{sdata.get('total_unmodified_cases', 0)}** "
-            f"(rankable: **{len(rankable)}**{f' [`{', '.join(rankable)}`]' if rankable else ''}; "
-            f"observation-only / no unified rank: **{len(obs_only)}**"
-            f"{f' [`{', '.join(obs_only)}`]' if obs_only else ''})"
-        )
+        sec_unmod = [g for g in report.get("groups", []) if g.get("section_id") == sid and g.get("kind") == "unmodified"]
+        active_ranked = [
+            g["case"] for g in sec_unmod
+            if g.get("ranking_policy", {}).get("allow_unified_ranking")
+            and not g.get("startup_dominated_unranked")
+            and sum(1 for e in g.get("entries", []) if e.get("valid_for_ranking") and e["participant"]["role"] == "primary") >= 2
+        ]
+        solo_or_unranked = [c for c in rankable if c not in active_ranked]
+        parts = [f"actively ranked: **{len(active_ranked)}**" + (f" [`{', '.join(active_ranked)}`]" if active_ranked else "")]
+        if solo_or_unranked:
+            parts.append(f"unranked/solo-primary: **{len(solo_or_unranked)}** [`{', '.join(solo_or_unranked)}`]")
+        parts.append(f"observation-only / no unified rank: **{len(obs_only)}**" + (f" [`{', '.join(obs_only)}`]" if obs_only else ""))
+        lines.append(f"- Unmodified cases: **{sdata.get('total_unmodified_cases', 0)}** ({'; '.join(parts)})")
         if sdata.get("variant_cases"):
             lines.append(f"- Isolated variants: `{', '.join(sdata['variant_cases'])}`")
         lines.append("")
 
         lb = sdata.get("primary_leaderboard", [])
         if lb:
-            lines.append(
-                f"**Primary Rankable Intersection Geomean** (`{len(common)}` cases: `{', '.join(common)}`; "
-                f"baseline `{sdata.get('baseline_participant')}` = `1.00x`, anchor-bounded ≤3% ties across all ranks):"
-            )
-            lines.append("")
-            lines.append("| Rank | Participant | Version | Coverage | Geomean (ms) | Ratio vs Base | #1 (Sole/Tied/Uncertain) |")
-            lines.append("|---|---|---|---:|---:|---:|---:|")
-            for row in lb:
+            has_uncertain_common = any(r.get("case_uncertain", 0) > 0 for r in lb)
+            if has_uncertain_common:
                 lines.append(
-                    f"| **{row['rank_label']}** | `{_md_esc(row['display_name'])}` | "
+                    f"**Observed Intersection Geomean (Unranked — Underlying High-Noise Uncertainty)** "
+                    f"(`{len(common)}` cases: `{', '.join(common)}`; baseline `{sdata.get('baseline_participant')}` = `1.00x`; "
+                    f"headline `#1/#2` ranks suppressed because ≥1 common case exhibits high-noise overlap):"
+                )
+            else:
+                lines.append(
+                    f"**Primary Rankable Intersection Geomean** (`{len(common)}` cases: `{', '.join(common)}`; "
+                    f"baseline `{sdata.get('baseline_participant')}` = `1.00x`, anchor-bounded ≤3% ties across all ranks):"
+                )
+            lines.append("")
+            lines.append("| Rank | Participant | Version | Coverage | Geomean (ms) | Ratio vs Base | Case #1 (Sole/Tied) | Uncertain Cases |")
+            lines.append("|---|---|---|---:|---:|---:|---:|---:|")
+            for row in lb:
+                rk_disp = "obs (noisy)" if has_uncertain_common else f"**{row['rank_label']}**"
+                lines.append(
+                    f"| {rk_disp} | `{_md_esc(row['display_name'])}` | "
                     f"{_md_esc(row.get('version'))} | {_md_esc(row.get('coverage_label'))} | "
                     f"{_fmt_ms(row['geomean_ms'])} | {_fmt_ratio(row['geomean_ratio_vs_baseline'])} | "
-                    f"{row['case_rank1_sole']} / {row['case_rank1_tied']} / {row.get('case_uncertain', 0)} |"
+                    f"{row['case_rank1_sole']} / {row['case_rank1_tied']} | {row.get('case_uncertain', 0)} |"
                 )
             lines.append("")
         else:
@@ -209,23 +234,30 @@ def render_markdown(report: dict[str, Any]) -> str:
             )
             lines.append("")
 
-        # Pairwise head-to-head vs gordon-native strictly over rankable cases in this section
+        # Pairwise head-to-head vs gordon-native strictly split by full-denominator vs partial-subset coverage!
         pw = sdata.get("pairwise_vs_gordon_native", {})
+        partial_rows: list[tuple[str, dict[str, Any]]] = []
         for role_key, title in (
-            ("primary", "Pairwise vs `gordon-native` — Primary Peers (Rankable Subset)"),
-            ("historical", "Pairwise vs `gordon-native` — Historical Repro Versions (Isolated)"),
-            ("reference", "Pairwise vs `gordon-native` — Original Reference C (Isolated)"),
-            ("auxiliary", "Pairwise vs `gordon-native` — Gordon Auxiliary Backends (Isolated)"),
-            ("diagnostic", "Pairwise vs `gordon-native` — Diagnostics (Isolated)"),
+            ("primary", "Pairwise vs `gordon-native` — Primary Peers (Full Rankable Denominator)"),
+            ("historical", "Pairwise vs `gordon-native` — Historical Repro Versions (Full Denominator, Isolated)"),
+            ("reference", "Pairwise vs `gordon-native` — Original Reference C (Full Denominator, Isolated)"),
+            ("auxiliary", "Pairwise vs `gordon-native` — Gordon Auxiliary Backends (Full Denominator, Isolated)"),
+            ("diagnostic", "Pairwise vs `gordon-native` — Diagnostics (Full Denominator, Isolated)"),
         ):
             rows = pw.get(role_key, [])
             if not rows:
+                continue
+            full_rows = [r for r in rows if r["common_cases"] == r["total_rankable"]]
+            for r in rows:
+                if r["common_cases"] < r["total_rankable"]:
+                    partial_rows.append((role_key, r))
+            if not full_rows:
                 continue
             lines.append(f"**{title}**")
             lines.append("")
             lines.append("| Participant | Version / Tag | Common | Gordon Faster | Tie | Uncertain | Peer Faster | Geomean Peer/Gordon |")
             lines.append("|---|---|---:|---:|---:|---:|---:|---:|")
-            for r in rows:
+            for r in full_rows:
                 ver = r.get("version") or "—"
                 if r.get("source_tag") and r.get("reported_version") and r["source_tag"].lstrip("v") != r["reported_version"].lstrip("v"):
                     ver = f"{r['source_tag']} (CLI {r['reported_version']})"
@@ -234,6 +266,22 @@ def render_markdown(report: dict[str, Any]) -> str:
                     f"{r['common_cases']}/{r['total_rankable']} | {r['gordon_native_faster']} | "
                     f"{r['ties']} | {r.get('uncertain_noise', 0)} | {r['peer_faster']} | "
                     f"{_fmt_ratio(r['geomean_peer_over_gordon'])} |"
+                )
+            lines.append("")
+        if partial_rows:
+            lines.append(
+                "**Partial-Subset Diagnostics (Excluded from Full-Denominator Geomean Summary — See Section 4 Per-Case Tables)**"
+            )
+            lines.append("")
+            lines.append("| Participant | Role | Covered Cases | Gordon Faster | Tie | Uncertain | Peer Faster | Note |")
+            lines.append("|---|---|---|---:|---:|---:|---:|---|")
+            for role_key, r in partial_rows:
+                cnames = ", ".join(r.get("common_case_names") or []) or "—"
+                lines.append(
+                    f"| `{_md_esc(r['display_name'])}` | `{role_key}` | "
+                    f"{r['common_cases']}/{r['total_rankable']} (`{_md_esc(cnames)}`) | "
+                    f"{r['gordon_native_faster']} | {r['ties']} | {r.get('uncertain_noise', 0)} | "
+                    f"{r['peer_faster']} | Subset geomean omitted (different denominator) |"
                 )
             lines.append("")
 
@@ -250,7 +298,7 @@ def render_markdown(report: dict[str, Any]) -> str:
                 continue
             lines.append(f"### `{sid}` Backends")
             lines.append("")
-            lines.append("| Case | Kind | `native` (ms) | `llvm` (ms) | LLVM vs native | `c` (ms) | C vs native | Native RSS (MiB) | Native Tag |")
+            lines.append("| Case | Kind | `native` (ms) | `llvm` (ms) | LLVM vs native | `c` (ms) | C vs native | Native Med Peak RSS (MiB) | Native Tag |")
             lines.append("|---|---|---:|---:|---|---:|---|---:|---|")
             for row in brows:
                 bm = row["backends"]
@@ -378,16 +426,34 @@ def _render_case_entries(lines: list[str], g: dict[str, Any], pol: dict[str, Any
     else:
         show_rank = bool(pol.get("allow_unified_ranking")) and not bool(g.get("startup_dominated_unranked"))
         show_vs = not bool(pol.get("absolute_only"))
-        _emit_entry_table(lines, g["entries"], show_rank=show_rank, show_vs=show_vs)
+        has_noisy_primary = show_rank and any(
+            (e.get("rank") or {}).get("uncertain_noise")
+            for e in g["entries"]
+            if e["participant"]["role"] == "primary"
+        )
+        if has_noisy_primary:
+            lines.append(
+                "_**High-Noise Uncertainty:** One or more primary entries exhibit high-noise overlap; "
+                "automated order is shown only as traceable observation (`obs (auto: ...)`) and is **not** a stable ranking verdict._"
+            )
+            lines.append("")
+        _emit_entry_table(lines, g["entries"], show_rank=show_rank, show_vs=show_vs, noisy_group=has_noisy_primary)
 
 
-def _emit_entry_table(lines: list[str], entries: list[dict[str, Any]], *, show_rank: bool, show_vs: bool) -> None:
+def _emit_entry_table(
+    lines: list[str],
+    entries: list[dict[str, Any]],
+    *,
+    show_rank: bool,
+    show_vs: bool,
+    noisy_group: bool = False,
+) -> None:
     hdr = ["Participant", "Role"]
     sep = ["---", "---"]
     if show_rank:
-        hdr.append("Rank")
+        hdr.append("Rank" if not noisy_group else "Order (Obs)")
         sep.append("---")
-    hdr.extend(["Median (ms)", "IQR (ms / %)", "Min–Max (ms)", "RSS (MiB)", "MinFlt"])
+    hdr.extend(["Median (ms)", "IQR (ms / %)", "Min–Max (ms)", "Med Peak RSS (MiB)", "Med MinFlt"])
     sep.extend(["---:", "---:", "---:", "---:", "---:"])
     if show_vs:
         hdr.append("vs `gordon-native`")
@@ -413,7 +479,8 @@ def _emit_entry_table(lines: list[str], entries: list[dict[str, Any]], *, show_r
         row = [f"`{_md_esc(p['display_name'])}`", f"`{p['role']}`"]
         if show_rank:
             if e.get("rank"):
-                rk = f"**{e['rank']['rank_label']}**"
+                lbl = e["rank"]["rank_label"]
+                rk = f"obs (auto: {lbl})" if noisy_group else f"**{lbl}**"
             elif e.get("exclude_from_ranking"):
                 rk = "**UNRANKED**"
             elif not valid:

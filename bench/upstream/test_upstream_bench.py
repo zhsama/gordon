@@ -17,7 +17,7 @@ PKG_DIR = Path(__file__).resolve().parent
 if str(PKG_DIR) not in sys.path:
     sys.path.insert(0, str(PKG_DIR))
 
-from upstream_bench.aggregate import build_section_summaries, finalize_group_comparisons
+from upstream_bench.aggregate import _same_work_comparable, build_section_summaries, finalize_group_comparisons
 from upstream_bench.cli import main as cli_main
 from upstream_bench.disclosures import get_case_policy, lookup_disclosure
 from upstream_bench.host_probe import ensure_exec_probe, run_once
@@ -125,6 +125,42 @@ class DisclosuresAndTrackTests(unittest.TestCase):
         self.assertEqual(lookup_disclosure("threeway", "collatz", "ichor-v0.1.0-llvm").work_class, "standard")
         self.assertIn("10STEP", lookup_disclosure("threeway", "tail_lcg", "blood").short_tag)
         self.assertIn("10STEP", lookup_disclosure("threeway", "tail_lcg", "blood:overflow_wrap").short_tag)
+        self.assertEqual(lookup_disclosure("threeway", "tail_lcg", "ichor-v0.1.0-llvm:no_alg_opt").work_class, "representation_optimized")
+        self.assertEqual(lookup_disclosure("threeway", "tail_lcg", "ichor-v0.1.0-llvm:no_alg_opt").short_tag, "TAILREC_16STEP_COALESCE")
+        self.assertEqual(lookup_disclosure("threeway", "sort", "grace").short_tag, "STD:msb_radix_sort")
+        self.assertEqual(lookup_disclosure("threeway", "sort", "grace-0.2.17").short_tag, "STD:msd_lsd_radix")
+        self.assertEqual(lookup_disclosure("threeway", "sort", "blood").short_tag, "STD:msd_radix_sort")
+        self.assertEqual(lookup_disclosure("threeway", "crc32c", "blood").short_tag, "SW:STD_CRC32C_4WAY_SB8")
+        self.assertEqual(lookup_disclosure("threeway", "crc32c", "grace").short_tag, "HW:VPCLMUL_OR_SSE42")
+        self.assertEqual(lookup_disclosure("threeway", "crc32c", "ichor").short_tag, "HW:VPCLMUL_OR_SSE42")
+        self.assertIn("optional AVX-512 VPCLMULQDQ", lookup_disclosure("threeway", "crc32c", "grace").summary)
+        self.assertEqual(lookup_disclosure("threeway", "base64", "grace").short_tag, "HW:SIMD_VBMI_OR_AVX2")
+        self.assertEqual(lookup_disclosure("threeway", "base64", "ichor").short_tag, "HW:SIMD_VBMI_OR_AVX2")
+        self.assertEqual(lookup_disclosure("threeway", "base64", "grace-0.2.17").short_tag, "HW:AVX2_SIMD_BASE64")
+        # Version-neutral Clang disclosures (no hardcoded host Debian clang 19.1.7)
+        for c_case, c_pid, exp_tag in (
+            ("nbody", "clang", "CLANG_O3_V3_FMA"),
+            ("nbody", "clang:nofma", "CLANG_O3_V3_0FMA"),
+            ("spectral-norm", "clang", "CLANG_O3_V3_FMA"),
+            ("spectral-norm", "clang:nofma", "CLANG_O3_V3_0FMA"),
+            ("mandelbrot", "clang", "CLANG_O3_V3_0FMA"),
+        ):
+            cd = lookup_disclosure("blood-clbg", c_case, c_pid)
+            self.assertEqual(cd.short_tag, exp_tag)
+            self.assertNotIn("19.1.7", cd.summary)
+            self.assertNotIn("Debian clang", cd.summary)
+            self.assertIn("compiler_version", cd.summary)
+        self.assertEqual(lookup_disclosure("threeway", "mapint", "gordon-native").short_tag, "STD:IntMap(cap=1M,fixed)")
+        self.assertEqual(lookup_disclosure("threeway", "mapint", "grace").short_tag, "STD:SwissTable(cap=1M)")
+        self.assertEqual(lookup_disclosure("threeway", "mapint", "blood").short_tag, "STD:Map(cap=1M)")
+        self.assertIn("1,000,000", get_case_policy("threeway", "mapint").policy_note)
+        self.assertNotIn("N=16", get_case_policy("blood-clbg", "binary-trees-arena").policy_note)
+        self.assertEqual(lookup_disclosure("blood-clbg", "binary-trees-arena", "gordon-native").short_tag, "FLAT_ARENA_8B")
+        self.assertEqual(lookup_disclosure("blood-clbg", "binary-trees-arena", "gordon-llvm").short_tag, "FLAT_ARENA_8B")
+        self.assertEqual(lookup_disclosure("threeway", "tail_lcg", "blood").work_class, "representation_optimized")
+        self.assertEqual(lookup_disclosure("threeway", "tail_lcg", "blood:overflow_wrap").work_class, "representation_optimized")
+        # Coalesced blood/blood:overflow_wrap tail_lcg must never compare as same-work even >10ms!
+        self.assertFalse(_same_work_comparable({"work_class": "representation_optimized", "flags": []}, {"work_class": "standard", "flags": []}))
         self.assertTrue(get_case_policy("threeway", "sort").allow_unified_ranking)
         self.assertTrue(get_case_policy("threeway", "mapint").allow_unified_ranking)
         for obs_case in ("heap", "churn", "json", "json_strict", "crc32c", "sha256", "base64"):
@@ -230,6 +266,7 @@ class AggregateEdgeCaseTests(unittest.TestCase):
             "work_note": "",
             "exclude_from_ranking": exclude,
             "unranked_reason": "region reclaim" if exclude else None,
+            "raw_wall_ns": [ns, ns, ns, ns, ns],
             "stats": summarize_ns([ns, ns, ns, ns, ns]),
             "median_ms": med_ms,
             "peak_rss_kib": 2048,
@@ -286,6 +323,110 @@ class AggregateEdgeCaseTests(unittest.TestCase):
         self.assertEqual(gb["llvm"]["vs_gordon_native"]["verdict"], "slower")
         self.assertAlmostEqual(gb["c"]["vs_gordon_native"]["ratio"], 1.50, places=3)
 
+        # Report summary clearly distinguishes actively ranked vs solo/unranked binary-trees!
+        g_mb = {
+            "suite": "blood-clbg", "case": "mandelbrot", "track": "clbg", "kind": "unmodified", "variant_id": "",
+            "warmups": 2, "runs": 11, "equivalence": {"oracle_sha256": "abc"},
+            "entries": [
+                self._mk_entry("gordon-native", 100.0, is_gordon=True, is_gordon_native=True, backend="native"),
+                self._mk_entry("blood", 50.0),
+            ],
+        }
+        g["warmups"] = 2
+        g["runs"] = 11
+        g["equivalence"] = {"oracle_sha256": "def"}
+        finalize_group_comparisons(g_mb, tie_rel_pct=3.0, noise_iqr_mult=2.0, high_noise_iqr_pct=5.0)
+        secs2 = build_section_summaries([g_mb, g], tie_rel_pct=3.0, noise_iqr_mult=2.0, high_noise_iqr_pct=5.0)
+        mini_rep = {
+            "mode": "formal", "is_formal": True, "machine": {}, "protocol": {},
+            "startup_overhead_probe": {}, "sections": secs2, "groups": [g_mb, g],
+        }
+        md_s = render_markdown(mini_rep)
+        ht_s = render_html(mini_rep)
+        self.assertIn("actively ranked: **1** [`mandelbrot`]; unranked/solo-primary: **1** [`binary-trees`]", md_s)
+        self.assertIn("actively ranked: 1, unranked/solo: 1", ht_s)
+        self.assertIn("Med Peak RSS (MiB)", md_s)
+        self.assertIn("Med Peak RSS (MiB)", ht_s)
+
+    def test_noisy_leaderboard_uncertain_third_not_rank1_and_partial_subset_split(self) -> None:
+        # 1) Track 2: clean sort + noisy mapint (grace 39ms clean, ichor 46ms IQR 25% -> ~2, blood 57ms -> ~3, gordon 133ms -> 4)
+        g_sort = {
+            "suite": "threeway", "case": "sort", "track": "track2_stdlib", "kind": "unmodified", "variant_id": "",
+            "warmups": 2, "runs": 11, "equivalence": {"oracle_sha256": "aaa"},
+            "entries": [
+                self._mk_entry("gordon-native", 88.0, is_gordon=True, is_gordon_native=True, backend="native"),
+                self._mk_entry("ichor", 24.0),
+                self._mk_entry("grace", 27.0),
+                self._mk_entry("blood", 38.0),
+            ],
+        }
+        ichor_noisy = self._mk_entry("ichor", 46.0)
+        ichor_noisy["raw_wall_ns"] = [35_000_000, 36_000_000, 40_000_000, 46_000_000, 50_000_000, 52_000_000, 55_000_000]
+        ichor_noisy["stats"] = summarize_ns(ichor_noisy["raw_wall_ns"])
+        g_map = {
+            "suite": "threeway", "case": "mapint", "track": "track2_stdlib", "kind": "unmodified", "variant_id": "",
+            "warmups": 2, "runs": 11, "equivalence": {"oracle_sha256": "bbb"},
+            "entries": [
+                self._mk_entry("gordon-native", 133.0, is_gordon=True, is_gordon_native=True, backend="native"),
+                self._mk_entry("grace", 39.0),
+                ichor_noisy,
+                self._mk_entry("blood", 57.0),
+            ],
+        }
+        for g in (g_sort, g_map):
+            finalize_group_comparisons(g, tie_rel_pct=3.0, noise_iqr_mult=2.0, high_noise_iqr_pct=5.0)
+        secs_t2 = build_section_summaries([g_sort, g_map], tie_rel_pct=3.0, noise_iqr_mult=2.0, high_noise_iqr_pct=5.0)
+        rep_t2 = {
+            "mode": "formal", "is_formal": True, "machine": {}, "protocol": {},
+            "startup_overhead_probe": {}, "sections": secs_t2, "groups": [g_sort, g_map],
+        }
+        md_t2 = render_markdown(rep_t2)
+        ht_t2 = render_html(rep_t2)
+        # Uncertain #3 (blood) MUST NOT appear under a '#1 (Sole/Tied/Uncertain)' column!
+        self.assertNotIn("#1 (Sole/Tied/Uncertain)", md_t2)
+        self.assertIn("| Case #1 (Sole/Tied) | Uncertain Cases |", md_t2)
+        self.assertIn("Observed Intersection Geomean (Unranked — Underlying High-Noise Uncertainty)", md_t2)
+        self.assertIn("| obs (noisy) | `blood` |", md_t2)
+        self.assertIn("| 0 / 0 | 1 |", md_t2)
+        self.assertIn("High-Noise Uncertainty:", md_t2)
+        self.assertIn("obs (auto: 1)", md_t2)
+        self.assertIn("Observed Intersection Geomean Ratio (Unranked: High-Noise Uncertainty)", ht_t2)
+        self.assertIn("<th class='num'>Case #1 (Sole/Tied)</th><th class='num'>Uncertain Cases</th>", ht_t2)
+        self.assertIn("obs (auto: ~3 (uncertain))", ht_t2)
+
+        # 2) CLBG: 4-case full denominator vs 2/4 partial-subset diagnostic (clang:nofma MUST NOT share geomean table with 4/4 clang!)
+        clbg_groups = []
+        for cname, g_ms, cl_ms, nf_ms in (
+            ("nbody", 1340.0, 230.0, 355.0),
+            ("spectral-norm", 3016.0, 316.0, 317.0),
+            ("fannkuch-redux", 290.0, 243.0, None),
+            ("mandelbrot", 3856.0, 1029.0, None),
+        ):
+            es = [
+                self._mk_entry("gordon-native", g_ms, is_gordon=True, is_gordon_native=True, backend="native"),
+                self._mk_entry("blood", cl_ms + 2.0),
+                self._mk_entry("clang", cl_ms, role="reference"),
+            ]
+            if nf_ms is not None:
+                es.append(self._mk_entry("clang:nofma", nf_ms, role="diagnostic"))
+            cg = {
+                "suite": "blood-clbg", "case": cname, "track": "clbg", "kind": "unmodified", "variant_id": "",
+                "warmups": 2, "runs": 11, "equivalence": {"oracle_sha256": "ccc"}, "entries": es,
+            }
+            finalize_group_comparisons(cg, tie_rel_pct=3.0, noise_iqr_mult=2.0, high_noise_iqr_pct=5.0)
+            clbg_groups.append(cg)
+        secs_clbg = build_section_summaries(clbg_groups, tie_rel_pct=3.0, noise_iqr_mult=2.0, high_noise_iqr_pct=5.0)
+        rep_clbg = {
+            "mode": "formal", "is_formal": True, "machine": {}, "protocol": {},
+            "startup_overhead_probe": {}, "sections": secs_clbg, "groups": clbg_groups,
+        }
+        md_clbg = render_markdown(rep_clbg)
+        # Full 4/4 clang appears in full-denominator table; 2/4 clang:nofma split out without cross-denominator geomean ratio!
+        self.assertIn("4/4 | 0 | 0 | 0 | 4 | 0.25x", md_clbg)
+        self.assertIn("Partial-Subset Diagnostics (Excluded from Full-Denominator Geomean Summary", md_clbg)
+        self.assertIn("2/4 (`nbody, spectral-norm`)", md_clbg)
+        self.assertNotIn("0.17x", md_clbg)
+
 
 class RunnerAndRecomputeTests(unittest.TestCase):
     def test_formal_guards_c_probe_enforcement_and_portable_equivalence(self) -> None:
@@ -331,8 +472,47 @@ class RunnerAndRecomputeTests(unittest.TestCase):
             self.assertEqual(ih.work_class, "standard")
             self.assertEqual(ih.participant.role, "historical")
 
-            # CLI validate with single --cases accepting two manifests
-            self.assertEqual(cli_main(["validate", "--require-oracle", "--cases", str(p_gd), str(p_up)]), 0)
+            # Curated disclosures.py work_class must take precedence over generic flag inference (blood:overflow_wrap on tail_lcg)
+            # AND duplicate entries in manifests must be cleanly rejected!
+            tl_wrap = {
+                "suite": "threeway", "case": "tail_lcg", "language": "blood", "variant": "overflow_wrap",
+                "argv": [str(exe)], "cwd": str(base), "env": {}, "stdin": None,
+                "source": str(exe), "revision": "ea998302", "flags": "blood build --release --overflow=wrap",
+                "expected_stdout": "131434424\n",
+            }
+            p_tl = base / "tl.json"
+            p_tl.write_text(json.dumps([tl_wrap]))
+            v_tl = load_and_validate([p_tl], check_files=True, require_oracle=True)
+            self.assertTrue(v_tl.ok, v_tl.errors)
+            self.assertEqual(v_tl.entries[0].work_class, "representation_optimized")
+            self.assertEqual(v_tl.entries[0].work_tag, "ITER+10STEP_COALESCE")
+
+            p_dup = base / "dup.json"
+            p_dup.write_text(json.dumps([entry_gordon, entry_gordon]))
+            v_dup = load_and_validate([p_dup], check_files=True, require_oracle=True)
+            self.assertFalse(v_dup.ok)
+            self.assertTrue(any("duplicate" in err.lower() for err in v_dup.errors))
+
+            # CLI validate & run with BOTH single --cases A B AND repeated --cases A --cases B!
+            v_single = base / "v_single.json"
+            v_repeat = base / "v_repeat.json"
+            self.assertEqual(cli_main(["validate", "--require-oracle", "--cases", str(p_gd), str(p_up), "--json-out", str(v_single)]), 0)
+            self.assertEqual(cli_main(["validate", "--require-oracle", "--cases", str(p_gd), "--cases", str(p_up), "--json-out", str(v_repeat)]), 0)
+            self.assertEqual(json.loads(v_single.read_text())["entries"], 3)
+            self.assertEqual(json.loads(v_repeat.read_text())["entries"], 3)
+
+            # Real smoke run with repeated --cases A --cases B must execute ALL 3 participants (never drop p_gd!)
+            rep_out = base / "repeat_run"
+            self.assertEqual(
+                cli_main([
+                    "run", "--mode", "smoke", "--warmups", "1", "--runs", "2", "--startup-probe-runs", "2",
+                    "--cases", str(p_gd), "--cases", str(p_up), "--output-dir", str(rep_out),
+                ]),
+                0,
+            )
+            rep_data = json.loads((rep_out / "results.json").read_text(encoding="utf-8"))
+            ran_pids = {e["participant"]["participant_id"] for g in rep_data["groups"] for e in g["entries"]}
+            self.assertEqual(ran_pids, {"gordon-native", "blood", "ichor-v0.1.0-llvm"})
 
             no_oracle = dict(entry_gordon, expected_stdout=None)
             fn = base / "no_oracle.json"
@@ -449,6 +629,236 @@ class RunnerAndRecomputeTests(unittest.TestCase):
             bad_md = out_dir / "bad.md"
             bad_md.write_text(md + "\nTAMPERED\n", encoding="utf-8")
             self.assertEqual(cli_main(["verify-results", "--input", str(res_p), "--md", str(bad_md)]), 1)
+
+            # Strict historical verify-results vs errata display report separation!
+            hist = copy.deepcopy(rep)
+            hist["runner_sha256"]["disclosures.py"] = "0" * 64
+            hist["groups"][0]["entries"][2]["work_tag"] = "STD:block_pdqsort"
+            hist["groups"][0]["entries"][2]["work_note"] = "Stale old label."
+            hist_p = out_dir / "historical_run1.json"
+            hist_bytes = (json.dumps(hist, indent=2) + "\n").encode("utf-8")
+            hist_p.write_bytes(hist_bytes)
+            # Raw-sample verify passes (0 numeric/rank diffs), while --require-runner-match catches hash mismatch!
+            self.assertEqual(cli_main(["verify-results", "--input", str(hist_p)]), 0)
+            self.assertEqual(cli_main(["verify-results", "--input", str(hist_p), "--require-runner-match"]), 1)
+            # Default report refreshes errata labels for display without touching historical_run1.json on disk!
+            err_md = out_dir / "errata.md"
+            err_ht = out_dir / "errata.html"
+            self.assertEqual(cli_main(["report", "--input", str(hist_p), "--md", str(err_md), "--html", str(err_ht)]), 0)
+            self.assertEqual(hist_p.read_bytes(), hist_bytes)
+            self.assertIn("STD:msb_radix_sort", err_md.read_text(encoding="utf-8"))
+            self.assertIn("Errata Display Note", err_md.read_text(encoding="utf-8"))
+            self.assertIn("Errata Display Note", err_ht.read_text(encoding="utf-8"))
+            # Symmetric verify-results contract: errata render verified ONLY with --refresh-disclosures!
+            self.assertEqual(cli_main(["verify-results", "--input", str(hist_p), "--md", str(err_md), "--html", str(err_ht)]), 1)
+            self.assertEqual(
+                cli_main(["verify-results", "--input", str(hist_p), "--refresh-disclosures", "--md", str(err_md), "--html", str(err_ht)]),
+                0,
+            )
+            # --preserve-stored-labels preserves historical labels without errata banner and verifies cleanly without --refresh-disclosures
+            pres_md = out_dir / "preserved.md"
+            pres_ht = out_dir / "preserved.html"
+            self.assertEqual(
+                cli_main(["report", "--input", str(hist_p), "--preserve-stored-labels", "--md", str(pres_md), "--html", str(pres_ht)]),
+                0,
+            )
+            self.assertIn("STD:block_pdqsort", pres_md.read_text(encoding="utf-8"))
+            self.assertNotIn("Errata Display Note", pres_md.read_text(encoding="utf-8"))
+            self.assertEqual(cli_main(["verify-results", "--input", str(hist_p), "--md", str(pres_md), "--html", str(pres_ht)]), 0)
+            self.assertEqual(
+                cli_main(["verify-results", "--input", str(hist_p), "--refresh-disclosures", "--md", str(pres_md), "--html", str(pres_ht)]),
+                1,
+            )
+
+    def test_fresh_tail_lcg_no_false_errata_and_historical_json_out_self_consistent(self) -> None:
+        """End-to-end regression for Blocker-1, Blocker-2, and manifest detail preservation."""
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            out_dir, iso_h, iso_t = base / "out", base / "h", base / "t"
+            iso_h.mkdir()
+            iso_t.mkdir()
+
+            s_30 = _make_script(base / "s30", f"#!{sys.executable}\nimport time; time.sleep(0.030); print('1042931114')\n")
+            s_15 = _make_script(base / "s15", f"#!{sys.executable}\nimport time; time.sleep(0.015); print('1042931114')\n")
+            s_20 = _make_script(base / "s20", f"#!{sys.executable}\nimport time; time.sleep(0.020); print('ok')\n")
+
+            detailed_ur = (
+                "REGION_BULK_RECLAIM_VS_PER_NODE_FREE: Gordon performs 2^(d+1)-1 per-node enum allocations "
+                "per tree but reclaims temporary trees via O(1) region reset."
+            )
+            custom_collatz_note = "Default --release opt_parity_shift_loop collapses trailing /2 runs via tzcnt+shrx."
+            accurate_v010_note = "Disables try_cg_affine_tailrec O(log N) rewrite, but Clang/LLVM -O3 coalesces 16 affine LCG steps/iter (3.125M iters)."
+
+            # 1) Fresh manifest with BOTH prepare.py-fixed entries AND a stale manifest entry override check.
+            cases = [
+                {
+                    "suite": "threeway", "case": "tail_lcg", "language": "gordon-native",
+                    "argv": [str(s_30)], "cwd": str(base), "env": {}, "stdin": None,
+                    "source": str(s_30), "revision": "r1", "flags": "f", "expected_stdout": "1042931114\n",
+                },
+                {
+                    "suite": "threeway", "case": "tail_lcg", "language": "blood",
+                    "argv": [str(s_15)], "cwd": str(base), "env": {}, "stdin": None,
+                    "source": str(s_15), "revision": "r1", "flags": "blood --release", "expected_stdout": "1042931114\n",
+                },
+                {
+                    "suite": "threeway", "case": "tail_lcg", "language": "blood",
+                    "role": "diagnostic", "variant": "overflow_wrap", "is_primary": False,
+                    "argv": [str(s_15)], "cwd": str(base), "env": {}, "stdin": None,
+                    "source": str(s_15), "revision": "r1", "flags": "blood --release wrap", "expected_stdout": "1042931114\n",
+                },
+                {
+                    "suite": "threeway", "case": "tail_lcg", "language": "ichor-v0.1.0-llvm",
+                    "role": "diagnostic", "variant": "no_alg_opt", "is_primary": False,
+                    "work_class": "representation_optimized", "work_note": accurate_v010_note,
+                    "argv": [str(s_15)], "cwd": str(base), "env": {}, "stdin": None,
+                    "source": str(s_15), "revision": "r1", "flags": "build --release --no-alg-opt", "expected_stdout": "1042931114\n",
+                },
+                {
+                    "suite": "threeway", "case": "collatz", "language": "grace",
+                    "work_class": "compiler_rewritten", "work_note": custom_collatz_note,
+                    "argv": [str(s_20)], "cwd": str(base), "env": {}, "stdin": None,
+                    "source": str(s_20), "revision": "r1", "flags": "grace build --release", "expected_stdout": "ok\n",
+                },
+                {
+                    "suite": "blood-clbg", "case": "binary-trees", "language": "gordon-native",
+                    "work_class": "allocator_model_mismatch", "exclude_from_ranking": True,
+                    "unranked_reason": detailed_ur,
+                    "argv": [str(s_20)], "cwd": str(base), "env": {}, "stdin": None,
+                    "source": str(s_20), "revision": "r1", "flags": "gordon", "expected_stdout": "ok\n",
+                },
+            ]
+            mp = base / "cases.json"
+            mp.write_text(json.dumps(cases), encoding="utf-8")
+
+            # Also verify schema.py overrides stale explicit work_class + stale work_note from older manifests!
+            stale_cases = copy.deepcopy(cases)
+            stale_cases[3]["work_class"] = "same_actual_work"
+            stale_cases[3]["work_note"] = "Disables try_cg_affine_tailrec O(log N) rewrite; executes 50M tail calls."
+            stale_mp = base / "stale_cases.json"
+            stale_mp.write_text(json.dumps(stale_cases), encoding="utf-8")
+            stale_val = load_and_validate([stale_mp], check_files=True, require_oracle=True)
+            self.assertTrue(stale_val.ok, stale_val.errors)
+            stale_v010 = next(e for e in stale_val.entries if e.participant.participant_id == "ichor-v0.1.0-llvm:no_alg_opt")
+            self.assertEqual(stale_v010.work_class, "representation_optimized")
+            self.assertNotIn("executes 50M tail calls", stale_v010.work_note or "")
+            self.assertIn("16 affine LCG steps", stale_v010.work_note or "")
+
+            val = load_and_validate([mp], check_files=True, require_oracle=True)
+            self.assertTrue(val.ok, val.errors)
+            san = PathSanitizer(isolated_home=iso_h, isolated_tmp=iso_t, extra_replacements=[(str(base), "<td_root>")])
+            rep = execute_suite(
+                val.entries, out_dir,
+                RunConfig(mode="smoke", warmups=1, runs=3, startup_probe_runs=3, isolated_home=iso_h, isolated_tmp=iso_t),
+                san,
+            )
+
+            tl_group = next(g for g in rep["groups"] if g["case"] == "tail_lcg")
+            tl_entries = {e["participant"]["participant_id"]: e for e in tl_group["entries"]}
+            for pid in ("blood", "blood:overflow_wrap", "ichor-v0.1.0-llvm:no_alg_opt"):
+                self.assertEqual(tl_entries[pid]["work_class"], "representation_optimized")
+                self.assertIn("WORK:REPRESENTATION_OPTIMIZED", tl_entries[pid]["flags"])
+                self.assertNotIn("WORK:SAME_ACTUAL_WORK", tl_entries[pid]["flags"])
+                self.assertEqual(tl_entries[pid]["vs_gordon_native"]["verdict"], "suppressed_work_differs")
+
+            # Immediate `report` on freshly collected JSON must trigger ZERO errata refreshes and preserve manifest notes!
+            fresh_json = out_dir / "fresh_results.json"
+            fresh_json.write_text(json.dumps(rep, indent=2) + "\n", encoding="utf-8")
+            fresh_md = out_dir / "fresh.md"
+            fresh_ht = out_dir / "fresh.html"
+            fresh_out_json = out_dir / "fresh_out.json"
+            self.assertEqual(
+                cli_main([
+                    "report", "--input", str(fresh_json),
+                    "--json-out", str(fresh_out_json), "--md", str(fresh_md), "--html", str(fresh_ht),
+                ]),
+                0,
+            )
+            fresh_recomp = json.loads(fresh_out_json.read_text(encoding="utf-8"))
+            self.assertNotIn("errata_display", fresh_recomp)
+            self.assertNotIn("Errata Display Note", fresh_md.read_text(encoding="utf-8"))
+            self.assertNotIn("Errata Display Note", fresh_ht.read_text(encoding="utf-8"))
+            bt_g = next(g for g in fresh_recomp["groups"] if g["case"] == "binary-trees")
+            self.assertEqual(bt_g["entries"][0]["unranked_reason"], detailed_ur)
+            col_g = next(g for g in fresh_recomp["groups"] if g["case"] == "collatz")
+            self.assertEqual(col_g["entries"][0]["work_note"], custom_collatz_note)
+            self.assertEqual(
+                cli_main(["verify-results", "--input", str(fresh_json), "--md", str(fresh_md), "--html", str(fresh_ht), "--require-runner-match"]),
+                0,
+            )
+            self.assertEqual(
+                cli_main(["verify-results", "--input", str(fresh_json), "--refresh-disclosures", "--md", str(fresh_md), "--html", str(fresh_ht), "--require-runner-match"]),
+                0,
+            )
+
+            # 2) Simulated historical >10 ms JSON with stale same_actual_work + stale faster verdict!
+            hist = copy.deepcopy(rep)
+            hist["runner_sha256"]["disclosures.py"] = "0" * 64
+            h_tl = next(g for g in hist["groups"] if g["case"] == "tail_lcg")
+            for e in h_tl["entries"]:
+                pid = e["participant"]["participant_id"]
+                if pid in ("blood:overflow_wrap", "ichor-v0.1.0-llvm:no_alg_opt"):
+                    e["work_class"] = "same_actual_work"
+                    e["flags"] = [("WORK:SAME_ACTUAL_WORK" if f.startswith("WORK:") else f) for f in e["flags"]]
+                    if pid == "ichor-v0.1.0-llvm:no_alg_opt":
+                        e["work_tag"] = "TAILREC_50M_STEPS"
+                        e["work_note"] = "Ichor v0.1.0 --no-alg-opt diagnostic: literal 50,000,000 tail-call LCG steps."
+                elif pid == "blood":
+                    e["work_class"] = "algo_discrepancy"
+                    e["flags"] = [("WORK:ALGO_DISCREPANCY" if f.startswith("WORK:") else f) for f in e["flags"]]
+            # Recompute historical group comparisons & sections so `hist` is a valid historical measurement JSON
+            finalize_group_comparisons(h_tl, tie_rel_pct=3.0, noise_iqr_mult=2.0, high_noise_iqr_pct=5.0)
+            hist["sections"] = build_section_summaries(hist["groups"], tie_rel_pct=3.0, noise_iqr_mult=2.0, high_noise_iqr_pct=5.0)
+            h_tl_map = {e["participant"]["participant_id"]: e for e in h_tl["entries"]}
+            for pid in ("blood", "blood:overflow_wrap", "ichor-v0.1.0-llvm:no_alg_opt"):
+                self.assertEqual(h_tl_map[pid]["vs_gordon_native"]["verdict"], "faster")
+
+            hist_p = out_dir / "hist_gt10ms.json"
+            hist_bytes = (json.dumps(hist, indent=2) + "\n").encode("utf-8")
+            hist_p.write_bytes(hist_bytes)
+            # Raw historical audit passes strictly before refresh
+            self.assertEqual(cli_main(["verify-results", "--input", str(hist_p)]), 0)
+
+            # Contradictory work_class vs WORK:* flag must fail verify-results
+            bad_flag = copy.deepcopy(hist)
+            bad_flag["groups"][0]["entries"][2]["work_class"] = "representation_optimized"
+            bad_flag_p = out_dir / "bad_flag.json"
+            bad_flag_p.write_text(json.dumps(bad_flag, indent=2) + "\n", encoding="utf-8")
+            self.assertEqual(cli_main(["verify-results", "--input", str(bad_flag_p)]), 1)
+
+            # Refresh via default `report --json-out`: must sync flags, recompute verdicts, preserve detailed notes, and pass verify-results!
+            ref_json = out_dir / "refreshed.json"
+            ref_md = out_dir / "refreshed.md"
+            ref_ht = out_dir / "refreshed.html"
+            self.assertEqual(
+                cli_main(["report", "--input", str(hist_p), "--json-out", str(ref_json), "--md", str(ref_md), "--html", str(ref_ht)]),
+                0,
+            )
+            self.assertEqual(hist_p.read_bytes(), hist_bytes)
+            ref_obj = json.loads(ref_json.read_text(encoding="utf-8"))
+            self.assertEqual(ref_obj["errata_display"]["recomputed_comparisons"], 3)
+            r_tl = {e["participant"]["participant_id"]: e for e in next(g for g in ref_obj["groups"] if g["case"] == "tail_lcg")["entries"]}
+            for pid in ("blood", "blood:overflow_wrap", "ichor-v0.1.0-llvm:no_alg_opt"):
+                self.assertEqual(r_tl[pid]["work_class"], "representation_optimized")
+                self.assertIn("WORK:REPRESENTATION_OPTIMIZED", r_tl[pid]["flags"])
+                self.assertNotIn("WORK:SAME_ACTUAL_WORK", r_tl[pid]["flags"])
+                self.assertNotIn("WORK:ALGO_DISCREPANCY", r_tl[pid]["flags"])
+                self.assertEqual(r_tl[pid]["vs_gordon_native"]["verdict"], "suppressed_work_differs")
+            # Detailed manifest unranked_reason and accurate custom collatz work_note MUST survive refresh!
+            self.assertEqual(next(g for g in ref_obj["groups"] if g["case"] == "binary-trees")["entries"][0]["unranked_reason"], detailed_ur)
+            self.assertEqual(next(g for g in ref_obj["groups"] if g["case"] == "collatz")["entries"][0]["work_note"], custom_collatz_note)
+            # Self-consistency: refreshed.json verifies directly with plain verify-results AND hist_p verifies with --refresh-disclosures!
+            self.assertEqual(cli_main(["verify-results", "--input", str(ref_json), "--md", str(ref_md), "--html", str(ref_ht)]), 0)
+            self.assertEqual(
+                cli_main(["verify-results", "--input", str(hist_p), "--refresh-disclosures", "--md", str(ref_md), "--html", str(ref_ht)]),
+                0,
+            )
+            # Idempotence: re-running report on refreshed.json yields byte-identical MD/HTML
+            ref_md2 = out_dir / "refreshed2.md"
+            ref_ht2 = out_dir / "refreshed2.html"
+            self.assertEqual(cli_main(["report", "--input", str(ref_json), "--md", str(ref_md2), "--html", str(ref_ht2)]), 0)
+            self.assertEqual(ref_md2.read_text(encoding="utf-8"), ref_md.read_text(encoding="utf-8"))
+            self.assertEqual(ref_ht2.read_text(encoding="utf-8"), ref_ht.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

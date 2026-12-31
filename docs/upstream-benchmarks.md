@@ -24,7 +24,7 @@
 | `grace-0.2.17` | `threeway` | 13 | Grace `v0.2.17`（历史三方基线，LLVM + Clang），`role="historical"` |
 | `ichor` | `threeway` | 17 | Ichor `v0.20.0`（零 LLVM 原生，自报 `0.13.0`）：13 `primary` + 3 同用例诊断（`vec_sum`/`tail_lcg` `--no-alg-opt`、`sha256` `ICHOR_NO_HW_SHA2=1`）+ 独立变体 `json_strict`（`variant_id="strict"`） |
 | `ichor-0.1.0` | `threeway` | 19 | Ichor `v0.1.0`（历史 LLVM 基线）：13 `historical` + 5 同用例诊断（`--no-alg-opt`、`--arch portable`）+ 独立变体 `json_strict` |
-| `blood-clbg` | `blood-clbg` | 20 | Blood `0.0.26` + Clang C（`clbg-kernels`）：5 项严格 1:1（含 `blood` `primary`、`blood:thin_lto` `diagnostic`、`clang` `reference`，`nbody`/`spectral-norm` 另含 `clang:nofma`；`mandelbrot` 为 2,000,013 B 二进制 PBM P4，`expected_stdout: null`，按 `expected_stdout_sha256` + 字节数核验）+ 独立变体 `binary-trees-arena`（`variant_id="arena"`，3 条） |
+| `blood-clbg` | `blood-clbg` | 20 | Blood `0.0.26` + Clang C（`clbg-kernels`）：5 项严格 1:1（含 `blood` `primary`、`blood:thin_lto` `diagnostic`、`clang` `reference`，`nbody`/`spectral-norm` 另含仅 2 题的 `clang:nofma`；`mandelbrot` 为 2,000,013 B 二进制 PBM P4，`expected_stdout: null`，按 `expected_stdout_sha256` + 字节数核验）+ 独立变体 `binary-trees-arena`（`variant_id="arena"`，3 条） |
 | `blood-threeway` | `threeway` | 19 | Blood `0.0.26`（`egoist/grace/bench/blood`）：13 默认溢出检查 `primary` + 6 `@overflow(wrap)` 诊断变体 |
 
 ## 环境要求、缓存隔离与共享 JSON 夹具
@@ -62,7 +62,7 @@ python3 bench/upstream/prepare.py --fetch --work-dir build/upstream-work
 python3 bench/upstream/prepare.py --fetch --targets grace ichor --work-dir build/upstream-zero-llvm
 ```
 
-网络受限时，可只读传入与 `pins.json` 同提交的本地检出目录及预下载归档/二进制，不加 `--fetch` 即纯离线运行：
+网络受限时，可只读传入与 `pins.json` 同提交的本地检出目录及预下载归档/二进制，不加 `--fetch` 即纯离线运行（**校验差异**：通过 `--fetch` 或 `--blood-tar` 使用官方固定包时会同时校验 `tar_sha256` 与解压后的 `bin_sha256`；显式传入 `--blood-bin` 自定义路径时为兼容本地自建二进制会跳过 `pins.json` 的 `bin_sha256` 校验，仅检查可执行权限及 `blood --version` 包含 `0.0.26`，而 `--grace-bin`/`--grace-0217-bin` 始终校验 `bin_sha256`。严格复现官方发行包建议优先使用 `--fetch` 或 `--blood-tar`，或预先对照 `pins.json` 核对自定义 `blood` 的 SHA-256）：
 
 ```sh
 python3 bench/upstream/prepare.py \
@@ -72,7 +72,7 @@ python3 bench/upstream/prepare.py \
   --blood-benchmarks-src /path/to/blood-benchmarks-src \
   --grace-bin /path/to/grace-v0.5.2/grace \
   --grace-0217-bin /path/to/grace-v0.2.17/grace \
-  --blood-bin /path/to/blood-0.0.26/blood \
+  --blood-tar /path/to/blood-0.0.26-linux-x86_64.tar.gz \
   --clang /path/to/clang \
   --clang-libdir /path/to/llvm-libdir
 ```
@@ -86,9 +86,9 @@ PYTHONPATH=bench/upstream python3 -B -m unittest discover -s bench/upstream -p '
 (cd build/upstream-work && sha256sum -c SHA256SUMS.txt)
 ```
 
-### 4. 单核计时框架与正式实测复算（`upstream_bench`）
+### 4. 单核计时框架、勘误渲染与严格历史核验（`upstream_bench`）
 
-`gordon.py` 与 `prepare.py` 均输出符合 `upstream-bench-v2` 契约的顶层 JSON 数组 `cases.json`。[bench/upstream/upstream_bench/](../bench/upstream/upstream_bench) 保留正式测量时的冻结 14 文件（SHA-256 与两份正式 JSON 中的 `runner_sha256` 逐字节一致）；调用时务必将全部清单路径写在**同一个 `--cases` 之后**（勿重复 `--cases`）：
+`gordon.py` 与 `prepare.py` 均输出符合 `upstream-bench-v2` 契约的顶层 JSON 数组 `cases.json`。当前 [bench/upstream/upstream_bench/](../bench/upstream/upstream_bench) 为冻结测量基线之上的独立勘误版，`validate` / `run` 同时支持单次 `--cases A B` 与重复 `--cases A --cases B`：
 
 ```sh
 # 校验清单
@@ -103,18 +103,55 @@ taskset -c 2 env PYTHONPATH=bench/upstream python3 -B -m upstream_bench.cli run 
   --cases build/upstream-gordon/cases.json build/upstream-work/cases.json \
   --output-dir build/upstream-formal
 
-# 原样复核两份入库正式 JSON
+# 严格复算历史入库 JSON（不修改标签与输入文件；对历史 JSON 报告 runner 状态 HISTORICAL）
 PYTHONPATH=bench/upstream python3 -B -m upstream_bench.cli verify-results \
   --input bench/upstream/results/linux-x86_64-run1.json
 PYTHONPATH=bench/upstream python3 -B -m upstream_bench.cli verify-results \
   --input bench/upstream/results/linux-x86_64-run2.json
+
+# 默认勘误渲染并往返验算（刷新历史过期披露并标注 Errata Display Note，原 JSON 不变）：
+PYTHONPATH=bench/upstream python3 -B -m upstream_bench.cli report \
+  --input bench/upstream/results/linux-x86_64-run1.json \
+  --md build/upstream-run1.md --html build/upstream-run1.html
+PYTHONPATH=bench/upstream python3 -B -m upstream_bench.cli verify-results \
+  --input bench/upstream/results/linux-x86_64-run1.json \
+  --refresh-disclosures \
+  --md build/upstream-run1.md --html build/upstream-run1.html
 ```
 
-基于固定发布版本 `ab93eb575c17ef71e49ec61e574446e1b004803d` 的两轮独立正式实测原始样本与勘误后报告已归档于 [linux-x86_64-run1.json](../bench/upstream/results/linux-x86_64-run1.json)、[linux-x86_64-run2.json](../bench/upstream/results/linux-x86_64-run2.json) 与 [docs/upstream-results.md](upstream-results.md)。
+- **更正版 CLI 报告验算与 `runner_sha256` 开关（均仅适用于更正版，勿用于冻结提交）**：
+  - 默认 `report` 产出的 `--md`/`--html` 使用 `verify-results --input <原始.json> --refresh-disclosures --md ... --html ...` 验算；若渲染时传入 `--preserve-stored-labels`，校验时不加 `--refresh-disclosures`；若同时通过 `--json-out <更正.json>` 导出更正 JSON，可直接对该导出文件运行 `verify-results --input <更正.json> --md ... --html ...`。
+  - `verify-results --require-runner-match` 强制要求磁盘 14 个 runner 文件与 JSON 内置 `runner_sha256` 逐字节一致——适用于校验**本更正版自身新跑出的结果**；在勘误树上对历史 `run1`/`run2` 传入该开关会如实报告 `HISTORICAL` 并返回非零退出码。
+- **冻结测量提交原样复验**：首次引入两份原始 JSON 的冻结提交为 `882b079255aae34ce808f79d8be5326fa48fb817`（亦可由 `git log --diff-filter=A --format=%H -n 1 -- bench/upstream/results/linux-x86_64-run1.json` 定位，**切勿使用 `HEAD~1`**）。该提交中的冻结版 CLI `v0.2.0` **尚无 `--require-runner-match` 与 `--refresh-disclosures` 开关**，请通过 `git archive` 导出到临时目录，直接执行冻结版 `verify-results` 并独立核对全部 14 项 `runner_sha256`：
+
+```sh
+MEAS_COMMIT=882b079255aae34ce808f79d8be5326fa48fb817
+git diff --exit-code "$MEAS_COMMIT" HEAD -- \
+  bench/upstream/results/linux-x86_64-run1.json bench/upstream/results/linux-x86_64-run2.json
+TMP_VERIFY=$(mktemp -d)
+git archive "$MEAS_COMMIT" bench/upstream | tar -x -C "$TMP_VERIFY"
+for f in linux-x86_64-run1.json linux-x86_64-run2.json; do
+  PYTHONPATH="$TMP_VERIFY/bench/upstream" python3 -B -m upstream_bench.cli verify-results \
+    --input "$TMP_VERIFY/bench/upstream/results/$f"
+done
+python3 -B - "$TMP_VERIFY/bench/upstream" <<'PY'
+import hashlib, json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+for name in ("linux-x86_64-run1.json", "linux-x86_64-run2.json"):
+    stored = json.loads((root / "results" / name).read_text(encoding="utf-8"))["runner_sha256"]
+    for rel, exp in sorted(stored.items()):
+        got = hashlib.sha256((root / "upstream_bench" / rel).read_bytes()).hexdigest()
+        assert got == exp, f"{name}: {rel} mismatch"
+    print(f"{name}: runner_sha256 MATCH ({len(stored)}/{len(stored)})")
+PY
+rm -rf "$TMP_VERIFY"
+```
+
+基于固定发布版本 `ab93eb575c17ef71e49ec61e574446e1b004803d` 的两轮独立正式实测原始样本归档于 [linux-x86_64-run1.json](../bench/upstream/results/linux-x86_64-run1.json) 与 [linux-x86_64-run2.json](../bench/upstream/results/linux-x86_64-run2.json)（原始自动标签、启发式名次及脱敏相对占位符 `<repo>/build/...` 与历史参考 SHA 均作为未修改历史基线保留，不含任何私密信息），完整解读见 [docs/upstream-results.md](upstream-results.md)。
 
 ## 公平性披露与不可直接复现边界
 
-阅读或汇总由计时工具生成的报告时，须严格分轨（Track 1、Track 2 与 CLBG 互不合并跨轨几何均值；`< 10 ms` 折叠用例不作吞吐倍数；变体 `json_strict` / `binary-trees-arena` / `threeway-control` 独立呈现），并留意以下源码/反汇编核实的差异（若与冻结 JSON 自动标签不一致，以本节及 [docs/upstream-results.md](upstream-results.md) 第四节核验勘误为准）：
+阅读或汇总由计时工具生成的报告时，须严格分轨（Track 1、Track 2 与 CLBG 互不合并跨轨几何均值；`< 10 ms` 折叠用例不作吞吐倍数；变体 `json_strict` / `binary-trees-arena` / `threeway-control` 独立呈现；报告中的 RSS 指标 `peak_rss_kib`/`peak_rss_mib` 为 **11 轮单次进程峰值 RSS（`ru_maxrss`）的中位数**，而非 11 轮最大值），并留意以下核实差异（若与两份历史 JSON 的自动标签、启发式并列/不确定标记或早期自动渲染报告不一致，以本节及 [docs/upstream-results.md](upstream-results.md) 第四节为准）：
 
 1. **Track 1 编译器改写与工作量差异**：
    - **Grace `v0.5.2`** 在默认 `--release` 下对全部 5 项均做改写且无 `--no-alg-opt` 开关：`collatz`（合并连续偶步）、`vec_sum`（500 轮折叠为 1×500 + 8 MB 预分配）、`sieve_50m`（256 KiB L2 分块筛）、`quicksort_2m`（分块无分支分区）、`tail_lcg`（50M 步折叠为 $O(\log N)$ 矩阵快速幂）。`grace-0.2.17` 亦折叠 `vec_sum` 与 `tail_lcg`，其余 3 项为标量/未分块。
@@ -122,12 +159,13 @@ PYTHONPATH=bench/upstream python3 -B -m upstream_bench.cli verify-results \
    - **Blood `0.0.26`** 的 `tail_lcg` 为迭代循环（非自尾递归），默认溢出检查与 `@overflow(wrap)` 均经 LLVM `-O3` 做多步循环合并；`vec_sum` 与 `sieve_50m` 的默认溢出检查会阻断 LLVM 向量化（`@overflow(wrap)` 可解除）。
    - **Gordon**：`gordon-native` 对 `sieve_50m`（~6.25 MB 位图表示，对照 50 MB 字节数组）和 `quicksort_2m`（4 字节紧凑存储 ~8 MB，对照 16 MB）做表示优化；`gordon-llvm`/`gordon-c` 对 `tail_lcg` 经 `-O2` 合并多步线性递推（仍为 $O(N)$），其余详情见 [DIFFERENCES.md](../bench/upstream/gordon/DIFFERENCES.md)。
 2. **Track 2 标准库、应用移植与运行时差异**：
-   - **`sort`（四方均为基数排序）**：在 200 万 `i64` 输入上，源码与反汇编核实四方主实现均执行 $O(N)$ 基数排序——Grace `v0.5.2`（[`std/sort.grace#L1465-L1470`](https://github.com/egoist/grace/blob/abfe919327c6edf4a094bba423ef0173ed3c487c/std/sort.grace#L1465-L1470)）、Grace `v0.2.17`、Blood `0.0.26`（[`std/slice.blood#L1104-L1108`](https://github.com/anomalyco/blood/blob/5e39bf1df33b6f948a10ad29dc8060682bf0233d/std/slice.blood#L1104-L1108)）、Ichor 与 Gordon（`std::vec_radix_sort`）。
-   - **Gordon 标准库与应用移植区分**：Gordon `sort` 与 `mapint`（定容 `IntMap`）直接调用标准库，`heap` 为本地包装层委托 `std::vec_sift_down`，`churn` 使用内建 `vec` + `arena`（每轮归还 OS，实测伴随约 977k 次次缺页，对照实测约 448–4,002 次）；而 `crc32c`、`sha256`、`base64`、`json`、`json_strict` 均为**纯 Gordon 应用移植（非内置标准库）**，不可表述为内置标准库性能。
+   - **`sort`（四方均为基数排序）**：在 200 万 `i64` 输入上，源码与反汇编核实四方主实现（及两历史版）均执行 $O(N)$ 整数基数排序——Grace `v0.5.2`（[`std/sort.grace#L1465-L1470`](https://github.com/egoist/grace/blob/abfe919327c6edf4a094bba423ef0173ed3c487c/std/sort.grace#L1465-L1470)）、Grace `v0.2.17`、Blood `0.0.26`（[`std/slice.blood#L1104-L1108`](https://github.com/anomalyco/blood/blob/5e39bf1df33b6f948a10ad29dc8060682bf0233d/std/slice.blood#L1104-L1108)）、Ichor 与 Gordon（`std::vec_radix_sort`）。
+   - **`mapint`（四方均请求初始容量 `1,000,000`）**：源码核实四方基准全部预申请 100 万容量（Gordon `int_map(n)`、Grace/Ichor `HashMap.with_capacity(n)`、Blood `std.Map.with_capacity(1_000_000)`），差异仅在于 Gordon `IntMap` 为定容不可扩容实现而三方为可扩展哈希表类型，**绝不可将耗时差距归因于运行时动态扩容**。
+   - **Gordon 标准库与应用移植区分**：Gordon `sort` 与 `mapint` 直接调用标准库，`heap` 为本地包装层委托 `std::vec_sift_down`，`churn` 使用内建 `vec` + `arena`（每轮归还 OS，实测伴随约 977k 次次缺页，对照实测约 448–4,002 次）；而 `crc32c`、`sha256`、`base64`、`json`、`json_strict` 均为**纯 Gordon 应用移植（非内置标准库）**，不可表述为内置标准库性能。
    - **`heap`**：Grace `v0.5.2` 大堆为基数归并 + 败者树结构；Ichor `v0.1.0` 为八叉堆；Ichor `v0.20.0` 与 Blood `0.0.26` 为四叉堆；Gordon 为二叉堆包装。
-   - **`json` / `json_strict`**：Grace `v0.5.2` 与 Ichor 在 7.8 MB 文件上不构建完整 DOM（实测峰值 RSS 约 `7.4 MiB` 与 `8.2 MiB`，`v0.1.0` 约 `10.1 MiB`）；Blood（约 `21.6 MiB`）与 Gordon 应用移植（约 `32.5–40.4 MiB`，执行严格 Unicode 标量校验，接受合法 UTF-16 代理对并拒绝孤立/反转代理项）均构建完整结构。
-   - **`crc32c` / `sha256` / `base64`**：按硬件/向量加速与软件查表/标量区分。`crc32c` 中 Grace/Ichor 走硬件 CRC 加速，Blood（[`std/hash.blood#L2514-L2537`](https://github.com/anomalyco/blood/blob/5e39bf1df33b6f948a10ad29dc8060682bf0233d/std/hash.blood#L2514-L2537)）为 4 路并行 slicing-by-8/16 软件查表，Gordon 为单路 slicing-by-8 软件应用移植；`base64` 中 Grace、Ichor `v0.20.0` 与 Blood（[`std/enc/base64.blood#L58-L306`](https://github.com/anomalyco/blood/blob/5e39bf1df33b6f948a10ad29dc8060682bf0233d/std/enc/base64.blood#L58-L306)）采用向量加速路径，Ichor `v0.1.0` 在 x86-64 源码走标量循环（其 `--arch portable` 未移除 Clang `-march=native`），Gordon 为标量软件移植；`sha256` 中 Ichor `v0.20.0` 支持 `ICHOR_NO_HW_SHA2=1`（`--arch portable` 为空操作），Ichor `v0.1.0` 与 Gordon 为标量软件实现。
-3. **CLBG 内存模型与优化标志差异**：
+   - **`json` / `json_strict`**：Grace `v0.5.2` 与 Ichor 在 7.8 MB 文件上不构建完整 DOM（实测各轮进程峰值 RSS 中位数约 `7.4 MiB` 与 `8.2 MiB`，`v0.1.0` 约 `10.1 MiB`）；Blood（约 `21.6 MiB`）与 Gordon 应用移植（约 `32.5–40.4 MiB`，执行严格 Unicode 标量校验，接受合法 UTF-16 代理对并拒绝孤立/反转代理项）均构建完整结构。
+   - **`crc32c` / `sha256` / `base64`**：按硬件/向量加速与软件查表/标量区分，且硬件组内因内核态耗时与主机系统状态耦合波动，不做组内胜负排名。`crc32c` 中 Grace `v0.5.2` 与 Ichor `v0.20.0` 采用运行时硬件 CRC 分派（含多级硬件加速及回退路径），历史版 `grace-0.2.17` / `ichor-v0.1.0` 为 SSE4.2 硬件 CRC，Blood（[`std/hash.blood#L2514-L2537`](https://github.com/anomalyco/blood/blob/5e39bf1df33b6f948a10ad29dc8060682bf0233d/std/hash.blood#L2514-L2537)）为纯软件并行 slicing-by-8/16 查表，Gordon 为单路 slicing-by-8 软件应用移植；`base64` 中 Grace `v0.5.2`、Ichor `v0.20.0`（含运行时 AVX-512 VBMI / AVX2 分派）、`grace-0.2.17` 与 Blood（[`std/enc/base64.blood#L58-L306`](https://github.com/anomalyco/blood/blob/5e39bf1df33b6f948a10ad29dc8060682bf0233d/std/enc/base64.blood#L58-L306)）采用向量加速路径，Ichor `v0.1.0` 在 x86-64 源码走标量循环（其 `--arch portable` 未移除 Clang `-march=native`），Gordon 为标量软件移植；`sha256` 中 Ichor `v0.20.0` 支持 `ICHOR_NO_HW_SHA2=1`（`--arch portable` 为空操作），Ichor `v0.1.0` 与 Gordon 为标量软件实现。
+3. **CLBG 内存模型、子集分母与优化标志差异**：
    - **`binary-trees`**：Gordon 执行全部 $2^{d+1}-1$ 次逐节点 `enum` 分配，但通过 $O(1)$ 区域重置而非逐节点 `free`/析构回收，因此标记为 `allocator_model_mismatch` / `exclude_from_ranking`（保留实测与核验结果，不参与严格逐节点释放排名；对等比较看独立变体 `binary-trees-arena`）。
-   - **标志差异**：`gordon-llvm`/`gordon-c` 使用未修改驱动默认标志 `zig cc -O2 -ffp-contract=off`（基线 SSE2），而 Blood 与 Clang C 对照使用 `-O3 -march=x86-64-v3`（Clang `nbody`/`spectral-norm` 默认允许 FMA，另附 `-ffp-contract=off` `nofma` 对照）。
+   - **标志与子集分母差异**：`gordon-llvm`/`gordon-c` 使用未修改驱动默认标志 `zig cc -O2 -ffp-contract=off`（基线 SSE2），而 Blood 与 Clang C 对照使用 `-O3 -march=x86-64-v3`（Clang `nbody`/`spectral-norm` 默认允许 FMA，另附 `-ffp-contract=off` `clang:nofma` 对照）。**`clang:nofma` 仅覆盖 2 题（`nbody`、`spectral-norm`），绝不可与 4 题 CLBG 几何均值直接对比**。
 4. **工具链与排除范围**：`blood-clbg` 上游历史收据基于 `clang-23` + `blood 0.0.12`（EPYC 9554P），本机复现使用本地 `--clang`（如 Debian Clang 19.1.7）与 Blood `0.0.26`；Ichor `v0.1.0` 无官方 Linux x86-64 预编译包，必须经 `--clang` 从 `ichor_stage0.ll.gz` 自举（`stage1.ll == stage2.ll` 确定性一致，最终 ELF 随本机 Clang 与 `-march=native` 变化，Grace `v0.2.17` 亦依赖本机 Clang/glibc）；固定压缩包仅面向 Linux `x86-64-v3`；非 CLI / VM / 多线程 / 依赖外部 C 库的上游扩展套件（`blood_bench.sim`、`mt_mandelbrot`、`det_race_1000`、`bench_ai`、`gzip`/`toml`、`bvr41`、`benches/json`、`bsqlite`、`brotli`、`zstd`）不纳入。

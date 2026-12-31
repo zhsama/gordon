@@ -6,7 +6,7 @@ import copy
 from typing import Any
 
 from .aggregate import build_section_summaries, finalize_group_comparisons
-from .disclosures import collect_case_disclosures
+from .disclosures import collect_case_disclosures, lookup_disclosure
 from .stats import summarize_ns
 
 TIMING_DERIVED_FLAGS = frozenset({
@@ -15,6 +15,37 @@ TIMING_DERIVED_FLAGS = frozenset({
     "STARTUP_OVERHEAD_HIGH",
     "HIGH_NOISE",
 })
+DISCLOSURE_DERIVED_FLAGS = frozenset({"UNRANKED_CAVEAT"})
+
+
+def _is_disclosure_flag(flag: str) -> bool:
+    return flag.startswith(("WORK:", "HW_TIER:")) or flag in DISCLOSURE_DERIVED_FLAGS
+
+
+def _expected_disclosure_flags(entry: dict[str, Any]) -> list[str]:
+    out: list[str] = []
+    wc = entry.get("work_class") or "standard"
+    if wc != "standard":
+        out.append(f"WORK:{str(wc).upper()}")
+    hw = entry.get("hw_tier")
+    if hw:
+        out.append(f"HW_TIER:{str(hw).upper()}")
+    if entry.get("exclude_from_ranking"):
+        out.append("UNRANKED_CAVEAT")
+    return out
+
+
+def _sync_disclosure_flags(entry: dict[str, Any]) -> None:
+    """Keep WORK:*, HW_TIER:*, and UNRANKED_CAVEAT in entry['flags'] aligned with fields."""
+    old_flags = list(entry.get("flags") or [])
+    non_disc = [f for f in old_flags if not _is_disclosure_flag(f)]
+    disc_flags = _expected_disclosure_flags(entry)
+    insert_at = len(non_disc)
+    for idx, f in enumerate(non_disc):
+        if f in TIMING_DERIVED_FLAGS:
+            insert_at = idx
+            break
+    entry["flags"] = non_disc[:insert_at] + disc_flags + non_disc[insert_at:]
 
 
 def _float_differs(a: Any, b: Any, tol: float = 1e-6) -> bool:
@@ -83,15 +114,72 @@ def _recompute_timing_flags(
     return out
 
 
-def recompute_report(report: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+def _refresh_entry_disclosure(suite: str, case: str, entry: dict[str, Any]) -> tuple[bool, bool]:
+    """Refresh structured disclosure metadata from current registry without clobbering
+    valid manifest-authored `work_note` or detailed `unranked_reason` on unchanged entries.
+
+    Returns (any_field_changed, logic_field_changed) where logic fields affect flags,
+    same-work comparison suppression, or ranking eligibility.
+    """
+    pid = entry["participant"]["participant_id"]
+    disc = lookup_disclosure(suite, case, pid)
+    if disc is None:
+        return False, False
+
+    logic_changed = False
+    for key, val in (
+        ("work_class", disc.work_class),
+        ("hw_tier", disc.hw_tier),
+        ("exclude_from_ranking", disc.exclude_from_ranking),
+    ):
+        if entry.get(key) != val:
+            entry[key] = val
+            logic_changed = True
+
+    tag_changed = entry.get("work_tag") != disc.short_tag
+    if tag_changed:
+        entry["work_tag"] = disc.short_tag
+
+    struct_changed = logic_changed or tag_changed
+    changed = struct_changed
+
+    # Refresh work_note only if missing or if a structured classification/tag/tier changed;
+    # preserves accurate manifest-supplied notes and prevents false errata on newly collected runs.
+    if not entry.get("work_note") or struct_changed:
+        if entry.get("work_note") != disc.summary:
+            entry["work_note"] = disc.summary
+            changed = True
+
+    # Preserve detailed manifest unranked_reason that already starts with the canonical code.
+    if disc.unranked_reason:
+        cur_ur = entry.get("unranked_reason")
+        if not cur_ur or (
+            cur_ur != disc.unranked_reason
+            and not cur_ur.startswith(f"{disc.unranked_reason}:")
+        ):
+            entry["unranked_reason"] = disc.unranked_reason
+            changed = True
+
+    return changed, logic_changed
+
+
+def recompute_report(
+    report: dict[str, Any],
+    *,
+    refresh_disclosures: bool = False,
+) -> tuple[dict[str, Any], list[str]]:
     """Recompute ALL stats, timing flags, RSS/minflt medians, ranks, verdicts, and section leaderboards
     purely from raw per-run sample records (`runs` / `raw_wall_ns` / `raw_maxrss_kib` / `raw_minflt`).
 
-    Returns `(recomputed_report, drift_diffs)` where `drift_diffs` lists any discrepancy
-    between stored aggregates and freshly recomputed values.
+    - `refresh_disclosures=False` (default, used by `verify-results`): preserves stored disclosure
+      metadata verbatim so historical evidence is audited strictly without mutating labels.
+    - `refresh_disclosures=True` (used by `report` errata display): after verifying numerical/rank
+      consistency, refreshes descriptive disclosure labels from the current registry while keeping
+      raw samples, medians, RSS/minflt, rankings, and original `runner_sha256` intact.
     """
     fresh = copy.deepcopy(report)
     diffs: list[str] = []
+    refreshed_entries = 0
 
     proto = fresh.get("protocol", {})
     tie_rule = proto.get("tie_rule", {})
@@ -216,12 +304,21 @@ def recompute_report(report: dict[str, Any]) -> tuple[dict[str, Any], list[str]]
                 e["median_ms"] = None
                 e["valid_for_ranking"] = False
 
+            stored_disc_flags = [f for f in (e.get("flags") or []) if _is_disclosure_flag(f)]
+            exp_disc_flags = _expected_disclosure_flags(e)
+            if stored_disc_flags != exp_disc_flags:
+                diffs.append(f"{ep}.flags: disclosure flags mismatch ({stored_disc_flags} vs {exp_disc_flags})")
+                _sync_disclosure_flags(e)
+
+        old_policy = copy.deepcopy(g.get("ranking_policy"))
         finalize_group_comparisons(
             g,
             tie_rel_pct=tie_rel_pct,
             noise_iqr_mult=noise_iqr_mult,
             high_noise_iqr_pct=high_noise_iqr_pct,
         )
+        if isinstance(old_policy, dict) and "policy_note" in old_policy:
+            g["ranking_policy"]["policy_note"] = old_policy["policy_note"]
         if bool(g.get("startup_dominated_unranked", False)) != old_startup_unranked:
             diffs.append(
                 f"{g_prefix}.startup_dominated_unranked: stored={old_startup_unranked} != recomputed={g.get('startup_dominated_unranked')}"
@@ -231,7 +328,7 @@ def recompute_report(report: dict[str, Any]) -> tuple[dict[str, Any], list[str]]
             _compare_dicts(f"{g_prefix}.{pid}.rank", old_ranks[pid], e.get("rank"), diffs)
             _compare_dicts(f"{g_prefix}.{pid}.vs_gordon_native", old_vs[pid], e.get("vs_gordon_native"), diffs)
 
-    # 3. Recompute all section leaderboards, coverage labels, pairwise tables, and backend breakdowns.
+    # 3. Strictly audit section leaderboards, coverage, pairwise tables, and backends BEFORE any errata label refresh.
     old_sections = copy.deepcopy(fresh.get("sections", {}))
     new_sections = build_section_summaries(
         fresh.get("groups", []),
@@ -241,6 +338,66 @@ def recompute_report(report: dict[str, Any]) -> tuple[dict[str, Any], list[str]]
     )
     _compare_dicts("sections", old_sections, new_sections, diffs)
     fresh["sections"] = new_sections
-    fresh["workload_disclosures"] = collect_case_disclosures(fresh.get("groups", []))
 
+    # 4. Optional errata disclosure refresh for display (used by `report` and `verify-results --refresh-disclosures`).
+    if refresh_disclosures:
+        from .disclosures import get_case_policy
+
+        recomputed_comparisons = 0
+        for g in fresh.get("groups", []):
+            pol = get_case_policy(g["suite"], g["case"])
+            if g.get("ranking_policy", {}).get("policy_note") != pol.policy_note:
+                g["ranking_policy"]["policy_note"] = pol.policy_note
+                refreshed_entries += 1
+            group_logic_changed = False
+            for e in g.get("entries", []):
+                changed, logic_changed = _refresh_entry_disclosure(g["suite"], g["case"], e)
+                if changed:
+                    refreshed_entries += 1
+                if logic_changed:
+                    group_logic_changed = True
+                    _sync_disclosure_flags(e)
+                    e["valid_for_ranking"] = bool(e.get("measured_valid")) and not bool(e.get("exclude_from_ranking"))
+
+            if group_logic_changed:
+                prev_ranks = {e["participant"]["participant_id"]: copy.deepcopy(e.get("rank")) for e in g.get("entries", [])}
+                prev_vs = {e["participant"]["participant_id"]: copy.deepcopy(e.get("vs_gordon_native")) for e in g.get("entries", [])}
+                saved_policy_note = g.get("ranking_policy", {}).get("policy_note")
+                finalize_group_comparisons(
+                    g,
+                    tie_rel_pct=tie_rel_pct,
+                    noise_iqr_mult=noise_iqr_mult,
+                    high_noise_iqr_pct=high_noise_iqr_pct,
+                )
+                if saved_policy_note is not None:
+                    g["ranking_policy"]["policy_note"] = saved_policy_note
+                for e in g.get("entries", []):
+                    pid = e["participant"]["participant_id"]
+                    if e.get("rank") != prev_ranks[pid] or e.get("vs_gordon_native") != prev_vs[pid]:
+                        recomputed_comparisons += 1
+
+        if refreshed_entries > 0:
+            fresh["sections"] = build_section_summaries(
+                fresh.get("groups", []),
+                tie_rel_pct=tie_rel_pct,
+                noise_iqr_mult=noise_iqr_mult,
+                high_noise_iqr_pct=high_noise_iqr_pct,
+            )
+            if recomputed_comparisons > 0:
+                errata_note = (
+                    f"{refreshed_entries} disclosure label(s) refreshed and {recomputed_comparisons} comparison/rank "
+                    "verdict(s) recomputed from unchanged raw timing samples, medians, RSS/minflt, and original runner_sha256."
+                )
+            else:
+                errata_note = (
+                    f"{refreshed_entries} descriptive disclosure label(s) refreshed from the current registry for display; "
+                    "raw timing samples, medians, RSS/minflt, rankings, and original runner_sha256 are unchanged."
+                )
+            fresh["errata_display"] = {
+                "refreshed_items": refreshed_entries,
+                "recomputed_comparisons": recomputed_comparisons,
+                "note": errata_note,
+            }
+
+    fresh["workload_disclosures"] = collect_case_disclosures(fresh.get("groups", []))
     return fresh, diffs

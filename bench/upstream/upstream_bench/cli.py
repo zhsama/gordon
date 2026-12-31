@@ -17,7 +17,7 @@ from typing import Any
 from .recompute import recompute_report
 from .report_html import render_html
 from .report_md import render_markdown
-from .runner import RunConfig, execute_suite
+from .runner import RunConfig, _runner_hashes, execute_suite
 from .sanitize import PathSanitizer
 from .schema import load_and_validate
 
@@ -208,7 +208,8 @@ def cmd_run(args: argparse.Namespace) -> int:
 def cmd_report(args: argparse.Namespace) -> int:
     raw = json.loads(Path(args.input).resolve().read_text(encoding="utf-8"))
     san = _make_sanitizer(args)
-    recomputed, diffs = recompute_report(raw)
+    refresh = not bool(getattr(args, "preserve_stored_labels", False))
+    recomputed, diffs = recompute_report(raw, refresh_disclosures=refresh)
     if diffs and not args.allow_drift:
         print(f"ERROR: stored results.json drifted from raw_wall_ns/RSS recomputation ({len(diffs)} diff(s)):", file=sys.stderr)
         for d in diffs[:20]:
@@ -229,7 +230,9 @@ def cmd_report(args: argparse.Namespace) -> int:
     if leaks:
         print("LEAK CHECK FAILED:", json.dumps(leaks, indent=2), file=sys.stderr)
         return 1
-    print(f"Recomputed from raw samples (diffs={len(diffs)}); leak check: PASS")
+    errata_n = (report.get("errata_display") or {}).get("refreshed_items", 0)
+    errata_msg = f"; errata labels refreshed={errata_n} (input JSON untouched)" if errata_n else ""
+    print(f"Recomputed from raw samples (diffs={len(diffs)}{errata_msg}); leak check: PASS")
     return 0
 
 
@@ -238,7 +241,8 @@ def cmd_verify_results(args: argparse.Namespace) -> int:
     raw_text = in_path.read_text(encoding="utf-8")
     raw = json.loads(raw_text)
     san = _make_sanitizer(args)
-    recomputed, diffs = recompute_report(raw)
+    refresh = bool(getattr(args, "refresh_disclosures", False))
+    recomputed, diffs = recompute_report(raw, refresh_disclosures=refresh)
 
     ok = True
     if diffs:
@@ -249,6 +253,27 @@ def cmd_verify_results(args: argparse.Namespace) -> int:
     else:
         print("Recomputation from raw_wall_ns / raw_maxrss_kib / raw_minflt: PASS (0 diffs)")
 
+    if refresh:
+        errata_n = (recomputed.get("errata_display") or {}).get("refreshed_items", 0)
+        print(f"Errata display refresh enabled for report parity check (refreshed_items={errata_n}; input JSON untouched)")
+
+    stored_rh = raw.get("runner_sha256")
+    if isinstance(stored_rh, dict) and stored_rh:
+        cur_rh = _runner_hashes()
+        changed = sorted(k for k in (set(stored_rh) | set(cur_rh)) if stored_rh.get(k) != cur_rh.get(k))
+        if not changed:
+            print(f"Runner SHA-256 vs current tree: MATCH ({len(cur_rh)}/{len(cur_rh)})")
+        else:
+            msg = (
+                f"Runner SHA-256 vs current tree: HISTORICAL ({len(changed)}/{len(cur_rh)} differ: "
+                f"{', '.join(changed)}; trace stored runner_sha256 to the measurement commit)"
+            )
+            if getattr(args, "require_runner_match", False):
+                ok = False
+                print(f"VERIFY FAILED: {msg}", file=sys.stderr)
+            else:
+                print(msg)
+
     leaks = san.scan_leaks(raw_text)
     if leaks:
         ok = False
@@ -257,13 +282,29 @@ def cmd_verify_results(args: argparse.Namespace) -> int:
         print(f"Leak check {in_path.name}: PASS (0 leaks)")
 
     clean_rec = san.sanitize_obj(recomputed)
+    alt_clean: dict[str, Any] | None = None
+
+    def _get_alt_clean() -> dict[str, Any]:
+        nonlocal alt_clean
+        if alt_clean is None:
+            alt_rec, _ = recompute_report(raw, refresh_disclosures=not refresh)
+            alt_clean = san.sanitize_obj(alt_rec)
+        return alt_clean
+
     if args.md:
         mp = Path(args.md).resolve()
         md_disk = mp.read_text(encoding="utf-8")
         md_exp = render_markdown(clean_rec)
         if md_disk != md_exp:
             ok = False
-            print(f"VERIFY FAILED: {mp} does not match recomputed Markdown render", file=sys.stderr)
+            hint = ""
+            if md_disk == render_markdown(_get_alt_clean()):
+                hint = (
+                    " (hint: matches --refresh-disclosures errata render; pass --refresh-disclosures to verify)"
+                    if not refresh
+                    else " (hint: matches stored-label render; omit --refresh-disclosures to verify)"
+                )
+            print(f"VERIFY FAILED: {mp} does not match recomputed Markdown render{hint}", file=sys.stderr)
         else:
             print(f"Markdown parity {mp.name}: PASS")
         md_leaks = san.scan_leaks(md_disk)
@@ -277,7 +318,14 @@ def cmd_verify_results(args: argparse.Namespace) -> int:
         ht_exp = render_html(clean_rec)
         if ht_disk != ht_exp:
             ok = False
-            print(f"VERIFY FAILED: {hp} does not match recomputed HTML render", file=sys.stderr)
+            hint = ""
+            if ht_disk == render_html(_get_alt_clean()):
+                hint = (
+                    " (hint: matches --refresh-disclosures errata render; pass --refresh-disclosures to verify)"
+                    if not refresh
+                    else " (hint: matches stored-label render; omit --refresh-disclosures to verify)"
+                )
+            print(f"VERIFY FAILED: {hp} does not match recomputed HTML render{hint}", file=sys.stderr)
         else:
             print(f"HTML parity {hp.name}: PASS")
         ht_leaks = san.scan_leaks(ht_disk)
@@ -392,7 +440,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
         mk("blood-clbg", "mandelbrot", "gordon-native", gn_m, s_gn_m, None, expected_stdout_sha256=pbm_sha, expected_stdout_bytes=len(pbm), version="0.1.0"),
         mk("blood-clbg", "mandelbrot", "gordon-c", bad_m, s_bad_m, None, expected_stdout_sha256=pbm_sha, expected_stdout_bytes=len(pbm), version="0.1.0"),
         mk("blood-clbg", "mandelbrot", "blood", bl_m, s_bl_m, None, expected_stdout_sha256=pbm_sha, expected_stdout_bytes=len(pbm), compiler_version="blood 0.0.26"),
-        mk("blood-clbg", "mandelbrot", "clang", cl_m, s_cl_m, None, expected_stdout_sha256=pbm_sha, expected_stdout_bytes=len(pbm), compiler_version="Debian clang 19.1.7"),
+        mk("blood-clbg", "mandelbrot", "clang", cl_m, s_cl_m, None, expected_stdout_sha256=pbm_sha, expected_stdout_bytes=len(pbm), compiler_version="clang (synthetic demo)"),
 
         mk("blood-clbg", "binary-trees", "gordon-native", gn_bt, s_gn_bt, "tree ok\n", version="0.1.0"),
         mk("blood-clbg", "binary-trees", "blood", bl_bt, s_bl_bt, "tree ok\n", compiler_version="blood 0.0.26"),
@@ -422,7 +470,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_val = sub.add_parser("validate", help="Validate handoff cases.json manifests")
-    p_val.add_argument("--cases", nargs="+", help="Explicit cases.json path(s)")
+    p_val.add_argument("--cases", nargs="+", action="extend", help="Explicit cases.json path(s); may be repeated")
     p_val.add_argument("--cases-from-file", help="Text file listing cases.json paths")
     p_val.add_argument("--discover-dir", help="Optional directory to scan for upstream-*/cases.json")
     p_val.add_argument("--no-check-files", action="store_true")
@@ -433,7 +481,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_val.set_defaults(func=cmd_validate)
 
     p_run = sub.add_parser("run", help="Run validated cases and emit sanitized JSON + Markdown + HTML")
-    p_run.add_argument("--cases", nargs="+", help="Explicit cases.json path(s)")
+    p_run.add_argument("--cases", nargs="+", action="extend", help="Explicit cases.json path(s); may be repeated")
     p_run.add_argument("--cases-from-file", help="Text file listing cases.json paths")
     p_run.add_argument("--discover-dir", help="Optional directory to scan for upstream-*/cases.json")
     p_run.add_argument("--output-dir", required=True)
@@ -467,6 +515,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_rep.add_argument("--md")
     p_rep.add_argument("--html")
     p_rep.add_argument("--allow-drift", action="store_true", help="Recompute & overwrite even if stored stats drifted")
+    p_rep.add_argument("--preserve-stored-labels", action="store_true", help="Render stored disclosure labels verbatim instead of refreshing from current errata registry")
     p_rep.add_argument("--redact-prefix", action="append", default=[])
     p_rep.set_defaults(func=cmd_report)
 
@@ -474,6 +523,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_vr.add_argument("--input", required=True)
     p_vr.add_argument("--md")
     p_vr.add_argument("--html")
+    p_vr.add_argument("--refresh-disclosures", action="store_true", help="Verify --md/--html rendered with default `report` errata disclosure refresh (raw samples still strictly audited first)")
+    p_vr.add_argument("--require-runner-match", action="store_true", help="Fail unless stored runner_sha256 matches the current upstream_bench files on disk")
     p_vr.add_argument("--redact-prefix", action="append", default=[])
     p_vr.set_defaults(func=cmd_verify_results)
 

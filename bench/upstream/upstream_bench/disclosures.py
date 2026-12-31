@@ -69,16 +69,16 @@ CASE_RANKING_POLICIES: dict[tuple[str, str], CaseRankingPolicy] = {
     ),
     ("threeway", "tail_lcg"): CaseRankingPolicy(
         track="track1_codegen", allow_unified_ranking=False,
-        policy_note="Grace v0.5.2/0.2.17 & Ichor v0.20/0.1.0 fold 50M steps to O(log N) (<1 ms startup), Blood coalesces 10 steps/iter, Gordon LLVM/C coalesce 5 steps/iter vs 50M literal steps in Gordon native & ichor:no_alg_opt; no unified ranking or ratio.",
+        policy_note="Grace v0.5.2/0.2.17 & Ichor v0.20/0.1.0 fold 50M steps to O(log N) (<1 ms startup), ichor-v0.1.0-llvm:no_alg_opt coalesces 16 steps/iter (LLVM -O3), Blood checked/wrap coalesce 10 steps/iter, Gordon LLVM/C coalesce 5 steps/iter vs 50M literal steps in Gordon native & ichor:no_alg_opt; no unified ranking or ratio.",
     ),
     # Track 2 (8 stdlib/app-port cases + json_strict): ONLY sort and mapint are directly rankable.
     ("threeway", "sort"): CaseRankingPolicy(
         track="track2_stdlib", allow_unified_ranking=True,
-        policy_note="Directly rankable std.sort (O(N) radix sort in Gordon/Ichor vs O(N log N) comparison sort in Grace/Blood).",
+        policy_note="Directly rankable std.sort (all four primaries dispatch O(N) radix sort on 2,000,000 i64s: Gordon vec_radix_sort, Ichor LSD/MSD radix, Grace MSB radix for n>=2048, Blood MSD radix for i64 n>=512).",
     ),
     ("threeway", "mapint"): CaseRankingPolicy(
         track="track2_stdlib", allow_unified_ranking=True,
-        policy_note="Directly rankable std.Map (note fixed/pre-sized capacity vs dynamic table growth).",
+        policy_note="Directly rankable std.Map; all four benchmarks request initial capacity 1,000,000 (Gordon IntMap is fixed-capacity non-growable; Grace/Ichor SwissTable and Blood Map are growable implementations constructed via with_capacity(1_000_000)).",
     ),
     ("threeway", "heap"): CaseRankingPolicy(
         track="track2_stdlib", allow_unified_ranking=False,
@@ -86,7 +86,7 @@ CASE_RANKING_POLICIES: dict[tuple[str, str], CaseRankingPolicy] = {
     ),
     ("threeway", "churn"): CaseRankingPolicy(
         track="track2_stdlib", allow_unified_ranking=False,
-        policy_note="No unified ranking: OS page reallocation (~977K minflt in Gordon) vs allocator page reuse (~2.2K minflt) + Ichor auto-vectorization.",
+        policy_note="No unified ranking: per-iteration OS page reallocation in Gordon built-in vec/arena vs allocator page reuse in peers + Ichor auto-vectorization.",
     ),
     ("threeway", "json"): CaseRankingPolicy(
         track="track2_stdlib", allow_unified_ranking=False,
@@ -98,7 +98,7 @@ CASE_RANKING_POLICIES: dict[tuple[str, str], CaseRankingPolicy] = {
     ),
     ("threeway", "crc32c"): CaseRankingPolicy(
         track="track2_stdlib", allow_unified_ranking=False, group_by_hw_tier=True,
-        policy_note="Grouped by HW (SSE4.2 crc32) vs SW (Blood SW, Gordon app-port SW, Ichor portable SW); no unified ranking.",
+        policy_note="Grouped by HW (runtime CPUID dispatch with optional AVX-512 VPCLMULQDQ bulk path + SSE4.2 tail/fallback in Grace v0.5.2 & Ichor v0.20.0; SSE4.2 crc32 in Grace v0.2.17 & Ichor v0.1.0) vs SW (Blood 4-way slicing-by-8/16, Gordon app-port slicing-by-8, Ichor portable); no unified ranking.",
     ),
     ("threeway", "sha256"): CaseRankingPolicy(
         track="track2_stdlib", allow_unified_ranking=False, group_by_hw_tier=True,
@@ -106,16 +106,16 @@ CASE_RANKING_POLICIES: dict[tuple[str, str], CaseRankingPolicy] = {
     ),
     ("threeway", "base64"): CaseRankingPolicy(
         track="track2_stdlib", allow_unified_ranking=False, group_by_hw_tier=True,
-        policy_note="Grouped by HW/SIMD (Grace, Ichor v0.20, Blood) vs SW/Scalar (Ichor 0.1.0 scalar, Ichor portable, Gordon app-port SW); no unified ranking.",
+        policy_note="Grouped by HW/SIMD (runtime optional AVX-512 VBMI + AVX2 dispatch in Grace v0.5.2 & Ichor v0.20.0; AVX2 SIMD in Grace v0.2.17 & Blood) vs SW/Scalar (Ichor 0.1.0 scalar, Ichor portable, Gordon app-port SW); no unified ranking.",
     ),
     # CLBG: 4 strictly comparable + binary-trees (Gordon unranked -> solo Blood) + independent binary-trees-arena.
     ("blood-clbg", "nbody"): CaseRankingPolicy(
         track="clbg", allow_unified_ranking=True,
-        policy_note="Strict 1:1 SoA 5-body (note ISA/FMA: Clang 69 FMA vs Clang nofma 0-FMA, Blood AVX2 0-FMA, Gordon native scalar SSE2, Gordon LLVM/C -O2).",
+        policy_note="Strict 1:1 SoA 5-body (note ISA/FMA: Clang FMA vs Clang nofma 0-FMA, Blood AVX2 0-FMA, Gordon native scalar SSE2, Gordon LLVM/C -O2).",
     ),
     ("blood-clbg", "spectral-norm"): CaseRankingPolicy(
         track="clbg", allow_unified_ranking=True,
-        policy_note="Strict 1:1 power iteration (note Clang 38 FMA vs Clang nofma 0-FMA, Gordon LLVM/C -O2 baseline SSE2).",
+        policy_note="Strict 1:1 power iteration (note Clang FMA vs Clang nofma 0-FMA, Gordon LLVM/C -O2 baseline SSE2).",
     ),
     ("blood-clbg", "fannkuch-redux"): CaseRankingPolicy(
         track="clbg", allow_unified_ranking=True,
@@ -131,7 +131,7 @@ CASE_RANKING_POLICIES: dict[tuple[str, str], CaseRankingPolicy] = {
     ),
     ("blood-clbg", "binary-trees-arena"): CaseRankingPolicy(
         track="clbg", allow_unified_ranking=True,
-        policy_note="Independent matched 8 B/node flat-arena variant (note <256 KiB bump reset vs >256 KiB mmap/munmap in Gordon & N=16 short-task boundary).",
+        policy_note="Independent matched 8 B/node flat-arena variant (isolated from strict per-node binary-trees; Gordon switches <256 KiB bump reset vs >=256 KiB mmap/munmap).",
     ),
 }
 
@@ -321,16 +321,16 @@ KNOWN_DISCLOSURES: dict[tuple[str, str, str], WorkloadDisclosure] = {
         "Ichor v0.20.0 --no-alg-opt diagnostic: literal 50,000,000 tail-call LCG steps.",
     ),
     ("threeway", "tail_lcg", "ichor-v0.1.0-llvm:no_alg_opt"): WorkloadDisclosure(
-        "same_actual_work", "TAILREC_50M_STEPS",
-        "Ichor v0.1.0 --no-alg-opt diagnostic: literal 50,000,000 tail-call LCG steps.",
+        "representation_optimized", "TAILREC_16STEP_COALESCE",
+        "Ichor v0.1.0 --no-alg-opt disables Ichor O(log N) fold, but Clang/LLVM -O3 coalesces 16 affine LCG steps/iter (add $0x10, 3.125M iters).",
     ),
     ("threeway", "tail_lcg", "blood"): WorkloadDisclosure(
-        "algo_discrepancy", "ITER+10STEP_COALESCE",
-        "Upstream Blood uses iterative loop; LLVM -O3 proves 0 overflow traps and coalesces 10 LCG steps/iter (5M iters, identical hot loop to wrap; see control tail_lcg_iter).",
+        "representation_optimized", "ITER+10STEP_COALESCE",
+        "Upstream Blood uses iterative loop/continue (not self-recursion); LLVM -O3 proves 0 overflow traps and coalesces 10 LCG steps/iter (add $0xa, 5M iters, identical hot loop to blood:overflow_wrap; see control tail_lcg_iter).",
     ),
     ("threeway", "tail_lcg", "blood:overflow_wrap"): WorkloadDisclosure(
-        "algo_discrepancy", "ITER+10STEP_COALESCE",
-        "Blood @overflow(wrap) iterative loop; LLVM -O3 coalesces 10 LCG steps/iter (5M iters, identical hot loop to checked).",
+        "representation_optimized", "ITER+10STEP_COALESCE",
+        "Blood @overflow(wrap) uses iterative loop/continue; LLVM -O3 coalesces 10 LCG steps/iter (add $0xa, 5M iters, identical hot loop to checked blood).",
     ),
     ("threeway", "tail_lcg", "gordon-native"): WorkloadDisclosure(
         "standard", "TAILREC_50M_STEPS",
@@ -353,21 +353,21 @@ KNOWN_DISCLOSURES: dict[tuple[str, str, str], WorkloadDisclosure] = {
         )
         for b in ("gordon-native", "gordon-llvm", "gordon-c")
     },
-    ("threeway", "sort", "ichor"): WorkloadDisclosure("standard", "STD:radix_sort", "Ichor std.sort O(N) radix sort."),
+    ("threeway", "sort", "ichor"): WorkloadDisclosure("standard", "STD:radix_sort", "Ichor std.sort O(N) block-buffered LSD/MSD radix sort."),
     ("threeway", "sort", "ichor-v0.1.0-llvm"): WorkloadDisclosure("standard", "STD:radix_sort", "Ichor v0.1.0 std.sort O(N) radix sort."),
-    ("threeway", "sort", "grace"): WorkloadDisclosure("standard", "STD:block_pdqsort", "Grace v0.5.2 std.sort O(N log N) Block-pdqsort."),
-    ("threeway", "sort", "grace-0.2.17"): WorkloadDisclosure("standard", "STD:pdqsort", "Grace v0.2.17 std.sort O(N log N) comparison sort."),
-    ("threeway", "sort", "blood"): WorkloadDisclosure("standard", "STD:sort_unstable", "Blood std.slice.sort_unstable O(N log N) comparison sort."),
+    ("threeway", "sort", "grace"): WorkloadDisclosure("standard", "STD:msb_radix_sort", "Grace v0.5.2 std.sort.asc dispatches in-place 8-bit MSB radix sort for n>=2048 (PDQSort fallback for small buckets; benchmark comment is stale)."),
+    ("threeway", "sort", "grace-0.2.17"): WorkloadDisclosure("standard", "STD:msd_lsd_radix", "Grace v0.2.17 std.sort.asc dispatches ips4o MSD / LSD radix sort on 2M i64s."),
+    ("threeway", "sort", "blood"): WorkloadDisclosure("standard", "STD:msd_radix_sort", "Blood std.slice.sort_unstable<i64> dispatches sort_u64_msd_inplace (in-place MSD radix sort) for n>=512."),
     **{
         ("threeway", "mapint", b): WorkloadDisclosure(
-            "standard", "STD:IntMap(fixed/presized)",
-            "Direct Gordon stdlib IntMap (note fixed/pre-sized capacity vs dynamic growth in peers).",
+            "standard", "STD:IntMap(cap=1M,fixed)",
+            "Gordon stdlib IntMap initialized with capacity 1,000,000 (fixed-capacity non-growable implementation; all four callers pre-size to 1M).",
         )
         for b in ("gordon-native", "gordon-llvm", "gordon-c")
     },
-    ("threeway", "mapint", "ichor"): WorkloadDisclosure("standard", "STD:SwissTable(dyn)", "Ichor SwissTable HashMap (dynamic growth)."),
-    ("threeway", "mapint", "grace"): WorkloadDisclosure("standard", "STD:HashMap(dyn)", "Grace v0.5.2 HashMap (dynamic growth)."),
-    ("threeway", "mapint", "blood"): WorkloadDisclosure("standard", "STD:Map(dyn)", "Blood std.Map<i64,i64> (dynamic growth)."),
+    ("threeway", "mapint", "ichor"): WorkloadDisclosure("standard", "STD:SwissTable(cap=1M)", "Ichor v0.20.0 SwissTable HashMap constructed via with_capacity(1_000_000) (growable implementation)."),
+    ("threeway", "mapint", "grace"): WorkloadDisclosure("standard", "STD:SwissTable(cap=1M)", "Grace v0.5.2 SwissTable HashMap constructed via with_capacity(1_000_000) (growable implementation)."),
+    ("threeway", "mapint", "blood"): WorkloadDisclosure("standard", "STD:Map(cap=1M)", "Blood std.Map<i64,i64> constructed via with_capacity(1_000_000) (growable implementation)."),
 
     # ===================== TRACK 2: heap (No Unified Ranking) =====================
     ("threeway", "heap", "grace"): WorkloadDisclosure(
@@ -389,42 +389,42 @@ KNOWN_DISCLOSURES: dict[tuple[str, str, str], WorkloadDisclosure] = {
     # ===================== TRACK 2: churn (No Unified Ranking) =====================
     **{
         ("threeway", "churn", b): WorkloadDisclosure(
-            "allocator_model_mismatch", "BUILTIN:PAGE_REALLOC(~977K_minflt)",
-            "Gordon built-in vec/arena triggers OS page reallocation (~977K minor faults) vs ~2.2K page-reuse faults in peers.",
+            "allocator_model_mismatch", "BUILTIN:PAGE_REALLOC",
+            "Gordon built-in vec/arena triggers repeated per-iteration OS page reallocation (see measured minflt) vs allocator page reuse in peers.",
         )
         for b in ("gordon-native", "gordon-llvm", "gordon-c")
     },
     ("threeway", "churn", "ichor"): WorkloadDisclosure(
-        "representation_optimized", "PAGE_REUSE+AUTOVEC(~2.2K_minflt)",
-        "Ichor v0.20.0 reuses allocator pages (~2.2K minflt) with compiler auto-vectorization.",
+        "representation_optimized", "PAGE_REUSE+AUTOVEC",
+        "Ichor v0.20.0 reuses allocator pages with compiler auto-vectorization (see measured minflt).",
     ),
-    ("threeway", "churn", "ichor-v0.1.0-llvm"): WorkloadDisclosure("standard", "PAGE_REUSE(~4.2K_minflt)", "Ichor v0.1.0 allocator page reuse (~4.2K minflt)."),
-    ("threeway", "churn", "grace"): WorkloadDisclosure("standard", "PAGE_REUSE(~2.2K_minflt)", "Grace v0.5.2 allocator page reuse (~2.2K minflt)."),
-    ("threeway", "churn", "grace-0.2.17"): WorkloadDisclosure("standard", "PAGE_REUSE(~2.2K_minflt)", "Grace v0.2.17 allocator page reuse (~2.2K minflt)."),
-    ("threeway", "churn", "blood"): WorkloadDisclosure("standard", "PAGE_REUSE(~2.2K_minflt)", "Blood allocator page reuse (~2.2K minflt)."),
-    ("threeway", "churn", "blood:overflow_wrap"): WorkloadDisclosure("same_actual_work", "PAGE_REUSE_WRAP(~2.2K_minflt)", "Blood @overflow(wrap) allocator page reuse (~2.2K minflt)."),
+    ("threeway", "churn", "ichor-v0.1.0-llvm"): WorkloadDisclosure("standard", "PAGE_REUSE", "Ichor v0.1.0 allocator page reuse (see measured minflt)."),
+    ("threeway", "churn", "grace"): WorkloadDisclosure("standard", "PAGE_REUSE", "Grace v0.5.2 allocator page reuse (see measured minflt)."),
+    ("threeway", "churn", "grace-0.2.17"): WorkloadDisclosure("standard", "PAGE_REUSE", "Grace v0.2.17 allocator page reuse (see measured minflt)."),
+    ("threeway", "churn", "blood"): WorkloadDisclosure("standard", "PAGE_REUSE", "Blood allocator page reuse (see measured minflt)."),
+    ("threeway", "churn", "blood:overflow_wrap"): WorkloadDisclosure("same_actual_work", "PAGE_REUSE_WRAP", "Blood @overflow(wrap) allocator page reuse (see measured minflt)."),
 
     # ===================== TRACK 2: json & json_strict (No Unified Ranking) =====================
     **{
         ("threeway", "json", b): WorkloadDisclosure(
             "standard", "APP_PORT:FULL_TAPE(NOT_STDLIB)",
-            "Self-written Gordon app-port building full tape (~33-41 MiB RSS; NOT built-in stdlib JSON); reads Grace 7,827,791 B payload.json.",
+            "Self-written Gordon app-port building full tape (NOT built-in stdlib JSON; see measured Med Peak RSS); reads Grace 7,827,791 B payload.json.",
         )
         for b in ("gordon-native", "gordon-llvm", "gordon-c")
     },
-    ("threeway", "json", "blood"): WorkloadDisclosure("standard", "STD:FULL_TAPE", "Blood std.json builds full tape (~22 MiB RSS)."),
-    ("threeway", "json", "grace-0.2.17"): WorkloadDisclosure("standard", "STD:FULL_TAPE", "Grace v0.2.17 std.json builds full tape (~19.7 MiB RSS)."),
+    ("threeway", "json", "blood"): WorkloadDisclosure("standard", "STD:FULL_TAPE", "Blood std.json builds full tape (see measured Med Peak RSS)."),
+    ("threeway", "json", "grace-0.2.17"): WorkloadDisclosure("standard", "STD:FULL_TAPE", "Grace v0.2.17 std.json builds full tape (see measured Med Peak RSS)."),
     ("threeway", "json", "grace"): WorkloadDisclosure(
         "representation_optimized", "STD:VALIDATE_COUNT_ONLY",
-        "Grace v0.5.2 validates & counts structural elements without materializing a full DOM/tape (~12 MiB RSS).",
+        "Grace v0.5.2 validates & counts structural elements without materializing a full DOM/tape (see measured Med Peak RSS).",
     ),
     ("threeway", "json", "ichor"): WorkloadDisclosure(
         "representation_optimized", "STD:LAZY_ON_DEMAND",
-        "Ichor v0.20.0 lazy on-demand parser without full DOM materialization (~12 MiB RSS).",
+        "Ichor v0.20.0 lazy on-demand parser without full DOM materialization (see measured Med Peak RSS).",
     ),
     ("threeway", "json", "ichor-v0.1.0-llvm"): WorkloadDisclosure(
         "representation_optimized", "STD:LAZY_ON_DEMAND",
-        "Ichor v0.1.0 lazy on-demand parser (~12 MiB RSS).",
+        "Ichor v0.1.0 lazy on-demand parser without full DOM materialization (see measured Med Peak RSS).",
     ),
     **{
         ("threeway", "json_strict", b): WorkloadDisclosure(
@@ -443,47 +443,47 @@ KNOWN_DISCLOSURES: dict[tuple[str, str, str], WorkloadDisclosure] = {
     ),
 
     # ===================== TRACK 2: crc32c / sha256 / base64 (HW vs SW, No Unified Ranking) =====================
-    ("threeway", "crc32c", "grace"): WorkloadDisclosure("standard", "HW:SSE42_CRC32C", "Grace v0.5.2 std hardware SSE4.2 crc32 instruction.", hw_tier="hardware"),
-    ("threeway", "crc32c", "grace-0.2.17"): WorkloadDisclosure("standard", "HW:SSE42_CRC32C", "Grace v0.2.17 std hardware SSE4.2 crc32 instruction.", hw_tier="hardware"),
-    ("threeway", "crc32c", "ichor"): WorkloadDisclosure("standard", "HW:SSE42_CRC32C", "Ichor v0.20.0 runtime CPUID hardware SSE4.2 crc32 instruction.", hw_tier="hardware"),
-    ("threeway", "crc32c", "ichor-v0.1.0-llvm"): WorkloadDisclosure("standard", "HW:SSE42_CRC32C", "Ichor v0.1.0 LLVM hardware SSE4.2 crc32 intrinsic.", hw_tier="hardware"),
-    ("threeway", "crc32c", "blood"): WorkloadDisclosure("standard", "SW:STD_CRC32C", "Blood std.hash.crc32c software implementation (0 crc32 HW insns).", hw_tier="software"),
-    ("threeway", "crc32c", "ichor-v0.1.0-llvm:portable"): WorkloadDisclosure("same_actual_work", "SW:PORTABLE_CRC32C", "Ichor v0.1.0 --arch portable software CRC32C.", hw_tier="software"),
+    ("threeway", "crc32c", "grace"): WorkloadDisclosure("standard", "HW:VPCLMUL_OR_SSE42", "Grace v0.5.2 runtime CPUID+XGETBV dispatch with optional AVX-512 VPCLMULQDQ bulk path (binary contains vpclmulqdq/zmm) and SSE4.2 crc32 tail/fallback.", hw_tier="hardware"),
+    ("threeway", "crc32c", "grace-0.2.17"): WorkloadDisclosure("standard", "HW:SSE42_CRC32C", "Grace v0.2.17 std.hash.crc32c SSE4.2 hardware CRC-32C path (binary contains crc32 insns).", hw_tier="hardware"),
+    ("threeway", "crc32c", "ichor"): WorkloadDisclosure("standard", "HW:VPCLMUL_OR_SSE42", "Ichor v0.20.0 runtime CPUID+XGETBV dispatch with optional AVX-512 VPCLMULQDQ bulk path (binary contains vpclmulqdq/zmm) and SSE4.2 crc32 tail/fallback.", hw_tier="hardware"),
+    ("threeway", "crc32c", "ichor-v0.1.0-llvm"): WorkloadDisclosure("standard", "HW:SSE42_CRC32C", "Ichor v0.1.0 std.hash.crc32c LLVM hardware CRC-32C path (binary contains crc32 insns).", hw_tier="hardware"),
+    ("threeway", "crc32c", "blood"): WorkloadDisclosure("standard", "SW:STD_CRC32C_4WAY_SB8", "Blood std.hash.crc32c pure-software 4-way parallel slicing-by-8/16 (0 crc32/pclmul insns in binary).", hw_tier="software"),
+    ("threeway", "crc32c", "ichor-v0.1.0-llvm:portable"): WorkloadDisclosure("same_actual_work", "SW:PORTABLE_CRC32C", "Ichor v0.1.0 --arch portable software CRC-32C (0 crc32/pclmul insns in binary).", hw_tier="software"),
     **{
         ("threeway", "crc32c", b): WorkloadDisclosure(
             "standard", "SW:APP_PORT(NOT_STDLIB)",
-            "Self-written pure Gordon software CRC32C app-port (NOT built-in stdlib).",
+            "Self-written pure Gordon software slicing-by-8 CRC-32C app-port (0 crc32/pclmul insns; NOT built-in stdlib).",
             hw_tier="software",
         )
         for b in ("gordon-native", "gordon-llvm", "gordon-c")
     },
 
-    ("threeway", "sha256", "grace"): WorkloadDisclosure("standard", "HW:SHA_NI", "Grace v0.5.2 std hardware SHA-NI (56 sha256 insns).", hw_tier="hardware"),
-    ("threeway", "sha256", "grace-0.2.17"): WorkloadDisclosure("standard", "HW:SHA_NI", "Grace v0.2.17 std hardware SHA-NI (56 sha256 insns).", hw_tier="hardware"),
-    ("threeway", "sha256", "ichor"): WorkloadDisclosure("standard", "HW:SHA_NI", "Ichor v0.20.0 runtime CPUID hardware SHA-NI (56 sha256 insns; see ichor:no_hw_sha2).", hw_tier="hardware"),
-    ("threeway", "sha256", "blood"): WorkloadDisclosure("standard", "HW:SHA_NI", "Blood std.crypto.sha256 hardware SHA-NI (56 sha256 insns).", hw_tier="hardware"),
-    ("threeway", "sha256", "ichor-v0.1.0-llvm"): WorkloadDisclosure("standard", "SW:SCALAR_SHA256", "Ichor v0.1.0 scalar FIPS 180-4 SHA-256 (0 SHA-NI insns).", hw_tier="software"),
-    ("threeway", "sha256", "ichor:no_hw_sha2"): WorkloadDisclosure("same_actual_work", "SW:SCALAR_NO_HW_SHA2", "Ichor v0.20.0 ICHOR_NO_HW_SHA2=1 scalar FIPS 180-4 SHA-256.", hw_tier="software"),
-    ("threeway", "sha256", "ichor-v0.1.0-llvm:portable"): WorkloadDisclosure("same_actual_work", "SW:PORTABLE_SHA256", "Ichor v0.1.0 --arch portable scalar SHA-256.", hw_tier="software"),
+    ("threeway", "sha256", "grace"): WorkloadDisclosure("standard", "HW:SHA_NI", "Grace v0.5.2 std SHA-256 hardware SHA-NI path (binary contains sha256 insns).", hw_tier="hardware"),
+    ("threeway", "sha256", "grace-0.2.17"): WorkloadDisclosure("standard", "HW:SHA_NI", "Grace v0.2.17 std SHA-256 hardware SHA-NI path (binary contains sha256 insns).", hw_tier="hardware"),
+    ("threeway", "sha256", "ichor"): WorkloadDisclosure("standard", "HW:SHA_NI", "Ichor v0.20.0 runtime CPUID SHA-NI dispatch (binary contains sha256 insns; opt-out via ICHOR_NO_HW_SHA2=1).", hw_tier="hardware"),
+    ("threeway", "sha256", "blood"): WorkloadDisclosure("standard", "HW:SHA_NI", "Blood std.crypto.sha256 hardware SHA-NI path (binary contains sha256 insns).", hw_tier="hardware"),
+    ("threeway", "sha256", "ichor-v0.1.0-llvm"): WorkloadDisclosure("standard", "SW:SCALAR_SHA256", "Ichor v0.1.0 scalar FIPS 180-4 SHA-256 (0 sha256 insns in binary).", hw_tier="software"),
+    ("threeway", "sha256", "ichor:no_hw_sha2"): WorkloadDisclosure("same_actual_work", "SW:SCALAR_NO_HW_SHA2", "Ichor v0.20.0 with ICHOR_NO_HW_SHA2=1 selecting scalar FIPS 180-4 path at runtime (shares binary containing guarded sha256 insns).", hw_tier="software"),
+    ("threeway", "sha256", "ichor-v0.1.0-llvm:portable"): WorkloadDisclosure("same_actual_work", "SW:PORTABLE_SHA256", "Ichor v0.1.0 --arch portable scalar SHA-256 (0 sha256 insns in binary).", hw_tier="software"),
     **{
         ("threeway", "sha256", b): WorkloadDisclosure(
             "standard", "SW:APP_PORT(NOT_STDLIB)",
-            "Self-written pure Gordon scalar FIPS 180-4 SHA-256 app-port + std(binary,hex) (NOT built-in stdlib SHA-256).",
+            "Self-written pure Gordon scalar FIPS 180-4 SHA-256 app-port + std(binary,hex) (0 sha256 insns; NOT built-in stdlib SHA-256).",
             hw_tier="software",
         )
         for b in ("gordon-native", "gordon-llvm", "gordon-c")
     },
 
-    ("threeway", "base64", "grace"): WorkloadDisclosure("standard", "HW:SIMD_BASE64", "Grace v0.5.2 std SIMD pshufb Base64.", hw_tier="hardware"),
-    ("threeway", "base64", "grace-0.2.17"): WorkloadDisclosure("standard", "HW:SIMD_BASE64", "Grace v0.2.17 std SIMD pshufb Base64.", hw_tier="hardware"),
-    ("threeway", "base64", "ichor"): WorkloadDisclosure("standard", "HW:SIMD_BASE64", "Ichor v0.20.0 runtime CPUID SIMD pshufb Base64.", hw_tier="hardware"),
-    ("threeway", "base64", "blood"): WorkloadDisclosure("standard", "HW:AVX2_SIMD_BASE64", "Blood std.enc.base64 AVX2/SIMD vpshufb/vperm Base64.", hw_tier="hardware"),
-    ("threeway", "base64", "ichor-v0.1.0-llvm"): WorkloadDisclosure("standard", "SW:SCALAR_BASE64", "Ichor v0.1.0 scalar Base64.", hw_tier="software"),
-    ("threeway", "base64", "ichor-v0.1.0-llvm:portable"): WorkloadDisclosure("same_actual_work", "SW:PORTABLE_BASE64", "Ichor v0.1.0 --arch portable scalar Base64.", hw_tier="software"),
+    ("threeway", "base64", "grace"): WorkloadDisclosure("standard", "HW:SIMD_VBMI_OR_AVX2", "Grace v0.5.2 std.enc Muła-Lemire SIMD Base64 with runtime CPUID+XGETBV dispatch (binary contains optional AVX-512 VBMI vpermb and AVX2 vpshufb paths).", hw_tier="hardware"),
+    ("threeway", "base64", "grace-0.2.17"): WorkloadDisclosure("standard", "HW:AVX2_SIMD_BASE64", "Grace v0.2.17 std.enc SIMD Base64 (binary contains AVX2 vpshufb paths).", hw_tier="hardware"),
+    ("threeway", "base64", "ichor"): WorkloadDisclosure("standard", "HW:SIMD_VBMI_OR_AVX2", "Ichor v0.20.0 std.enc runtime CPUID+XGETBV SIMD Base64 dispatch (binary contains optional AVX-512 VBMI vpermb and AVX2 vpshufb paths).", hw_tier="hardware"),
+    ("threeway", "base64", "blood"): WorkloadDisclosure("standard", "HW:AVX2_SIMD_BASE64", "Blood std.enc.base64 SIMD encode/decode (u8x32/u8x16 source; binary contains AVX2 vpshufb paths).", hw_tier="hardware"),
+    ("threeway", "base64", "ichor-v0.1.0-llvm"): WorkloadDisclosure("standard", "SW:SCALAR_BASE64", "Ichor v0.1.0 scalar Base64 source loop (explicit HW hook is ARMv8-only; Clang -O3 -march=native emits auto-vectorized byte-gather insns in binary while remaining scalar-table speed).", hw_tier="software"),
+    ("threeway", "base64", "ichor-v0.1.0-llvm:portable"): WorkloadDisclosure("same_actual_work", "SW:PORTABLE_BASE64", "Ichor v0.1.0 --arch portable scalar Base64 source loop (note: v0.1.0 --arch portable did not strip -march=native from Clang).", hw_tier="software"),
     **{
         ("threeway", "base64", b): WorkloadDisclosure(
             "standard", "SW:APP_PORT(NOT_STDLIB)",
-            "Self-written pure Gordon scalar Base64 app-port (NOT built-in stdlib).",
+            "Self-written pure Gordon scalar Base64 app-port (0 SIMD shuffle insns; NOT built-in stdlib).",
             hw_tier="software",
         )
         for b in ("gordon-native", "gordon-llvm", "gordon-c")
@@ -506,16 +506,23 @@ KNOWN_DISCLOSURES: dict[tuple[str, str, str], WorkloadDisclosure] = {
         for b in ("gordon-llvm", "gordon-c")
     },
     ("blood-clbg", "binary-trees-arena", "gordon-native"): WorkloadDisclosure(
-        "standard", "FLAT_ARENA_8B(BUMP<256K/MMAP>=256K)",
-        "Matched 8 B/node vec32(2*count) arena (1 alloc/tree); d=4..12 (<=64 KiB) use 0-syscall bump reset while d=16..17 use mmap/munmap. Caution: N=16 sits near short-task boundary.",
+        "standard", "FLAT_ARENA_8B",
+        "Matched 8 B/node vec32(2*count) flat arena (1 alloc/tree); allocations <256 KiB reuse bump reset while >=256 KiB use mmap/munmap.",
     ),
+    **{
+        ("blood-clbg", "binary-trees-arena", b): WorkloadDisclosure(
+            "standard", "FLAT_ARENA_8B",
+            f"Matched 8 B/node vec32(2*count) flat arena auxiliary backend ({b}; observe higher OS page-fault rate than gordon-native).",
+        )
+        for b in ("gordon-llvm", "gordon-c")
+    },
     ("blood-clbg", "nbody", "clang"): WorkloadDisclosure(
-        "standard", "CLANG19_O3_V3_69FMA",
-        "Host Debian clang 19.1.7 -O3 -march=x86-64-v3 with 69 FMA + 136 ymm (upstream used clang-23; compare clang:nofma for 0-FMA parity).",
+        "standard", "CLANG_O3_V3_FMA",
+        "Host clang -O3 -march=x86-64-v3 with FMA contraction enabled (see compiler_version for exact Clang version; compare clang:nofma for 0-FMA parity).",
     ),
     ("blood-clbg", "nbody", "clang:nofma"): WorkloadDisclosure(
-        "same_actual_work", "CLANG19_O3_V3_0FMA",
-        "Host Debian clang 19.1.7 -O3 -march=x86-64-v3 -ffp-contract=off (strict 0-FMA IEEE-754 parity with Blood/Gordon).",
+        "same_actual_work", "CLANG_O3_V3_0FMA",
+        "Host clang -O3 -march=x86-64-v3 -ffp-contract=off (strict 0-FMA IEEE-754 parity with Blood/Gordon; see compiler_version for exact Clang version).",
     ),
     ("blood-clbg", "nbody", "blood"): WorkloadDisclosure(
         "standard", "BLOOD_V3_AVX2_0FMA",
@@ -533,12 +540,12 @@ KNOWN_DISCLOSURES: dict[tuple[str, str, str], WorkloadDisclosure] = {
         for b in ("gordon-llvm", "gordon-c")
     },
     ("blood-clbg", "spectral-norm", "clang"): WorkloadDisclosure(
-        "standard", "CLANG19_O3_V3_38FMA",
-        "Host Debian clang 19.1.7 -O3 -march=x86-64-v3 with 38 FMA insns (compare clang:nofma for 0-FMA parity).",
+        "standard", "CLANG_O3_V3_FMA",
+        "Host clang -O3 -march=x86-64-v3 with FMA contraction enabled (see compiler_version for exact Clang version; compare clang:nofma for 0-FMA parity).",
     ),
     ("blood-clbg", "spectral-norm", "clang:nofma"): WorkloadDisclosure(
-        "same_actual_work", "CLANG19_O3_V3_0FMA",
-        "Host Debian clang 19.1.7 -O3 -march=x86-64-v3 -ffp-contract=off (strict 0-FMA parity).",
+        "same_actual_work", "CLANG_O3_V3_0FMA",
+        "Host clang -O3 -march=x86-64-v3 -ffp-contract=off (strict 0-FMA parity; see compiler_version for exact Clang version).",
     ),
     **{
         ("blood-clbg", "spectral-norm", b): WorkloadDisclosure(
@@ -559,8 +566,8 @@ KNOWN_DISCLOSURES: dict[tuple[str, str, str], WorkloadDisclosure] = {
         for b in ("gordon-llvm", "gordon-c")
     },
     ("blood-clbg", "mandelbrot", "clang"): WorkloadDisclosure(
-        "standard", "CLANG19_O3_V3_0FMA",
-        "Host Debian clang 19.1.7 -O3 -march=x86-64-v3 -ffp-contract=off (exact PBM parity; upstream used clang-23).",
+        "standard", "CLANG_O3_V3_0FMA",
+        "Host clang -O3 -march=x86-64-v3 -ffp-contract=off (exact PBM parity; see compiler_version for exact Clang version).",
     ),
 }
 

@@ -57,9 +57,15 @@ def svg_geomean_chart(section_id: str, sdata: dict[str, Any]) -> str:
     def x_of(val: float) -> float:
         return pad_l + (val / max_r) * plot_w
 
+    has_uncertain = any(r.get("case_uncertain", 0) > 0 for r in lb)
+    title_text = (
+        f"{section_id} — Observed Intersection Geomean Ratio (Unranked: High-Noise Uncertainty)"
+        if has_uncertain
+        else f"{section_id} — Rankable Intersection Geomean Ratio (Baseline = 1.00x, lower is faster)"
+    )
     parts = [
         f'<svg class="chart-svg" viewBox="0 0 {w} {h}" role="img" aria-label="Geomean for {_esc(section_id)}">',
-        f'<text x="{pad_l}" y="18" class="svg-title">{_esc(section_id)} — Rankable Intersection Geomean Ratio (Baseline = 1.00x, lower is faster)</text>',
+        f'<text x="{pad_l}" y="18" class="svg-title">{_esc(title_text)}</text>',
         f'<rect x="{x_of(0.97):.1f}" y="{pad_t - 4}" width="{max(2.0, x_of(1.03) - x_of(0.97)):.1f}" height="{row_h * len(lb) + 6}" fill="#fef3c7" opacity="0.85"/>',
     ]
     for tk in (0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 5.0, 10.0):
@@ -74,7 +80,8 @@ def svg_geomean_chart(section_id: str, sdata: dict[str, Any]) -> str:
         ratio = row["geomean_ratio_vs_baseline"] or 1.0
         bw = max(2.0, x_of(ratio) - pad_l)
         col = _color_for(row["participant_id"], i)
-        parts.append(f'<text x="{pad_l - 10}" y="{y + 20}" text-anchor="end" class="svg-label">#{_esc(row["rank_label"])} {_esc(row["display_name"])}</text>')
+        bar_lbl = _esc(row["display_name"]) if has_uncertain else f'#{_esc(row["rank_label"])} {_esc(row["display_name"])}'
+        parts.append(f'<text x="{pad_l - 10}" y="{y + 20}" text-anchor="end" class="svg-label">{bar_lbl}</text>')
         parts.append(f'<rect x="{pad_l}" y="{y + 6}" width="{bw:.1f}" height="20" rx="4" fill="{col}" opacity="0.9"/>')
         parts.append(f'<text x="{pad_l + bw + 8:.1f}" y="{y + 20}" class="svg-val">{ratio:.2f}x ({_fmt_ms(row["geomean_ms"])} ms)</text>')
     parts.append("</svg>")

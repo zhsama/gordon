@@ -197,15 +197,21 @@ def prepare_ichor(version: str, *, ichor_src: Path, clang_info, work_dir: Path, 
             notes=wnote or f"Untouched upstream {rel_src} ({version}).",
         ))
 
-    for case, exp, desc in (
-        ("vec_sum", "248998078500\n", "Disables try_cg_hoisted_while so all 500 passes execute."),
-        ("tail_lcg", "1042931114\n", "Disables try_cg_affine_tailrec O(log N) rewrite; executes 50M tail calls."),
+    tail_lcg_wc = "same_actual_work" if is_v020 else "representation_optimized"
+    tail_lcg_desc = (
+        "Disables try_cg_affine_tailrec O(log N) rewrite; executes 50M tail calls."
+        if is_v020
+        else "Disables try_cg_affine_tailrec O(log N) rewrite, but Clang/LLVM -O3 coalesces 16 affine LCG steps/iter (3.125M iters)."
+    )
+    for case, exp, wc, desc in (
+        ("vec_sum", "248998078500\n", "same_actual_work", "Disables try_cg_hoisted_while so all 500 passes execute."),
+        ("tail_lcg", "1042931114\n", tail_lcg_wc, tail_lcg_desc),
     ):
         out_bin = diag_dir / f"{case}__no_alg_opt"
         build_one(PINS["ichor_sources"][case][0], out_bin, ["--no-alg-opt"])
         entries.append(add(
             case, "track1_codegen", case, out_bin, exp, role="diagnostic", kind="unmodified", is_primary=False,
-            variant="no_alg_opt", flags="build --release --no-alg-opt", work_class="same_actual_work",
+            variant="no_alg_opt", flags="build --release --no-alg-opt", work_class=wc,
             work_note=desc, notes=f"Diagnostic ({version}): --no-alg-opt. {desc}",
         ))
 

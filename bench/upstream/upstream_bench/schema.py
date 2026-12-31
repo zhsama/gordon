@@ -629,10 +629,10 @@ def load_and_validate(
             exclude_from_ranking = bool(item.get("exclude_from_ranking", False))
             unranked_reason = str(item["unranked_reason"]).strip() if item.get("unranked_reason") else None
             if disc is not None:
-                if explicit_wc is None and work_class == "standard":
-                    work_class = disc.work_class
+                overrode_explicit_wc = explicit_wc is not None and explicit_wc != disc.work_class
+                work_class = disc.work_class
                 work_tag = work_tag or disc.short_tag
-                work_note = work_note or disc.summary
+                work_note = disc.summary if overrode_explicit_wc else (work_note or disc.summary)
                 hw_tier = hw_tier or disc.hw_tier
                 if disc.exclude_from_ranking:
                     exclude_from_ranking = True

@@ -72,6 +72,13 @@ def render_html(report: dict[str, Any]) -> str:
     banner_html = ""
     if not is_formal:
         banner_html = f'<div class="banner banner-warn"><strong>{_esc(mode.upper())} RUN:</strong> {_esc(report.get("disclaimer"))}</div>'
+    errata = report.get("errata_display") or {}
+    if errata.get("refreshed_items"):
+        note = errata.get("note") or (
+            f"{errata['refreshed_items']} descriptive disclosure label(s) refreshed from the current registry; "
+            "raw timing samples, RSS/minflt, rankings, and original runner_sha256 are unchanged from input JSON."
+        )
+        banner_html += f'<div class="note"><strong>Errata Display Note:</strong> {_esc(note)}</div>'
 
     gid_html = ""
     if gid.get("gordon_sha256") or gid.get("gordonc_sha256") or gid.get("gordon_source_git_sha"):
@@ -89,19 +96,29 @@ def render_html(report: dict[str, Any]) -> str:
         lb = sdata.get("primary_leaderboard", [])
         lb_html = ""
         if lb:
+            has_uncertain_common = any(r.get("case_uncertain", 0) > 0 for r in lb)
+            lb_note = (
+                "<p class='muted'><strong>Observed Intersection Geomean (Unranked):</strong> "
+                "≥1 underlying common case has high-noise uncertainty; headline ranks are suppressed.</p>"
+                if has_uncertain_common
+                else ""
+            )
             trs = "".join(
-                f"<tr><td><strong>{_esc(r['rank_label'])}</strong></td>"
+                f"<tr><td>{'obs (noisy)' if has_uncertain_common else '<strong>' + _esc(r['rank_label']) + '</strong>'}</td>"
                 f"<td><code>{_esc(r['display_name'])}</code></td>"
                 f"<td>{_esc(r.get('version') or '—')}</td>"
                 f"<td>{_esc(r.get('coverage_label'))}</td>"
                 f"<td class='num'>{_fmt_ms(r['geomean_ms'])}</td>"
                 f"<td class='num'><strong>{_fmt_ratio(r['geomean_ratio_vs_baseline'])}</strong></td>"
-                f"<td class='num'>{r['case_rank1_sole']} / {r['case_rank1_tied']} / {r.get('case_uncertain', 0)}</td></tr>"
+                f"<td class='num'>{r['case_rank1_sole']} / {r['case_rank1_tied']}</td>"
+                f"<td class='num'>{r.get('case_uncertain', 0)}</td></tr>"
                 for r in lb
             )
             lb_html = (
-                "<table><thead><tr><th>Rank</th><th>Participant</th><th>Version</th><th>Coverage</th>"
-                "<th class='num'>Geomean (ms)</th><th class='num'>Ratio vs Base</th><th class='num'>#1 (Sole/Tied/Unc)</th></tr></thead>"
+                lb_note
+                + "<table><thead><tr><th>Rank</th><th>Participant</th><th>Version</th><th>Coverage</th>"
+                "<th class='num'>Geomean (ms)</th><th class='num'>Ratio vs Base</th>"
+                "<th class='num'>Case #1 (Sole/Tied)</th><th class='num'>Uncertain Cases</th></tr></thead>"
                 f"<tbody>{trs}</tbody></table>"
             )
         else:
@@ -109,11 +126,21 @@ def render_html(report: dict[str, Any]) -> str:
 
         gm_svg = svg_geomean_chart(sid, sdata)
         bar_svg = svg_case_bars_chart(sid, groups)
+        rankable = sdata.get("rankable_unmodified_cases", [])
+        sec_unmod = [g for g in groups if g.get("section_id") == sid and g.get("kind") == "unmodified"]
+        active_ranked = [
+            g["case"] for g in sec_unmod
+            if g.get("ranking_policy", {}).get("allow_unified_ranking")
+            and not g.get("startup_dominated_unranked")
+            and sum(1 for e in g.get("entries", []) if e.get("valid_for_ranking") and e["participant"]["role"] == "primary") >= 2
+        ]
+        solo_or_unranked = [c for c in rankable if c not in active_ranked]
+        solo_s = f", unranked/solo: {len(solo_or_unranked)}" if solo_or_unranked else ""
         sec_blocks.append(
             f"<section class='card sec-block' data-section='{_esc(sid)}'>"
             f"<h3>{_esc(sdata.get('title', sid))} <code>{_esc(sid)}</code></h3>"
             f"<p class='muted'>Unmodified: {sdata.get('total_unmodified_cases', 0)} "
-            f"(rankable: {len(sdata.get('rankable_unmodified_cases', []))}, "
+            f"(actively ranked: {len(active_ranked)}{solo_s}, "
             f"observation-only: {len(sdata.get('observation_only_cases', []))}) · "
             f"Variants: {len(sdata.get('variant_cases', []))}</p>"
             f"{f'<div class=\"chart-wrap\">{gm_svg}</div>' if gm_svg else ''}"
@@ -146,7 +173,7 @@ def render_html(report: dict[str, Any]) -> str:
             f"{f'<div class=\"chart-wrap\">{gb_svg}</div>' if gb_svg else ''}"
             "<table><thead><tr><th>Section</th><th>Case</th><th>Kind</th><th class='num'>native (ms)</th>"
             "<th class='num'>llvm (ms)</th><th>LLVM vs native</th><th class='num'>c (ms)</th>"
-            "<th>C vs native</th><th class='num'>native RSS (MiB)</th></tr></thead>"
+            "<th>C vs native</th><th class='num'>native Med Peak RSS (MiB)</th></tr></thead>"
             f"<tbody>{''.join(gb_rows)}</tbody></table></section>"
         )
 
@@ -156,12 +183,18 @@ def render_html(report: dict[str, Any]) -> str:
         sid = g.get("section_id", "")
         pol = g.get("ranking_policy", {})
         kt = g["kind"] + (f":{g['variant_id']}" if g.get("variant_id") else "")
+        has_noisy_primary = bool(pol.get("allow_unified_ranking")) and any(
+            (e.get("rank") or {}).get("uncertain_noise")
+            for e in g["entries"]
+            if e["participant"]["role"] == "primary"
+        )
         for e in g["entries"]:
             p = e["participant"]
             st = e["stats"]
             valid = bool(e.get("measured_valid"))
             if e.get("rank"):
-                rk_s = e["rank"]["rank_label"]
+                lbl = e["rank"]["rank_label"]
+                rk_s = f"obs (auto: {lbl})" if has_noisy_primary else lbl
             elif e.get("exclude_from_ranking"):
                 rk_s = "UNRANKED"
             elif g.get("startup_dominated_unranked"):
@@ -280,7 +313,7 @@ def render_html(report: dict[str, Any]) -> str:
     <h2>Complete Case Inventory (All Cases Retained)</h2>
     <table><thead><tr>
       <th>Section</th><th>Case</th><th>Kind</th><th>Participant</th><th>Role</th><th>Rank</th>
-      <th class="num">Median (ms)</th><th class="num">IQR%</th><th class="num">RSS (MiB)</th><th class="num">MinFlt</th>
+      <th class="num">Median (ms)</th><th class="num">IQR%</th><th class="num">Med Peak RSS (MiB)</th><th class="num">Med MinFlt</th>
       <th>vs gordon-native</th><th>Equiv</th><th>Tags / Status</th>
     </tr></thead><tbody id="inv-body">{''.join(inv_rows)}</tbody></table>
   </section>

@@ -1,7 +1,6 @@
 """Reproducible single-core benchmark scheduler, verifier, and reporter.
 
-Staged in build/upstream-run/ and designed for clean relocation into bench/upstream/
-without touching bench/*.py or invalidating legacy runner_sha256 manifests.
+Standalone portable package under bench/upstream/ (leaves legacy bench/*.py untouched).
 """
 
 __version__ = "0.2.0"
