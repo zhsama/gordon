@@ -1,0 +1,121 @@
+{
+  "name": "gordan",
+  "displayName": "Gordan",
+  "description": "Gordan syntax highlighting, language support, verification, builds and tests.",
+  "publisher": "gordan",
+  "version": "0.1.0",
+  "engines": { "vscode": "^1.91.0" },
+  "categories": ["Programming Languages"],
+  "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false },
+    "virtualWorkspaces": { "supported": false }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "gordan",
+        "aliases": ["Gordan", "gordan"],
+        "extensions": [".gd"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "gordan",
+        "scopeName": "source.gordan",
+        "path": "./syntaxes/gordan.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "gordan.verifyFile",
+        "category": "Gordan",
+        "title": "Verify File",
+        "enablement": "editorLangId == gordan && resourceScheme == file"
+      },
+      {
+        "command": "gordan.verifyFunction",
+        "category": "Gordan",
+        "title": "Verify Current Function",
+        "enablement": "editorLangId == gordan && resourceScheme == file"
+      },
+      {
+        "command": "gordan.verifyProject",
+        "category": "Gordan",
+        "title": "Verify Project",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "gordan.build",
+        "category": "Gordan",
+        "title": "Build Project",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "gordan.test",
+        "category": "Gordan",
+        "title": "Test Project",
+        "enablement": "workspaceFolderCount > 0"
+      }
+    ],
+    "taskDefinitions": [
+      {
+        "type": "gordan",
+        "required": ["args"],
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Arguments passed to the Gordan executable."
+          },
+          "cwd": {
+            "type": "string",
+            "description": "Working directory for the Gordan command."
+          }
+        }
+      }
+    ],
+    "problemMatchers": [
+      {
+        "name": "gordan",
+        "label": "Gordan",
+        "owner": "gordan-task",
+        "source": "gordan",
+        "fileLocation": "absolute",
+        "pattern": {
+          "regexp": "^(.+?):(\\d+):(\\d+): error: (.+)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "message": 4
+        }
+      }
+    ],
+    "configuration": {
+      "title": "Gordan",
+      "properties": {
+        "gordan.lint": {
+          "type": "string",
+          "default": "on",
+          "enum": ["off", "on", "unused"],
+          "enumDescriptions": [
+            "Only show compiler errors.",
+            "Also warn about likely mistakes, using the same checks as gordan lint.",
+            "Include unread local bindings, as in gordan lint --unused."
+          ],
+          "description": "Warnings to show for open Gordan files after type checking succeeds."
+        },
+        "gordan.path": {
+          "type": "string",
+          "default": "gordan",
+          "scope": "machine",
+          "description": "Path to the Gordan executable. Reload the window after changing this setting."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "12.0.0"
+  }
+}

@@ -1,0 +1,8 @@
+.gitignore
+**/*.map
+**/*.ts
+**/*.mts
+**/*.cts
+**/test/**
+**/tests/**
+**/lib/browser/**
