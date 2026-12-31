@@ -1,0 +1,3501 @@
+{
+  "schema_version": 1,
+  "machine": {
+    "utc": "2026-12-31T19:07:37.284340+00:00",
+    "platform": "Linux-6.12.115+-x86_64-with-glibc2.41",
+    "cpu": "Intel(R) Xeon(R) Processor",
+    "logical_cpus": 8,
+    "affinity": [
+      7
+    ],
+    "python": "3.13.5 (main, Aug 10 2026, 12:06:59) [GCC 14.2.0]",
+    "strip": "GNU strip (GNU Binutils for Debian) 2.44",
+    "readelf": "GNU readelf (GNU Binutils for Debian) 2.44"
+  },
+  "tools": {
+    "gordon": {
+      "group": "release_default",
+      "source": "main.gd",
+      "reuse_key": "gordon",
+      "expect_user_dwarf": false,
+      "debug_granularity": "none (sectionless ELF, no DWARF/.symtab; reroll enabled)",
+      "gordonc_sha256": "1b8dea4ea67c34939a87d0bd549e81da3c3d7a297f14f2f79cad6af0e9b7e945",
+      "version": "gordon 0.1.0",
+      "command": [
+        "bin/gordon",
+        "build",
+        "{src}/main.gd",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "bin/gordon",
+      "sha256": "dca71775ab3e0d16b265106b7c7029bf2f00848b8d77ceafec4a35beb7c68b22"
+    },
+    "gordon-scalar": {
+      "group": "ablation",
+      "source": "main.gd",
+      "reuse_key": "gordon-scalar",
+      "expect_user_dwarf": false,
+      "debug_granularity": "none (ablation only: disables optional opts incl. reroll; not a dev profile)",
+      "gordonc_sha256": "1b8dea4ea67c34939a87d0bd549e81da3c3d7a297f14f2f79cad6af0e9b7e945",
+      "version": "gordon 0.1.0",
+      "command": [
+        "bin/gordon",
+        "build",
+        "{src}/main.gd",
+        "-o",
+        "{out}",
+        "--scalar"
+      ],
+      "compiler": "bin/gordon",
+      "sha256": "dca71775ab3e0d16b265106b7c7029bf2f00848b8d77ceafec4a35beb7c68b22"
+    },
+    "gordon-debug": {
+      "group": "dwarf_debug",
+      "source": "main.gd",
+      "reuse_key": null,
+      "expect_user_dwarf": true,
+      "debug_granularity": "DWARF 4 line-table + CU/function names + .symtab (no var types/locations; reroll enabled)",
+      "gordonc_sha256": "1b8dea4ea67c34939a87d0bd549e81da3c3d7a297f14f2f79cad6af0e9b7e945",
+      "version": "gordon 0.1.0",
+      "command": [
+        "bin/gordon",
+        "build",
+        "-g",
+        "{src}/main.gd",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "bin/gordon",
+      "sha256": "dca71775ab3e0d16b265106b7c7029bf2f00848b8d77ceafec4a35beb7c68b22"
+    },
+    "gordon-debug-scalar": {
+      "group": "dwarf_ablation",
+      "source": "main.gd",
+      "reuse_key": null,
+      "expect_user_dwarf": true,
+      "debug_granularity": "DWARF 4 line-table + .symtab (ablation: disables optional opts incl. reroll)",
+      "gordonc_sha256": "1b8dea4ea67c34939a87d0bd549e81da3c3d7a297f14f2f79cad6af0e9b7e945",
+      "version": "gordon 0.1.0",
+      "command": [
+        "bin/gordon",
+        "build",
+        "-g",
+        "--scalar",
+        "{src}/main.gd",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "bin/gordon",
+      "sha256": "dca71775ab3e0d16b265106b7c7029bf2f00848b8d77ceafec4a35beb7c68b22"
+    },
+    "blood-release-default": {
+      "group": "release_default",
+      "source": "main.blood",
+      "reuse_key": null,
+      "expect_user_dwarf": false,
+      "debug_granularity": "none (.eh_frame only; default --release without forced --lto full)",
+      "environment": {
+        "BLOOD_CPU": "x86-64-v3",
+        "BLOOD_TOOLCHAIN": "local",
+        "BLOOD_CACHE_DIR": "{fresh}/cache"
+      },
+      "clang": "Debian clang version 19.1.7 (3+b1)",
+      "version": "blood 0.0.26 (#9278c48e, store vintage #33f2e756)",
+      "command": [
+        "<comparators>/blood/blood",
+        "build",
+        "--release",
+        "--offline",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "<comparators>/blood/blood",
+      "sha256": "f6f1c44da629d35f7fc79dfb3fe16bbc4ed8aaeaba0877659229b579e2413f40"
+    },
+    "blood-dev": {
+      "group": "dev_nodebug",
+      "source": "main.blood",
+      "reuse_key": "blood-dev",
+      "expect_user_dwarf": false,
+      "debug_granularity": "symbols only (.symtab/.strtab, no user DWARF)",
+      "environment": {
+        "BLOOD_CPU": "x86-64-v3",
+        "BLOOD_TOOLCHAIN": "local",
+        "BLOOD_CACHE_DIR": "{fresh}/cache"
+      },
+      "clang": "Debian clang version 19.1.7 (3+b1)",
+      "version": "blood 0.0.26 (#9278c48e, store vintage #33f2e756)",
+      "command": [
+        "<comparators>/blood/blood",
+        "build",
+        "--dev",
+        "--offline",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "<comparators>/blood/blood",
+      "sha256": "f6f1c44da629d35f7fc79dfb3fe16bbc4ed8aaeaba0877659229b579e2413f40"
+    },
+    "blood-dev-symbols": {
+      "group": "dwarf_debug",
+      "source": "main.blood",
+      "reuse_key": null,
+      "expect_user_dwarf": true,
+      "debug_granularity": "full DWARF (.debug_info/.debug_line/.debug_loc + .symtab)",
+      "environment": {
+        "BLOOD_CPU": "x86-64-v3",
+        "BLOOD_TOOLCHAIN": "local",
+        "BLOOD_CACHE_DIR": "{fresh}/cache"
+      },
+      "clang": "Debian clang version 19.1.7 (3+b1)",
+      "version": "blood 0.0.26 (#9278c48e, store vintage #33f2e756)",
+      "command": [
+        "<comparators>/blood/blood",
+        "build",
+        "--dev",
+        "--symbols",
+        "--offline",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "<comparators>/blood/blood",
+      "sha256": "f6f1c44da629d35f7fc79dfb3fe16bbc4ed8aaeaba0877659229b579e2413f40"
+    },
+    "blood-release-symbols": {
+      "group": "dwarf_debug",
+      "source": "main.blood",
+      "reuse_key": null,
+      "expect_user_dwarf": true,
+      "debug_granularity": "full DWARF on default --release (.debug_info/.debug_line/.debug_loc + .symtab)",
+      "environment": {
+        "BLOOD_CPU": "x86-64-v3",
+        "BLOOD_TOOLCHAIN": "local",
+        "BLOOD_CACHE_DIR": "{fresh}/cache"
+      },
+      "clang": "Debian clang version 19.1.7 (3+b1)",
+      "version": "blood 0.0.26 (#9278c48e, store vintage #33f2e756)",
+      "command": [
+        "<comparators>/blood/blood",
+        "build",
+        "--release",
+        "--symbols",
+        "--offline",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "<comparators>/blood/blood",
+      "sha256": "f6f1c44da629d35f7fc79dfb3fe16bbc4ed8aaeaba0877659229b579e2413f40"
+    },
+    "rattle-release-o3": {
+      "group": "release_default",
+      "source": "main.rs",
+      "reuse_key": null,
+      "expect_user_dwarf": false,
+      "debug_granularity": "symbols only (.symtab/.strtab; standard -O3 without --whole-program)",
+      "expected_flags": [
+        "--unproved",
+        "-O3"
+      ],
+      "version": "rattle commit:   3237c1496bb7566637d2bacf51c67d8c984d4e56",
+      "command": [
+        "<comparators>/rattle/rattle",
+        "build",
+        "--unproved",
+        "-O3",
+        "--crate-name",
+        "app",
+        "--output",
+        "{out}",
+        "--library-crates",
+        "core,os,access,heap,global,alloc,std",
+        "core=<comparators>/rattle-std/core.rti",
+        "os=<comparators>/rattle-std/os.rti",
+        "access=<comparators>/rattle-std/access.rti",
+        "heap=<comparators>/rattle-std/heap.rti",
+        "global=<comparators>/rattle-std/global.rti",
+        "alloc=<comparators>/rattle-std/alloc.rti",
+        "std=<comparators>/rattle-std/std.rti",
+        "app={src}/main.rs,core,std"
+      ],
+      "compiler": "<comparators>/rattle/rattle",
+      "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0"
+    },
+    "rattle-dev": {
+      "group": "dev_nodebug",
+      "source": "main.rs",
+      "reuse_key": "rattle-dev",
+      "expect_user_dwarf": false,
+      "debug_granularity": "symbols only (.symtab/.strtab; default Rattle dev)",
+      "wrapper_sha256": "309823b082c5ab1e537d3ad45ea95fdca0fb90acf0cdc37b88c2e39fbc85a969",
+      "expected_flags": [
+        "--unproved"
+      ],
+      "version": "rattle commit:   3237c1496bb7566637d2bacf51c67d8c984d4e56",
+      "command": [
+        "<comparators>/build-rattle-dev",
+        "{src}/main.rs",
+        "{out}"
+      ],
+      "compiler": "<comparators>/rattle/rattle",
+      "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0"
+    },
+    "rust": {
+      "group": "release_default",
+      "source": "main.rs",
+      "reuse_key": "rust",
+      "expect_user_dwarf": false,
+      "debug_granularity": "none (-C opt-level=3 -C strip=symbols, no LTO)",
+      "version": "rustc 1.101.0 (4fe83d837 2026-12-22)\nbinary: rustc\ncommit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25\ncommit-date: 2026-12-22\nhost: x86_64-unknown-linux-gnu\nrelease: 1.101.0\nLLVM version: 23.1.8",
+      "rustc_sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b",
+      "command": [
+        "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+        "--edition",
+        "2024",
+        "-C",
+        "target-cpu=x86-64-v3",
+        "-C",
+        "opt-level=3",
+        "-C",
+        "strip=symbols",
+        "{src}/main.rs",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+      "sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b"
+    },
+    "rust-dev-nodebug": {
+      "group": "dev_nodebug",
+      "source": "main.rs",
+      "reuse_key": null,
+      "expect_user_dwarf": false,
+      "debug_granularity": "no user-source DWARF (-C opt-level=0 -C debuginfo=0; prebuilt libstd retains std DWARF)",
+      "version": "rustc 1.101.0 (4fe83d837 2026-12-22)\nbinary: rustc\ncommit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25\ncommit-date: 2026-12-22\nhost: x86_64-unknown-linux-gnu\nrelease: 1.101.0\nLLVM version: 23.1.8",
+      "rustc_sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b",
+      "command": [
+        "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+        "--edition",
+        "2024",
+        "-C",
+        "target-cpu=x86-64-v3",
+        "-C",
+        "opt-level=0",
+        "-C",
+        "debuginfo=0",
+        "{src}/main.rs",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+      "sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b"
+    },
+    "rust-dev-lines": {
+      "group": "dwarf_debug",
+      "source": "main.rs",
+      "reuse_key": null,
+      "expect_user_dwarf": true,
+      "debug_granularity": "DWARF line-tables-only (-C opt-level=0 -C debuginfo=line-tables-only; closest to gordon -g)",
+      "version": "rustc 1.101.0 (4fe83d837 2026-12-22)\nbinary: rustc\ncommit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25\ncommit-date: 2026-12-22\nhost: x86_64-unknown-linux-gnu\nrelease: 1.101.0\nLLVM version: 23.1.8",
+      "rustc_sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b",
+      "command": [
+        "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+        "--edition",
+        "2024",
+        "-C",
+        "target-cpu=x86-64-v3",
+        "-C",
+        "opt-level=0",
+        "-C",
+        "debuginfo=line-tables-only",
+        "{src}/main.rs",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+      "sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b"
+    },
+    "rust-release-lines": {
+      "group": "dwarf_debug",
+      "source": "main.rs",
+      "reuse_key": null,
+      "expect_user_dwarf": true,
+      "debug_granularity": "DWARF line-tables-only (-C opt-level=3 -C debuginfo=line-tables-only)",
+      "version": "rustc 1.101.0 (4fe83d837 2026-12-22)\nbinary: rustc\ncommit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25\ncommit-date: 2026-12-22\nhost: x86_64-unknown-linux-gnu\nrelease: 1.101.0\nLLVM version: 23.1.8",
+      "rustc_sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b",
+      "command": [
+        "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+        "--edition",
+        "2024",
+        "-C",
+        "target-cpu=x86-64-v3",
+        "-C",
+        "opt-level=3",
+        "-C",
+        "debuginfo=line-tables-only",
+        "{src}/main.rs",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+      "sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b"
+    },
+    "rust-debug": {
+      "group": "dwarf_debug",
+      "source": "main.rs",
+      "reuse_key": "rust-debug",
+      "expect_user_dwarf": true,
+      "debug_granularity": "full DWARF (-C opt-level=0 -C debuginfo=2, incl. .debug_loc/types)",
+      "version": "rustc 1.101.0 (4fe83d837 2026-12-22)\nbinary: rustc\ncommit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25\ncommit-date: 2026-12-22\nhost: x86_64-unknown-linux-gnu\nrelease: 1.101.0\nLLVM version: 23.1.8",
+      "rustc_sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b",
+      "command": [
+        "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+        "--edition",
+        "2024",
+        "-C",
+        "target-cpu=x86-64-v3",
+        "-C",
+        "opt-level=0",
+        "-C",
+        "debuginfo=2",
+        "{src}/main.rs",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+      "sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b"
+    }
+  },
+  "unsupported": {
+    "rattle-debug": {
+      "group": "dwarf_debug",
+      "status": "unsupported",
+      "reason": "rattle 3237c1496 provides no -g / DWARF debuginfo emission option; all build modes emit .symtab/.strtab only (no .debug_* sections)."
+    }
+  },
+  "runner_sha256": {
+    "run.py": "fb6581306affe034f5836504782dd2539491420e4ff9fca5322f244334f5d215",
+    "oracle.py": "34362866148416d5ab0df78f0898b2dfc74f9a6d9c649ae82bd30425dc65171f",
+    "backends.py": "a19d87897dee6161c131ce2714136d0100fedf754ab05707b52d51aaf26383fc",
+    "scale.py": "94b7336ad947bdaf272fcc510d6f48503e8c2a6adb9602d7c9de9357db178356"
+  },
+  "protocol": {
+    "builds": 3,
+    "clock": "perf_counter_ns",
+    "fanout": 64,
+    "output_mode": "overwrite",
+    "order": "rotate left by round among freshly measured tools; identical-parameter rows reused when verified",
+    "tool_order": [
+      "gordon",
+      "gordon-scalar",
+      "gordon-debug",
+      "gordon-debug-scalar",
+      "blood-release-default",
+      "blood-dev",
+      "blood-dev-symbols",
+      "blood-release-symbols",
+      "rattle-release-o3",
+      "rattle-dev",
+      "rust",
+      "rust-dev-nodebug",
+      "rust-dev-lines",
+      "rust-release-lines",
+      "rust-debug"
+    ],
+    "workload_order": [
+      100,
+      1000,
+      10000
+    ]
+  },
+  "elf_debug_probes": {},
+  "workloads": {
+    "100": {
+      "functions": 100,
+      "helpers": 3,
+      "files": {
+        "main.blood": {
+          "bytes": 12323,
+          "sha256": "5a84a14c57eff83bba65a23038fde76643ef2b2c2f2b6e8110db4dbef4e17d27"
+        },
+        "main.gd": {
+          "bytes": 10966,
+          "sha256": "08d56e31ce55b39658ab8b93c3e1d0a63a108db753ba12fd4979f0d3ca5e9a8d"
+        },
+        "main.rs": {
+          "bytes": 12434,
+          "sha256": "92198000350785b07c0e85e1bc030587d2218d4cc09bf843e1477f9a44697a0f"
+        },
+        "package.blood": {
+          "bytes": 75,
+          "sha256": "ae8d75f5ac2b470ca59cfd9bd7d887bec46772905dbecc56cb18b24faa8431d3"
+        }
+      },
+      "expected_stdout": {
+        "0": "1800863596\n",
+        "1": "102007027\n",
+        "123456789": "309582124\n",
+        "2147483647": "2123346635\n"
+      },
+      "samples": {
+        "gordon": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 829136,
+              "raw_bytes": 1368,
+              "raw_sha256": "c6d3790a6888f4a748a166f627154bdc7233be6d57fadf8acdaa133dd8183310",
+              "stripped_bytes": 1368,
+              "stripped_sha256": "c6d3790a6888f4a748a166f627154bdc7233be6d57fadf8acdaa133dd8183310",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 793833,
+              "raw_bytes": 1368,
+              "raw_sha256": "c6d3790a6888f4a748a166f627154bdc7233be6d57fadf8acdaa133dd8183310",
+              "stripped_bytes": 1368,
+              "stripped_sha256": "c6d3790a6888f4a748a166f627154bdc7233be6d57fadf8acdaa133dd8183310",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 825121,
+              "raw_bytes": 1368,
+              "raw_sha256": "c6d3790a6888f4a748a166f627154bdc7233be6d57fadf8acdaa133dd8183310",
+              "stripped_bytes": 1368,
+              "stripped_sha256": "c6d3790a6888f4a748a166f627154bdc7233be6d57fadf8acdaa133dd8183310",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 825121,
+          "median_stripped_bytes": 1368
+        },
+        "gordon-scalar": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 778616,
+              "raw_bytes": 5766,
+              "raw_sha256": "d8e2a450785eb308b41fd2ef7a6900281043f83b9f849c8260cc48d4671d03b5",
+              "stripped_bytes": 5766,
+              "stripped_sha256": "d8e2a450785eb308b41fd2ef7a6900281043f83b9f849c8260cc48d4671d03b5",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 888699,
+              "raw_bytes": 5766,
+              "raw_sha256": "d8e2a450785eb308b41fd2ef7a6900281043f83b9f849c8260cc48d4671d03b5",
+              "stripped_bytes": 5766,
+              "stripped_sha256": "d8e2a450785eb308b41fd2ef7a6900281043f83b9f849c8260cc48d4671d03b5",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 799232,
+              "raw_bytes": 5766,
+              "raw_sha256": "d8e2a450785eb308b41fd2ef7a6900281043f83b9f849c8260cc48d4671d03b5",
+              "stripped_bytes": 5766,
+              "stripped_sha256": "d8e2a450785eb308b41fd2ef7a6900281043f83b9f849c8260cc48d4671d03b5",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 799232,
+          "median_stripped_bytes": 5766
+        },
+        "gordon-debug": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 1392413,
+              "raw_bytes": 2680,
+              "raw_sha256": "188506a3804347e240e0889ad4f91751bf9b48c975fa8b39fc16a19ec1639db2",
+              "stripped_bytes": 1648,
+              "stripped_sha256": "5e9cb3f07c978b2adea66c701e3fb85bdeeb348caca3379fdaead2f2bd7fbe51",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 1420783,
+              "raw_bytes": 2680,
+              "raw_sha256": "188506a3804347e240e0889ad4f91751bf9b48c975fa8b39fc16a19ec1639db2",
+              "stripped_bytes": 1648,
+              "stripped_sha256": "5e9cb3f07c978b2adea66c701e3fb85bdeeb348caca3379fdaead2f2bd7fbe51",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 1399584,
+              "raw_bytes": 2680,
+              "raw_sha256": "188506a3804347e240e0889ad4f91751bf9b48c975fa8b39fc16a19ec1639db2",
+              "stripped_bytes": 1648,
+              "stripped_sha256": "5e9cb3f07c978b2adea66c701e3fb85bdeeb348caca3379fdaead2f2bd7fbe51",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 1399584,
+          "median_stripped_bytes": 1648
+        },
+        "gordon-debug-scalar": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 1437142,
+              "raw_bytes": 15664,
+              "raw_sha256": "caf68b23375ffd12fd6be00aeef9df3e26edf6aacecc94c758b25a72f90dec6e",
+              "stripped_bytes": 6048,
+              "stripped_sha256": "e18f0094080ff32df9dabc9c92e326951deac42630d04e9efa560a83638bbb98",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 1526729,
+              "raw_bytes": 15664,
+              "raw_sha256": "caf68b23375ffd12fd6be00aeef9df3e26edf6aacecc94c758b25a72f90dec6e",
+              "stripped_bytes": 6048,
+              "stripped_sha256": "e18f0094080ff32df9dabc9c92e326951deac42630d04e9efa560a83638bbb98",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 1431823,
+              "raw_bytes": 15664,
+              "raw_sha256": "caf68b23375ffd12fd6be00aeef9df3e26edf6aacecc94c758b25a72f90dec6e",
+              "stripped_bytes": 6048,
+              "stripped_sha256": "e18f0094080ff32df9dabc9c92e326951deac42630d04e9efa560a83638bbb98",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 1437142,
+          "median_stripped_bytes": 6048
+        },
+        "blood-release-default": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 742150231,
+              "raw_bytes": 150664,
+              "raw_sha256": "1c535e95c2e722b59427708aeb8c261bba28c3c389415d352a4249ff3fb36eae",
+              "stripped_bytes": 150664,
+              "stripped_sha256": "f333a3c4424166143a7b1548005f3492512c9cdf924d2e8895d2194bc5b0f299",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 732000335,
+              "raw_bytes": 150664,
+              "raw_sha256": "1c535e95c2e722b59427708aeb8c261bba28c3c389415d352a4249ff3fb36eae",
+              "stripped_bytes": 150664,
+              "stripped_sha256": "f333a3c4424166143a7b1548005f3492512c9cdf924d2e8895d2194bc5b0f299",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 719755850,
+              "raw_bytes": 150664,
+              "raw_sha256": "1c535e95c2e722b59427708aeb8c261bba28c3c389415d352a4249ff3fb36eae",
+              "stripped_bytes": 150664,
+              "stripped_sha256": "f333a3c4424166143a7b1548005f3492512c9cdf924d2e8895d2194bc5b0f299",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 732000335,
+          "median_stripped_bytes": 150664
+        },
+        "blood-dev": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 438187889,
+              "raw_bytes": 479584,
+              "raw_sha256": "c5884bbbb01a36b4e0c085ccd4fbc0f8dc8148018d9b5ff1955f062fc75e43aa",
+              "stripped_bytes": 382672,
+              "stripped_sha256": "0b346cdf98c09395b321b0f20bd19bc6092b22be99afff78d6dd59a24d359f1a",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 436381713,
+              "raw_bytes": 479584,
+              "raw_sha256": "c5884bbbb01a36b4e0c085ccd4fbc0f8dc8148018d9b5ff1955f062fc75e43aa",
+              "stripped_bytes": 382672,
+              "stripped_sha256": "0b346cdf98c09395b321b0f20bd19bc6092b22be99afff78d6dd59a24d359f1a",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 435124844,
+              "raw_bytes": 479584,
+              "raw_sha256": "c5884bbbb01a36b4e0c085ccd4fbc0f8dc8148018d9b5ff1955f062fc75e43aa",
+              "stripped_bytes": 382672,
+              "stripped_sha256": "0b346cdf98c09395b321b0f20bd19bc6092b22be99afff78d6dd59a24d359f1a",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 436381713,
+          "median_stripped_bytes": 382672
+        },
+        "blood-dev-symbols": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 950764065,
+              "raw_bytes": 780288,
+              "raw_sha256": "5ca855508cd83e4f66cf69a7fd35d6646d9db4a7315260f88095842b7f5f81af",
+              "stripped_bytes": 244280,
+              "stripped_sha256": "f9fd592a55908dbcf00779301d4460317b3a0810f14370056c88aa545f696e89",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_str",
+                ".debug_line",
+                ".debug_ranges",
+                ".debug_loc",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 932829660,
+              "raw_bytes": 780288,
+              "raw_sha256": "5ca855508cd83e4f66cf69a7fd35d6646d9db4a7315260f88095842b7f5f81af",
+              "stripped_bytes": 244280,
+              "stripped_sha256": "f9fd592a55908dbcf00779301d4460317b3a0810f14370056c88aa545f696e89",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_str",
+                ".debug_line",
+                ".debug_ranges",
+                ".debug_loc",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 944558305,
+              "raw_bytes": 780288,
+              "raw_sha256": "5ca855508cd83e4f66cf69a7fd35d6646d9db4a7315260f88095842b7f5f81af",
+              "stripped_bytes": 244280,
+              "stripped_sha256": "f9fd592a55908dbcf00779301d4460317b3a0810f14370056c88aa545f696e89",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_str",
+                ".debug_line",
+                ".debug_ranges",
+                ".debug_loc",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 944558305,
+          "median_stripped_bytes": 244280
+        },
+        "blood-release-symbols": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 3616751714,
+              "raw_bytes": 977064,
+              "raw_sha256": "2693da0f81d97f7705cf824c2978401cb1f0f62e1af16de11beccdb0ba90755b",
+              "stripped_bytes": 144640,
+              "stripped_sha256": "ea483046bf80422a0643cdfd64fe2d096871f2609d9906911330e0c7a05b61dd",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 3564285486,
+              "raw_bytes": 977064,
+              "raw_sha256": "2693da0f81d97f7705cf824c2978401cb1f0f62e1af16de11beccdb0ba90755b",
+              "stripped_bytes": 144640,
+              "stripped_sha256": "ea483046bf80422a0643cdfd64fe2d096871f2609d9906911330e0c7a05b61dd",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 3604802751,
+              "raw_bytes": 977064,
+              "raw_sha256": "2693da0f81d97f7705cf824c2978401cb1f0f62e1af16de11beccdb0ba90755b",
+              "stripped_bytes": 144640,
+              "stripped_sha256": "ea483046bf80422a0643cdfd64fe2d096871f2609d9906911330e0c7a05b61dd",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 3604802751,
+          "median_stripped_bytes": 144640
+        },
+        "rattle-release-o3": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 341712522,
+              "raw_bytes": 164560,
+              "raw_sha256": "33e31138880227bef5353bda46e38a2114d56352363ecf734ad4f668c7464232",
+              "stripped_bytes": 146264,
+              "stripped_sha256": "4d70c6d8c8437e4351fbc5b762ac2a2c51a580c8c1072188d8a1cb3cf41f8380",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 359496006,
+              "raw_bytes": 164560,
+              "raw_sha256": "33e31138880227bef5353bda46e38a2114d56352363ecf734ad4f668c7464232",
+              "stripped_bytes": 146264,
+              "stripped_sha256": "4d70c6d8c8437e4351fbc5b762ac2a2c51a580c8c1072188d8a1cb3cf41f8380",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 357695729,
+              "raw_bytes": 164560,
+              "raw_sha256": "33e31138880227bef5353bda46e38a2114d56352363ecf734ad4f668c7464232",
+              "stripped_bytes": 146264,
+              "stripped_sha256": "4d70c6d8c8437e4351fbc5b762ac2a2c51a580c8c1072188d8a1cb3cf41f8380",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 357695729,
+          "median_stripped_bytes": 146264
+        },
+        "rattle-dev": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 16949571,
+              "raw_bytes": 177552,
+              "raw_sha256": "19b0c507993c55e84c62c0771e1d3e8f52b5c098d610eb723af85ca909e1c9eb",
+              "stripped_bytes": 156600,
+              "stripped_sha256": "f1ee939198ee2f23ebc02b068175a49e58d128cdba1b93cb1916d4c7384007f9",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 20418687,
+              "raw_bytes": 177552,
+              "raw_sha256": "19b0c507993c55e84c62c0771e1d3e8f52b5c098d610eb723af85ca909e1c9eb",
+              "stripped_bytes": 156600,
+              "stripped_sha256": "f1ee939198ee2f23ebc02b068175a49e58d128cdba1b93cb1916d4c7384007f9",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 20663837,
+              "raw_bytes": 177552,
+              "raw_sha256": "19b0c507993c55e84c62c0771e1d3e8f52b5c098d610eb723af85ca909e1c9eb",
+              "stripped_bytes": 156600,
+              "stripped_sha256": "f1ee939198ee2f23ebc02b068175a49e58d128cdba1b93cb1916d4c7384007f9",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 20418687,
+          "median_stripped_bytes": 156600
+        },
+        "rust": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 125156907,
+              "raw_bytes": 343232,
+              "raw_sha256": "4cbd79ffc7675f21767c9efa862ed3081c63c0e12f7ab67c609f24d8dac806f9",
+              "stripped_bytes": 343232,
+              "stripped_sha256": "253b845e0718fc028b0bdefc84d329063b31cd869e9499d374bde1219e2b61c9",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 127875239,
+              "raw_bytes": 343232,
+              "raw_sha256": "4cbd79ffc7675f21767c9efa862ed3081c63c0e12f7ab67c609f24d8dac806f9",
+              "stripped_bytes": 343232,
+              "stripped_sha256": "253b845e0718fc028b0bdefc84d329063b31cd869e9499d374bde1219e2b61c9",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 133827063,
+              "raw_bytes": 343232,
+              "raw_sha256": "4cbd79ffc7675f21767c9efa862ed3081c63c0e12f7ab67c609f24d8dac806f9",
+              "stripped_bytes": 343232,
+              "stripped_sha256": "253b845e0718fc028b0bdefc84d329063b31cd869e9499d374bde1219e2b61c9",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 127875239,
+          "median_stripped_bytes": 343232
+        },
+        "rust-dev-nodebug": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 73209735,
+              "raw_bytes": 4636792,
+              "raw_sha256": "db64a0370818e19a1b8767bd97af82ec3337fa487b9f4b8bc831ab5ca771f439",
+              "stripped_bytes": 354368,
+              "stripped_sha256": "7b64c4b14bee5cb629cea21f78cc57d205230ced3d838cbb1e46e6e199654c85",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 71892536,
+              "raw_bytes": 4636792,
+              "raw_sha256": "db64a0370818e19a1b8767bd97af82ec3337fa487b9f4b8bc831ab5ca771f439",
+              "stripped_bytes": 354368,
+              "stripped_sha256": "7b64c4b14bee5cb629cea21f78cc57d205230ced3d838cbb1e46e6e199654c85",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 77433100,
+              "raw_bytes": 4636792,
+              "raw_sha256": "db64a0370818e19a1b8767bd97af82ec3337fa487b9f4b8bc831ab5ca771f439",
+              "stripped_bytes": 354368,
+              "stripped_sha256": "7b64c4b14bee5cb629cea21f78cc57d205230ced3d838cbb1e46e6e199654c85",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 73209735,
+          "median_stripped_bytes": 354368
+        },
+        "rust-dev-lines": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 77216017,
+              "raw_bytes": 4661864,
+              "raw_sha256": "58e63f7509c73d85c26e83fd84fa4681a200c76a4ad1d18e3a303bd2cc8ef4db",
+              "stripped_bytes": 354504,
+              "stripped_sha256": "dcd2f84fd89f1393c75b197b8b14dec9c8bb6848dc14e26a7c53469da9a281d6",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 72689264,
+              "raw_bytes": 4661864,
+              "raw_sha256": "58e63f7509c73d85c26e83fd84fa4681a200c76a4ad1d18e3a303bd2cc8ef4db",
+              "stripped_bytes": 354504,
+              "stripped_sha256": "dcd2f84fd89f1393c75b197b8b14dec9c8bb6848dc14e26a7c53469da9a281d6",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 78062146,
+              "raw_bytes": 4661864,
+              "raw_sha256": "58e63f7509c73d85c26e83fd84fa4681a200c76a4ad1d18e3a303bd2cc8ef4db",
+              "stripped_bytes": 354504,
+              "stripped_sha256": "dcd2f84fd89f1393c75b197b8b14dec9c8bb6848dc14e26a7c53469da9a281d6",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 77216017,
+          "median_stripped_bytes": 354504
+        },
+        "rust-release-lines": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 132573532,
+              "raw_bytes": 4632320,
+              "raw_sha256": "0559246f738e05ca328cddc79f39a88bc862121b5cb1f3a9f4a9d62982210006",
+              "stripped_bytes": 343344,
+              "stripped_sha256": "bed60bbaaea0c6acfffd64227e1119f24f90bb9ff611c45cba4c727d39df56dc",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 129257971,
+              "raw_bytes": 4632320,
+              "raw_sha256": "0559246f738e05ca328cddc79f39a88bc862121b5cb1f3a9f4a9d62982210006",
+              "stripped_bytes": 343344,
+              "stripped_sha256": "bed60bbaaea0c6acfffd64227e1119f24f90bb9ff611c45cba4c727d39df56dc",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 138192849,
+              "raw_bytes": 4632320,
+              "raw_sha256": "0559246f738e05ca328cddc79f39a88bc862121b5cb1f3a9f4a9d62982210006",
+              "stripped_bytes": 343344,
+              "stripped_sha256": "bed60bbaaea0c6acfffd64227e1119f24f90bb9ff611c45cba4c727d39df56dc",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 132573532,
+          "median_stripped_bytes": 343344
+        },
+        "rust-debug": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 80900130,
+              "raw_bytes": 4702888,
+              "raw_sha256": "d98acd8aa89fae1c870f4dc2c8cc79926975ca67b585e8e16a2ed9bd97b46cfb",
+              "stripped_bytes": 358888,
+              "stripped_sha256": "34498d9e0af208fdf448ff35654bc532a3f0209fe558a1cf70155f0df60d20a4",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 78470712,
+              "raw_bytes": 4702888,
+              "raw_sha256": "d98acd8aa89fae1c870f4dc2c8cc79926975ca67b585e8e16a2ed9bd97b46cfb",
+              "stripped_bytes": 358888,
+              "stripped_sha256": "34498d9e0af208fdf448ff35654bc532a3f0209fe558a1cf70155f0df60d20a4",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 85178195,
+              "raw_bytes": 4702888,
+              "raw_sha256": "d98acd8aa89fae1c870f4dc2c8cc79926975ca67b585e8e16a2ed9bd97b46cfb",
+              "stripped_bytes": 358888,
+              "stripped_sha256": "34498d9e0af208fdf448ff35654bc532a3f0209fe558a1cf70155f0df60d20a4",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 80900130,
+          "median_stripped_bytes": 358888
+        }
+      }
+    },
+    "1000": {
+      "functions": 1000,
+      "helpers": 17,
+      "files": {
+        "main.blood": {
+          "bytes": 123260,
+          "sha256": "45febd1456cd842d08b8cb86f80e53345f7634090f25ad668c51f350d06aedca"
+        },
+        "main.gd": {
+          "bytes": 111173,
+          "sha256": "12d8a3ecc6fdaefef99df3472abf60f7595b3ada56b0c4036a8bad1bc62d2097"
+        },
+        "main.rs": {
+          "bytes": 125185,
+          "sha256": "418d248e62e4b4876e65e855f0928f87d580ccfe8295233428b612baf78217a6"
+        },
+        "package.blood": {
+          "bytes": 75,
+          "sha256": "ae8d75f5ac2b470ca59cfd9bd7d887bec46772905dbecc56cb18b24faa8431d3"
+        }
+      },
+      "expected_stdout": {
+        "0": "2099971915\n",
+        "1": "359414553\n",
+        "123456789": "446441889\n",
+        "2147483647": "1938332702\n"
+      },
+      "samples": {
+        "gordon": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 2019615,
+              "raw_bytes": 2460,
+              "raw_sha256": "bbd33c1a416508f1b0a2fb2b8a4a41488e205ea67bd7c28dc248d5a283513bd1",
+              "stripped_bytes": 2460,
+              "stripped_sha256": "bbd33c1a416508f1b0a2fb2b8a4a41488e205ea67bd7c28dc248d5a283513bd1",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 2055312,
+              "raw_bytes": 2460,
+              "raw_sha256": "bbd33c1a416508f1b0a2fb2b8a4a41488e205ea67bd7c28dc248d5a283513bd1",
+              "stripped_bytes": 2460,
+              "stripped_sha256": "bbd33c1a416508f1b0a2fb2b8a4a41488e205ea67bd7c28dc248d5a283513bd1",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 2111145,
+              "raw_bytes": 2460,
+              "raw_sha256": "bbd33c1a416508f1b0a2fb2b8a4a41488e205ea67bd7c28dc248d5a283513bd1",
+              "stripped_bytes": 2460,
+              "stripped_sha256": "bbd33c1a416508f1b0a2fb2b8a4a41488e205ea67bd7c28dc248d5a283513bd1",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 2055312,
+          "median_stripped_bytes": 2460
+        },
+        "gordon-scalar": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 2502263,
+              "raw_bytes": 49263,
+              "raw_sha256": "18a9e09ff0e393eef347643f78423cc71e4ab22c4cb6edec4234f059538000c3",
+              "stripped_bytes": 49263,
+              "stripped_sha256": "18a9e09ff0e393eef347643f78423cc71e4ab22c4cb6edec4234f059538000c3",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 2736862,
+              "raw_bytes": 49263,
+              "raw_sha256": "18a9e09ff0e393eef347643f78423cc71e4ab22c4cb6edec4234f059538000c3",
+              "stripped_bytes": 49263,
+              "stripped_sha256": "18a9e09ff0e393eef347643f78423cc71e4ab22c4cb6edec4234f059538000c3",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 2450624,
+              "raw_bytes": 49263,
+              "raw_sha256": "18a9e09ff0e393eef347643f78423cc71e4ab22c4cb6edec4234f059538000c3",
+              "stripped_bytes": 49263,
+              "stripped_sha256": "18a9e09ff0e393eef347643f78423cc71e4ab22c4cb6edec4234f059538000c3",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 2502263,
+          "median_stripped_bytes": 49263
+        },
+        "gordon-debug": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 2981704,
+              "raw_bytes": 5144,
+              "raw_sha256": "2d6ec19b42a74395557f9aff53587f634c834dc417d770dfa752bf2d6eb8132a",
+              "stripped_bytes": 2744,
+              "stripped_sha256": "6be2160802b0235164ea0bff97ece1305d343b014483f756bad50cd339440389",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 2773469,
+              "raw_bytes": 5144,
+              "raw_sha256": "2d6ec19b42a74395557f9aff53587f634c834dc417d770dfa752bf2d6eb8132a",
+              "stripped_bytes": 2744,
+              "stripped_sha256": "6be2160802b0235164ea0bff97ece1305d343b014483f756bad50cd339440389",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 2725288,
+              "raw_bytes": 5144,
+              "raw_sha256": "2d6ec19b42a74395557f9aff53587f634c834dc417d770dfa752bf2d6eb8132a",
+              "stripped_bytes": 2744,
+              "stripped_sha256": "6be2160802b0235164ea0bff97ece1305d343b014483f756bad50cd339440389",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 2773469,
+          "median_stripped_bytes": 2744
+        },
+        "gordon-debug-scalar": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 3997998,
+              "raw_bytes": 141424,
+              "raw_sha256": "c32fff97cf96d9edfb97058dd52b757109c651670fb41fbf2ae9d45dba16aa7c",
+              "stripped_bytes": 49544,
+              "stripped_sha256": "8ff2860c7b5bd728f7b49ce94ce7e8e845e54109a3377f0ae8bf40ae302b3924",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 3847828,
+              "raw_bytes": 141424,
+              "raw_sha256": "c32fff97cf96d9edfb97058dd52b757109c651670fb41fbf2ae9d45dba16aa7c",
+              "stripped_bytes": 49544,
+              "stripped_sha256": "8ff2860c7b5bd728f7b49ce94ce7e8e845e54109a3377f0ae8bf40ae302b3924",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 4140222,
+              "raw_bytes": 141424,
+              "raw_sha256": "c32fff97cf96d9edfb97058dd52b757109c651670fb41fbf2ae9d45dba16aa7c",
+              "stripped_bytes": 49544,
+              "stripped_sha256": "8ff2860c7b5bd728f7b49ce94ce7e8e845e54109a3377f0ae8bf40ae302b3924",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 3997998,
+          "median_stripped_bytes": 49544
+        },
+        "blood-release-default": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 1759461187,
+              "raw_bytes": 172616,
+              "raw_sha256": "b17285ee67d53bded91cc7dda683fa3fa49dbd5f1ef97348f392792d8f880a5b",
+              "stripped_bytes": 172616,
+              "stripped_sha256": "024ef85d18c722f596f506b0ce2c2cf7c3ede6b8c4a78cbb5b9093e67c23db9d",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 1797130707,
+              "raw_bytes": 172616,
+              "raw_sha256": "b17285ee67d53bded91cc7dda683fa3fa49dbd5f1ef97348f392792d8f880a5b",
+              "stripped_bytes": 172616,
+              "stripped_sha256": "024ef85d18c722f596f506b0ce2c2cf7c3ede6b8c4a78cbb5b9093e67c23db9d",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 1787423182,
+              "raw_bytes": 172616,
+              "raw_sha256": "b17285ee67d53bded91cc7dda683fa3fa49dbd5f1ef97348f392792d8f880a5b",
+              "stripped_bytes": 172616,
+              "stripped_sha256": "024ef85d18c722f596f506b0ce2c2cf7c3ede6b8c4a78cbb5b9093e67c23db9d",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 1787423182,
+          "median_stripped_bytes": 172616
+        },
+        "blood-dev": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 791940821,
+              "raw_bytes": 612288,
+              "raw_sha256": "1f34972655872756d27cae8cef26948caa1587ea069b62226a355aa40293fbac",
+              "stripped_bytes": 438160,
+              "stripped_sha256": "cabc692b7ceb71f0143a3e3f5e546babe920489d92ebf5c466c9659d039e1836",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 836517690,
+              "raw_bytes": 612288,
+              "raw_sha256": "1f34972655872756d27cae8cef26948caa1587ea069b62226a355aa40293fbac",
+              "stripped_bytes": 438160,
+              "stripped_sha256": "cabc692b7ceb71f0143a3e3f5e546babe920489d92ebf5c466c9659d039e1836",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 809046035,
+              "raw_bytes": 612288,
+              "raw_sha256": "1f34972655872756d27cae8cef26948caa1587ea069b62226a355aa40293fbac",
+              "stripped_bytes": 438160,
+              "stripped_sha256": "cabc692b7ceb71f0143a3e3f5e546babe920489d92ebf5c466c9659d039e1836",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 809046035,
+          "median_stripped_bytes": 438160
+        },
+        "blood-dev-symbols": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 1486979396,
+              "raw_bytes": 1054792,
+              "raw_sha256": "124f3def0c59d2b0f3cb9c2afe1d6f4d5dc7820126e53cb81b2d8c8a9ffbada7",
+              "stripped_bytes": 325560,
+              "stripped_sha256": "93b46d12de1918e5696d50195fde1afa7e3c9b95a19d53ee98f0d9361d16c931",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_str",
+                ".debug_line",
+                ".debug_loc",
+                ".debug_ranges",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 1427591287,
+              "raw_bytes": 1054792,
+              "raw_sha256": "124f3def0c59d2b0f3cb9c2afe1d6f4d5dc7820126e53cb81b2d8c8a9ffbada7",
+              "stripped_bytes": 325560,
+              "stripped_sha256": "93b46d12de1918e5696d50195fde1afa7e3c9b95a19d53ee98f0d9361d16c931",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_str",
+                ".debug_line",
+                ".debug_loc",
+                ".debug_ranges",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 1359758192,
+              "raw_bytes": 1054792,
+              "raw_sha256": "124f3def0c59d2b0f3cb9c2afe1d6f4d5dc7820126e53cb81b2d8c8a9ffbada7",
+              "stripped_bytes": 325560,
+              "stripped_sha256": "93b46d12de1918e5696d50195fde1afa7e3c9b95a19d53ee98f0d9361d16c931",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_str",
+                ".debug_line",
+                ".debug_loc",
+                ".debug_ranges",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 1427591287,
+          "median_stripped_bytes": 325560
+        },
+        "blood-release-symbols": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 4863744891,
+              "raw_bytes": 1149136,
+              "raw_sha256": "8589b807439662a8aa36e36ea6d44c2ec9ef3a033fbdd996b1aa75082851b575",
+              "stripped_bytes": 167488,
+              "stripped_sha256": "cacd48bdbe44836c731119ef204f6814a50ccbb1c3e784a14aca42d6809f66cf",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 4831414098,
+              "raw_bytes": 1149136,
+              "raw_sha256": "8589b807439662a8aa36e36ea6d44c2ec9ef3a033fbdd996b1aa75082851b575",
+              "stripped_bytes": 167488,
+              "stripped_sha256": "cacd48bdbe44836c731119ef204f6814a50ccbb1c3e784a14aca42d6809f66cf",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 4831048372,
+              "raw_bytes": 1149136,
+              "raw_sha256": "8589b807439662a8aa36e36ea6d44c2ec9ef3a033fbdd996b1aa75082851b575",
+              "stripped_bytes": 167488,
+              "stripped_sha256": "cacd48bdbe44836c731119ef204f6814a50ccbb1c3e784a14aca42d6809f66cf",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 4831414098,
+          "median_stripped_bytes": 167488
+        },
+        "rattle-release-o3": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 442680178,
+              "raw_bytes": 189256,
+              "raw_sha256": "d88747d07d6b32488a58272864fdcae4e64a02bd819ab4ec4a60c42d9801f281",
+              "stripped_bytes": 170840,
+              "stripped_sha256": "ae9fbd2182c238244e11b686a199f35635b5432da85a363896fe12ac5ceb301f",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 441386726,
+              "raw_bytes": 189256,
+              "raw_sha256": "d88747d07d6b32488a58272864fdcae4e64a02bd819ab4ec4a60c42d9801f281",
+              "stripped_bytes": 170840,
+              "stripped_sha256": "ae9fbd2182c238244e11b686a199f35635b5432da85a363896fe12ac5ceb301f",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 383881979,
+              "raw_bytes": 189256,
+              "raw_sha256": "d88747d07d6b32488a58272864fdcae4e64a02bd819ab4ec4a60c42d9801f281",
+              "stripped_bytes": 170840,
+              "stripped_sha256": "ae9fbd2182c238244e11b686a199f35635b5432da85a363896fe12ac5ceb301f",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 441386726,
+          "median_stripped_bytes": 170840
+        },
+        "rattle-dev": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 38070844,
+              "raw_bytes": 202688,
+              "raw_sha256": "6de99f2df66ee4c8371161f7d3d4ab3a0c1a64fbe403dfa7d2edd0d217c48e55",
+              "stripped_bytes": 181176,
+              "stripped_sha256": "2c044e660cd35e80d64bce52220acedae49ed154c3e0ce1f9e6b0d26a1a04f44",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 34220071,
+              "raw_bytes": 202688,
+              "raw_sha256": "6de99f2df66ee4c8371161f7d3d4ab3a0c1a64fbe403dfa7d2edd0d217c48e55",
+              "stripped_bytes": 181176,
+              "stripped_sha256": "2c044e660cd35e80d64bce52220acedae49ed154c3e0ce1f9e6b0d26a1a04f44",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 31961635,
+              "raw_bytes": 202688,
+              "raw_sha256": "6de99f2df66ee4c8371161f7d3d4ab3a0c1a64fbe403dfa7d2edd0d217c48e55",
+              "stripped_bytes": 181176,
+              "stripped_sha256": "2c044e660cd35e80d64bce52220acedae49ed154c3e0ce1f9e6b0d26a1a04f44",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 34220071,
+          "median_stripped_bytes": 181176
+        },
+        "rust": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 475794500,
+              "raw_bytes": 364800,
+              "raw_sha256": "5c8cc7f6126b1995b9ed5e23cd371aa27a74ed8f18d4a04662d909cdca04210c",
+              "stripped_bytes": 364800,
+              "stripped_sha256": "94fd9ec4b5a598d4b8610e5370412b92b53a5edfe52878785bb7cf84bda5e796",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 458542054,
+              "raw_bytes": 364800,
+              "raw_sha256": "5c8cc7f6126b1995b9ed5e23cd371aa27a74ed8f18d4a04662d909cdca04210c",
+              "stripped_bytes": 364800,
+              "stripped_sha256": "94fd9ec4b5a598d4b8610e5370412b92b53a5edfe52878785bb7cf84bda5e796",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 460702290,
+              "raw_bytes": 364800,
+              "raw_sha256": "5c8cc7f6126b1995b9ed5e23cd371aa27a74ed8f18d4a04662d909cdca04210c",
+              "stripped_bytes": 364800,
+              "stripped_sha256": "94fd9ec4b5a598d4b8610e5370412b92b53a5edfe52878785bb7cf84bda5e796",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 460702290,
+          "median_stripped_bytes": 364800
+        },
+        "rust-dev-nodebug": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 200370766,
+              "raw_bytes": 4755488,
+              "raw_sha256": "7a5d0225c8c244ead54982132e176f7a6b28fa62c831702f0142dfc30dc36ede",
+              "stripped_bytes": 420976,
+              "stripped_sha256": "d7620a4cc4ec36525d15eec44921fb76ce86c89865a638c1608d5b74dc5f559a",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 198504431,
+              "raw_bytes": 4755488,
+              "raw_sha256": "7a5d0225c8c244ead54982132e176f7a6b28fa62c831702f0142dfc30dc36ede",
+              "stripped_bytes": 420976,
+              "stripped_sha256": "d7620a4cc4ec36525d15eec44921fb76ce86c89865a638c1608d5b74dc5f559a",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 192640572,
+              "raw_bytes": 4755488,
+              "raw_sha256": "7a5d0225c8c244ead54982132e176f7a6b28fa62c831702f0142dfc30dc36ede",
+              "stripped_bytes": 420976,
+              "stripped_sha256": "d7620a4cc4ec36525d15eec44921fb76ce86c89865a638c1608d5b74dc5f559a",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 198504431,
+          "median_stripped_bytes": 420976
+        },
+        "rust-dev-lines": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 212543217,
+              "raw_bytes": 4930712,
+              "raw_sha256": "c636cb5adcd0f3b59e124eca1700aeb8d1aed4ccae751f13b0f153a0ff53db6c",
+              "stripped_bytes": 421128,
+              "stripped_sha256": "2e8b46ca5ae8fa46d0deb8e799b43554851d3173f502d8e1f6cb86cfec8a27cc",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 210432151,
+              "raw_bytes": 4930712,
+              "raw_sha256": "c636cb5adcd0f3b59e124eca1700aeb8d1aed4ccae751f13b0f153a0ff53db6c",
+              "stripped_bytes": 421128,
+              "stripped_sha256": "2e8b46ca5ae8fa46d0deb8e799b43554851d3173f502d8e1f6cb86cfec8a27cc",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 215455294,
+              "raw_bytes": 4930712,
+              "raw_sha256": "c636cb5adcd0f3b59e124eca1700aeb8d1aed4ccae751f13b0f153a0ff53db6c",
+              "stripped_bytes": 421128,
+              "stripped_sha256": "2e8b46ca5ae8fa46d0deb8e799b43554851d3173f502d8e1f6cb86cfec8a27cc",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 212543217,
+          "median_stripped_bytes": 421128
+        },
+        "rust-release-lines": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 526043194,
+              "raw_bytes": 4748120,
+              "raw_sha256": "0b391022ac0da2eddae582e9b462d91f694bbb3f8ed16392b1e39bb065edd860",
+              "stripped_bytes": 364928,
+              "stripped_sha256": "0c6034cb9165876fdf7de51c5f62d6e51bbdc6e18f22bf75fe584cc1d9f11888",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 529366877,
+              "raw_bytes": 4748120,
+              "raw_sha256": "0b391022ac0da2eddae582e9b462d91f694bbb3f8ed16392b1e39bb065edd860",
+              "stripped_bytes": 364928,
+              "stripped_sha256": "0c6034cb9165876fdf7de51c5f62d6e51bbdc6e18f22bf75fe584cc1d9f11888",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 484037456,
+              "raw_bytes": 4748120,
+              "raw_sha256": "0b391022ac0da2eddae582e9b462d91f694bbb3f8ed16392b1e39bb065edd860",
+              "stripped_bytes": 364928,
+              "stripped_sha256": "0c6034cb9165876fdf7de51c5f62d6e51bbdc6e18f22bf75fe584cc1d9f11888",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 526043194,
+          "median_stripped_bytes": 364928
+        },
+        "rust-debug": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 231588105,
+              "raw_bytes": 5092112,
+              "raw_sha256": "1560e190830d26e160a5956b1dd4c86d5df62fab084d66fe98c10c9db6adb6bf",
+              "stripped_bytes": 456344,
+              "stripped_sha256": "4c7b52fe96942ab737ab4bade5b896cfff19f37699647029ec14b051518b7e9a",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 238671418,
+              "raw_bytes": 5092112,
+              "raw_sha256": "1560e190830d26e160a5956b1dd4c86d5df62fab084d66fe98c10c9db6adb6bf",
+              "stripped_bytes": 456344,
+              "stripped_sha256": "4c7b52fe96942ab737ab4bade5b896cfff19f37699647029ec14b051518b7e9a",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 238938919,
+              "raw_bytes": 5092112,
+              "raw_sha256": "1560e190830d26e160a5956b1dd4c86d5df62fab084d66fe98c10c9db6adb6bf",
+              "stripped_bytes": 456344,
+              "stripped_sha256": "4c7b52fe96942ab737ab4bade5b896cfff19f37699647029ec14b051518b7e9a",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 238671418,
+          "median_stripped_bytes": 456344
+        }
+      }
+    },
+    "10000": {
+      "functions": 10000,
+      "helpers": 161,
+      "files": {
+        "main.blood": {
+          "bytes": 1260193,
+          "sha256": "0d16f28c4890654ccc2dceb9fa5a16427c6c0f728d6ab4c897bfd58a99710932"
+        },
+        "main.gd": {
+          "bytes": 1140826,
+          "sha256": "2710fcf7e4b83d4cc9823ced39517c2621e4c0cdd5807fbadba2023ac84f4c1b"
+        },
+        "main.rs": {
+          "bytes": 1280262,
+          "sha256": "fa2f07dad107fea4247c38becf94af3c91ba8c31e130ba663a461de7f05903a8"
+        },
+        "package.blood": {
+          "bytes": 75,
+          "sha256": "ae8d75f5ac2b470ca59cfd9bd7d887bec46772905dbecc56cb18b24faa8431d3"
+        }
+      },
+      "expected_stdout": {
+        "0": "940055223\n",
+        "1": "169900370\n",
+        "123456789": "1907328360\n",
+        "2147483647": "611318304\n"
+      },
+      "samples": {
+        "gordon": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 16011736,
+              "raw_bytes": 13539,
+              "raw_sha256": "3fde1c59681374999d68e112177961ff80d6067c24c5ee297ab9a21af1ca28e0",
+              "stripped_bytes": 13539,
+              "stripped_sha256": "3fde1c59681374999d68e112177961ff80d6067c24c5ee297ab9a21af1ca28e0",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 14633817,
+              "raw_bytes": 13539,
+              "raw_sha256": "3fde1c59681374999d68e112177961ff80d6067c24c5ee297ab9a21af1ca28e0",
+              "stripped_bytes": 13539,
+              "stripped_sha256": "3fde1c59681374999d68e112177961ff80d6067c24c5ee297ab9a21af1ca28e0",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 15830562,
+              "raw_bytes": 13539,
+              "raw_sha256": "3fde1c59681374999d68e112177961ff80d6067c24c5ee297ab9a21af1ca28e0",
+              "stripped_bytes": 13539,
+              "stripped_sha256": "3fde1c59681374999d68e112177961ff80d6067c24c5ee297ab9a21af1ca28e0",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 15830562,
+          "median_stripped_bytes": 13539
+        },
+        "gordon-scalar": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 20184959,
+              "raw_bytes": 485151,
+              "raw_sha256": "37ed64d400c25d3acbe9c79bad7075ca8f8308377425a2d7ef82496019b6a7d6",
+              "stripped_bytes": 485151,
+              "stripped_sha256": "37ed64d400c25d3acbe9c79bad7075ca8f8308377425a2d7ef82496019b6a7d6",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 19911108,
+              "raw_bytes": 485151,
+              "raw_sha256": "37ed64d400c25d3acbe9c79bad7075ca8f8308377425a2d7ef82496019b6a7d6",
+              "stripped_bytes": 485151,
+              "stripped_sha256": "37ed64d400c25d3acbe9c79bad7075ca8f8308377425a2d7ef82496019b6a7d6",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 19153159,
+              "raw_bytes": 485151,
+              "raw_sha256": "37ed64d400c25d3acbe9c79bad7075ca8f8308377425a2d7ef82496019b6a7d6",
+              "stripped_bytes": 485151,
+              "stripped_sha256": "37ed64d400c25d3acbe9c79bad7075ca8f8308377425a2d7ef82496019b6a7d6",
+              "sectionless": true,
+              "needed": [],
+              "elf_debug_sections": [],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 19911108,
+          "median_stripped_bytes": 485151
+        },
+        "gordon-debug": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 16234850,
+              "raw_bytes": 30808,
+              "raw_sha256": "7bfe9cf67b9363045eb9b6ce426ea3cebbc80a579bcd2c0df202a4f347a18216",
+              "stripped_bytes": 13824,
+              "stripped_sha256": "077552011faa5fbf38ca58bb4f19c39b0fc150ded46857b30e31c37139a699cd",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 15344008,
+              "raw_bytes": 30808,
+              "raw_sha256": "7bfe9cf67b9363045eb9b6ce426ea3cebbc80a579bcd2c0df202a4f347a18216",
+              "stripped_bytes": 13824,
+              "stripped_sha256": "077552011faa5fbf38ca58bb4f19c39b0fc150ded46857b30e31c37139a699cd",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 15458192,
+              "raw_bytes": 30808,
+              "raw_sha256": "7bfe9cf67b9363045eb9b6ce426ea3cebbc80a579bcd2c0df202a4f347a18216",
+              "stripped_bytes": 13824,
+              "stripped_sha256": "077552011faa5fbf38ca58bb4f19c39b0fc150ded46857b30e31c37139a699cd",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 15458192,
+          "median_stripped_bytes": 13824
+        },
+        "gordon-debug-scalar": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 27200959,
+              "raw_bytes": 1420864,
+              "raw_sha256": "248a98f66b6ee2dd174a078fa014f83d706581e0bdb8d900648ef0c2be9a24ba",
+              "stripped_bytes": 485432,
+              "stripped_sha256": "f25e5641969421a5b2a8d0933df006b24a3c3f7340ebec736d8c7cc19afac1b8",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 26175448,
+              "raw_bytes": 1420864,
+              "raw_sha256": "248a98f66b6ee2dd174a078fa014f83d706581e0bdb8d900648ef0c2be9a24ba",
+              "stripped_bytes": 485432,
+              "stripped_sha256": "f25e5641969421a5b2a8d0933df006b24a3c3f7340ebec736d8c7cc19afac1b8",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 25868946,
+              "raw_bytes": 1420864,
+              "raw_sha256": "248a98f66b6ee2dd174a078fa014f83d706581e0bdb8d900648ef0c2be9a24ba",
+              "stripped_bytes": 485432,
+              "stripped_sha256": "f25e5641969421a5b2a8d0933df006b24a3c3f7340ebec736d8c7cc19afac1b8",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".debug_line",
+                ".debug_abbrev",
+                ".debug_info",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 26175448,
+          "median_stripped_bytes": 485432
+        },
+        "blood-release-default": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 12379345122,
+              "raw_bytes": 392008,
+              "raw_sha256": "94ea60d10b33c48589ce69ef47a74d1354e862fcca4d248b3737189b7fe3b4a4",
+              "stripped_bytes": 392008,
+              "stripped_sha256": "60f908bedddae430cef56a93308d454bac2feb2a84ad6b27d4bab95130e0d1c6",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 12369288043,
+              "raw_bytes": 392008,
+              "raw_sha256": "94ea60d10b33c48589ce69ef47a74d1354e862fcca4d248b3737189b7fe3b4a4",
+              "stripped_bytes": 392008,
+              "stripped_sha256": "60f908bedddae430cef56a93308d454bac2feb2a84ad6b27d4bab95130e0d1c6",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 12027400193,
+              "raw_bytes": 392008,
+              "raw_sha256": "94ea60d10b33c48589ce69ef47a74d1354e862fcca4d248b3737189b7fe3b4a4",
+              "stripped_bytes": 392008,
+              "stripped_sha256": "60f908bedddae430cef56a93308d454bac2feb2a84ad6b27d4bab95130e0d1c6",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 12369288043,
+          "median_stripped_bytes": 392008
+        },
+        "blood-dev": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 4315605052,
+              "raw_bytes": 1947184,
+              "raw_sha256": "233fec22301926d3c88bc82b0f8941b0529ffe57444b096b6bb07bff27bfb7ec",
+              "stripped_bytes": 993680,
+              "stripped_sha256": "87bf124913bf95ab5012da45e3cab268847b7bb962be5baa4c55e9e541bec41e",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 4228910789,
+              "raw_bytes": 1947184,
+              "raw_sha256": "233fec22301926d3c88bc82b0f8941b0529ffe57444b096b6bb07bff27bfb7ec",
+              "stripped_bytes": 993680,
+              "stripped_sha256": "87bf124913bf95ab5012da45e3cab268847b7bb962be5baa4c55e9e541bec41e",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 4243673641,
+              "raw_bytes": 1947184,
+              "raw_sha256": "233fec22301926d3c88bc82b0f8941b0529ffe57444b096b6bb07bff27bfb7ec",
+              "stripped_bytes": 993680,
+              "stripped_sha256": "87bf124913bf95ab5012da45e3cab268847b7bb962be5baa4c55e9e541bec41e",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 4243673641,
+          "median_stripped_bytes": 993680
+        },
+        "blood-dev-symbols": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 5663098784,
+              "raw_bytes": 3818824,
+              "raw_sha256": "9e798849dfe94c9d22eb8bf8905d4d675d1a01cd23b72b678f1a782537eda5be",
+              "stripped_bytes": 1138936,
+              "stripped_sha256": "f31036aca2b601d442c06a067ab23138e4df55389979bf4f61ae088e2e49834a",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".debug_loc",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 5399917289,
+              "raw_bytes": 3818824,
+              "raw_sha256": "9e798849dfe94c9d22eb8bf8905d4d675d1a01cd23b72b678f1a782537eda5be",
+              "stripped_bytes": 1138936,
+              "stripped_sha256": "f31036aca2b601d442c06a067ab23138e4df55389979bf4f61ae088e2e49834a",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".debug_loc",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 5719826390,
+              "raw_bytes": 3818824,
+              "raw_sha256": "9e798849dfe94c9d22eb8bf8905d4d675d1a01cd23b72b678f1a782537eda5be",
+              "stripped_bytes": 1138936,
+              "stripped_sha256": "f31036aca2b601d442c06a067ab23138e4df55389979bf4f61ae088e2e49834a",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".debug_loc",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 5663098784,
+          "median_stripped_bytes": 1138936
+        },
+        "blood-release-symbols": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 17714242710,
+              "raw_bytes": 2664928,
+              "raw_sha256": "b6d40921529294d921340d6849cbc6fba726b87351dc5908b09c98c672e692c3",
+              "stripped_bytes": 390976,
+              "stripped_sha256": "f11fa00eec0a4592041688ec3de2299f5be969e03f060d4f8fd2db678dc44cbe",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 17379675615,
+              "raw_bytes": 2664928,
+              "raw_sha256": "b6d40921529294d921340d6849cbc6fba726b87351dc5908b09c98c672e692c3",
+              "stripped_bytes": 390976,
+              "stripped_sha256": "f11fa00eec0a4592041688ec3de2299f5be969e03f060d4f8fd2db678dc44cbe",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 17653451133,
+              "raw_bytes": 2664928,
+              "raw_sha256": "b6d40921529294d921340d6849cbc6fba726b87351dc5908b09c98c672e692c3",
+              "stripped_bytes": 390976,
+              "stripped_sha256": "f11fa00eec0a4592041688ec3de2299f5be969e03f060d4f8fd2db678dc44cbe",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 17653451133,
+          "median_stripped_bytes": 390976
+        },
+        "rattle-release-o3": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 797503345,
+              "raw_bytes": 467968,
+              "raw_sha256": "f8142612f208aaaa99015217ab009a41742ddcb44c9f98bb19dc6015554c465d",
+              "stripped_bytes": 445272,
+              "stripped_sha256": "fdbf298094382b42ad780337bb24d3747d270424b9d7801fccecad4f688546ef",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 746671984,
+              "raw_bytes": 467968,
+              "raw_sha256": "f8142612f208aaaa99015217ab009a41742ddcb44c9f98bb19dc6015554c465d",
+              "stripped_bytes": 445272,
+              "stripped_sha256": "fdbf298094382b42ad780337bb24d3747d270424b9d7801fccecad4f688546ef",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 815424692,
+              "raw_bytes": 467968,
+              "raw_sha256": "f8142612f208aaaa99015217ab009a41742ddcb44c9f98bb19dc6015554c465d",
+              "stripped_bytes": 445272,
+              "stripped_sha256": "fdbf298094382b42ad780337bb24d3747d270424b9d7801fccecad4f688546ef",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 797503345,
+          "median_stripped_bytes": 445272
+        },
+        "rattle-dev": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 196361573,
+              "raw_bytes": 482616,
+              "raw_sha256": "b0f62c357afe0a3cbb5e7159bb7bea86ecfc1238392faf751a3a485a240d3d58",
+              "stripped_bytes": 455608,
+              "stripped_sha256": "5b330e920d4121251c7d03fdd96044b62c2bac91f9e8621373f430f51c7f9625",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 173267949,
+              "raw_bytes": 482616,
+              "raw_sha256": "b0f62c357afe0a3cbb5e7159bb7bea86ecfc1238392faf751a3a485a240d3d58",
+              "stripped_bytes": 455608,
+              "stripped_sha256": "5b330e920d4121251c7d03fdd96044b62c2bac91f9e8621373f430f51c7f9625",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 181433230,
+              "raw_bytes": 482616,
+              "raw_sha256": "b0f62c357afe0a3cbb5e7159bb7bea86ecfc1238392faf751a3a485a240d3d58",
+              "stripped_bytes": 455608,
+              "stripped_sha256": "5b330e920d4121251c7d03fdd96044b62c2bac91f9e8621373f430f51c7f9625",
+              "sectionless": false,
+              "needed": [],
+              "elf_debug_sections": [
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 181433230,
+          "median_stripped_bytes": 455608
+        },
+        "rust": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 8966420473,
+              "raw_bytes": 580768,
+              "raw_sha256": "7b89a0bbba84c558fc37f14f05cca5232c74ec6a90f005f563d6879fc0055665",
+              "stripped_bytes": 580768,
+              "stripped_sha256": "6b1aa94b15035899efcc65158d422418bd252d66333788bfa8dd13d968d8df3b",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 8881631800,
+              "raw_bytes": 580768,
+              "raw_sha256": "7b89a0bbba84c558fc37f14f05cca5232c74ec6a90f005f563d6879fc0055665",
+              "stripped_bytes": 580768,
+              "stripped_sha256": "6b1aa94b15035899efcc65158d422418bd252d66333788bfa8dd13d968d8df3b",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 9045933890,
+              "raw_bytes": 580768,
+              "raw_sha256": "7b89a0bbba84c558fc37f14f05cca5232c74ec6a90f005f563d6879fc0055665",
+              "stripped_bytes": 580768,
+              "stripped_sha256": "6b1aa94b15035899efcc65158d422418bd252d66333788bfa8dd13d968d8df3b",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame"
+              ],
+              "has_debug_line": false,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 8966420473,
+          "median_stripped_bytes": 580768
+        },
+        "rust-dev-nodebug": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 1484619140,
+              "raw_bytes": 5952128,
+              "raw_sha256": "147b6345face3d7e722f00a6fd3ee3d30bd874dfbdc50a1cb70e07ce30ab4963",
+              "stripped_bytes": 1087344,
+              "stripped_sha256": "1df2611f1e5d2a92f3f55101beebf28d92ffd087f61cb86115f92d0393de84b3",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 1433757825,
+              "raw_bytes": 5952128,
+              "raw_sha256": "147b6345face3d7e722f00a6fd3ee3d30bd874dfbdc50a1cb70e07ce30ab4963",
+              "stripped_bytes": 1087344,
+              "stripped_sha256": "1df2611f1e5d2a92f3f55101beebf28d92ffd087f61cb86115f92d0393de84b3",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": false
+            },
+            {
+              "build_ns": 1449773535,
+              "raw_bytes": 5952128,
+              "raw_sha256": "147b6345face3d7e722f00a6fd3ee3d30bd874dfbdc50a1cb70e07ce30ab4963",
+              "stripped_bytes": 1087344,
+              "stripped_sha256": "1df2611f1e5d2a92f3f55101beebf28d92ffd087f61cb86115f92d0393de84b3",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": false
+            }
+          ],
+          "median_build_ns": 1449773535,
+          "median_stripped_bytes": 1087344
+        },
+        "rust-dev-lines": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 1702294942,
+              "raw_bytes": 7642656,
+              "raw_sha256": "ccff6de494f65ed392ce8238348b585efaafb2ee06aad834615c45c77a108c62",
+              "stripped_bytes": 1087480,
+              "stripped_sha256": "1d840e6896c35907eced779d703cdca5dba1fce39a110749ac8acf01bede37c2",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 1608285722,
+              "raw_bytes": 7642656,
+              "raw_sha256": "ccff6de494f65ed392ce8238348b585efaafb2ee06aad834615c45c77a108c62",
+              "stripped_bytes": 1087480,
+              "stripped_sha256": "1d840e6896c35907eced779d703cdca5dba1fce39a110749ac8acf01bede37c2",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 1713658287,
+              "raw_bytes": 7642656,
+              "raw_sha256": "ccff6de494f65ed392ce8238348b585efaafb2ee06aad834615c45c77a108c62",
+              "stripped_bytes": 1087480,
+              "stripped_sha256": "1d840e6896c35907eced779d703cdca5dba1fce39a110749ac8acf01bede37c2",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 1702294942,
+          "median_stripped_bytes": 1087480
+        },
+        "rust-release-lines": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 9343034283,
+              "raw_bytes": 5916488,
+              "raw_sha256": "712e64b7e43813beaf3861feb67d82241c676af3f14aae5ecce76c5a01054e0a",
+              "stripped_bytes": 580880,
+              "stripped_sha256": "3bebb49b5bd97a5979d1328859059cdb35422e920ff54ae3d8d9c445ee152d49",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 9252178126,
+              "raw_bytes": 5916488,
+              "raw_sha256": "712e64b7e43813beaf3861feb67d82241c676af3f14aae5ecce76c5a01054e0a",
+              "stripped_bytes": 580880,
+              "stripped_sha256": "3bebb49b5bd97a5979d1328859059cdb35422e920ff54ae3d8d9c445ee152d49",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 9297762914,
+              "raw_bytes": 5916488,
+              "raw_sha256": "712e64b7e43813beaf3861feb67d82241c676af3f14aae5ecce76c5a01054e0a",
+              "stripped_bytes": 580880,
+              "stripped_sha256": "3bebb49b5bd97a5979d1328859059cdb35422e920ff54ae3d8d9c445ee152d49",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 9297762914,
+          "median_stripped_bytes": 580880
+        },
+        "rust-debug": {
+          "origin": "measured",
+          "builds": [
+            {
+              "build_ns": 1879833746,
+              "raw_bytes": 9020776,
+              "raw_sha256": "9120d12b87f6dd3600f3b3c0ce137601d682d0f682580e562c743e7d16cb6528",
+              "stripped_bytes": 1431304,
+              "stripped_sha256": "46e242b6cf8e005b7be02cda2e56c65e05ff42834474c4ed7d5249a9baa3cac6",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 1843229233,
+              "raw_bytes": 9020776,
+              "raw_sha256": "9120d12b87f6dd3600f3b3c0ce137601d682d0f682580e562c743e7d16cb6528",
+              "stripped_bytes": 1431304,
+              "stripped_sha256": "46e242b6cf8e005b7be02cda2e56c65e05ff42834474c4ed7d5249a9baa3cac6",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            },
+            {
+              "build_ns": 1904507656,
+              "raw_bytes": 9020776,
+              "raw_sha256": "9120d12b87f6dd3600f3b3c0ce137601d682d0f682580e562c743e7d16cb6528",
+              "stripped_bytes": 1431304,
+              "stripped_sha256": "46e242b6cf8e005b7be02cda2e56c65e05ff42834474c4ed7d5249a9baa3cac6",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "elf_debug_sections": [
+                ".debug_gdb_scripts",
+                ".eh_frame",
+                ".debug_loc",
+                ".debug_abbrev",
+                ".debug_info",
+                ".debug_aranges",
+                ".debug_ranges",
+                ".debug_str",
+                ".debug_line",
+                ".symtab",
+                ".strtab"
+              ],
+              "has_debug_line": true,
+              "user_source_in_decodedline": true
+            }
+          ],
+          "median_build_ns": 1879833746,
+          "median_stripped_bytes": 1431304
+        }
+      }
+    }
+  }
+}

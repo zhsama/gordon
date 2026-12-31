@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "cpu_mode": "1cpu",
+  "output_mode": "overwrite",
+  "smoke_only": false,
+  "allow_busy_requested": false,
+  "valid_for_release_report": true,
+  "release_invalid_reasons": [],
+  "report_attribution": {
+    "role": "fair_supplemental_scaling_1cpu_overwrite",
+    "replaces_official_single_core": false,
+    "mix_pass_rates_across_groups": false,
+    "mix_new_output_and_overwrite": false,
+    "notes": "Fair grouped supplemental scaling comparison (default release without forced LTO, non-DWARF dev, and real DWARF debuginfo via real gordon build -g). Kept separate from official 7 suites and never combines pass rates across non-equivalent groups or mixes new-output and overwrite output modes."
+  },
+  "started_utc": "2026-12-31T19:07:38.001659+00:00",
+  "finished_utc": "2026-12-31T19:11:47.128813+00:00",
+  "invocation": [
+    "/usr/bin/python3",
+    "<measure-harness>/fair_scaling.py",
+    "--cpu-mode",
+    "1cpu",
+    "--output-mode",
+    "overwrite",
+    "--sdk",
+    ".",
+    "--comparators",
+    "<comparators>",
+    "--rustup-home",
+    "<rustup-home>",
+    "--cargo-home",
+    "<cargo-home>",
+    "--output-dir",
+    "<track-output>/fair-scaling-1cpu-overwrite"
+  ],
+  "sdk": {
+    "path": ".",
+    "gordon_sha256": "dca71775ab3e0d16b265106b7c7029bf2f00848b8d77ceafec4a35beb7c68b22",
+    "gordonc_sha256": "1b8dea4ea67c34939a87d0bd549e81da3c3d7a297f14f2f79cad6af0e9b7e945",
+    "gordonc_bytes": 745766,
+    "consistency": {
+      "compiler_modules": 149,
+      "std_modules": 19,
+      "release_inputs_checked": 607,
+      "build_py_sha256": "9552eadb37e9be65353dee1dbfda20c964aa2d590e94b72a8ea15a5cf75d50b6",
+      "runtime_gd_sha256": "e0715a4fd883ad66e739356fbdd703e03efe3bddf4d112d1ac5cd15ad5df122f",
+      "gordonc_sha256": "1b8dea4ea67c34939a87d0bd549e81da3c3d7a297f14f2f79cad6af0e9b7e945",
+      "gordon_sha256": "dca71775ab3e0d16b265106b7c7029bf2f00848b8d77ceafec4a35beb7c68b22",
+      "std_lock_checksum": "sha256:1780c44bd469251b98cd89caf93e3f15bc47a84957804f255e6842d67dd10536",
+      "self_compile_fixed_point": true,
+      "native_debug_launcher_ok": true,
+      "multifile_native_debug_supported": true
+    }
+  },
+  "comparators": "<comparators>",
+  "tools_requested": [
+    "gordon",
+    "gordon-scalar",
+    "gordon-debug",
+    "gordon-debug-scalar",
+    "blood-release-default",
+    "blood-dev",
+    "blood-dev-symbols",
+    "blood-release-symbols",
+    "rattle-release-o3",
+    "rattle-dev",
+    "rust",
+    "rust-dev-nodebug",
+    "rust-dev-lines",
+    "rust-release-lines",
+    "rust-debug"
+  ],
+  "sizes_requested": [
+    100,
+    1000,
+    10000
+  ],
+  "builds_requested": 3,
+  "reuse_source": {
+    "path": null,
+    "sha256": null,
+    "reused_tools": [],
+    "sibling_meta_path": null,
+    "sibling_meta_sha256": null,
+    "sibling_meta_valid": null
+  },
+  "cgroup_before": {
+    "logical_cpus": 8,
+    "sched_affinity": [
+      7
+    ],
+    "sched_affinity_count": 1,
+    "hypervisor": "KVM",
+    "effective_quota_cpus": "unlimited (max)",
+    "cpuset_effective": "0-7",
+    "cpu_stat": {
+      "nr_periods": 0,
+      "nr_throttled": 0,
+      "throttled_usec": 0
+    },
+    "host_ram_gib": 15,
+    "effective_ram_gib": 15,
+    "blood_default_llvm_jobs": 1,
+    "blood_default_query_jobs": 1,
+    "proc_cpus_allowed_list": "7"
+  },
+  "cgroup_after": {
+    "logical_cpus": 8,
+    "sched_affinity": [
+      7
+    ],
+    "sched_affinity_count": 1,
+    "hypervisor": "KVM",
+    "effective_quota_cpus": "unlimited (max)",
+    "cpuset_effective": "0-7",
+    "cpu_stat": {
+      "nr_periods": 0,
+      "nr_throttled": 0,
+      "throttled_usec": 0
+    },
+    "host_ram_gib": 15,
+    "effective_ram_gib": 15,
+    "blood_default_llvm_jobs": 1,
+    "blood_default_query_jobs": 1,
+    "proc_cpus_allowed_list": "7"
+  },
+  "cgroup_throttling_delta": {
+    "nr_periods": 0,
+    "nr_throttled": 0,
+    "throttled_usec": 0
+  },
+  "loadavg_before": [
+    2.849609375,
+    2.15869140625,
+    1.85302734375
+  ],
+  "loadavg_after": [
+    1.93115234375,
+    2.17578125,
+    1.94921875
+  ],
+  "competing_before": [],
+  "competing_after": [],
+  "artifacts": {
+    "fair_json": "bench/results/fair-scaling-1cpu-overwrite.json",
+    "fair_json_sha256": "b5c3a6f69f740ff6ddca23da8edc821c2aacc3b34686211edc688a8b91abba8d",
+    "fair_log_sha256": "e880cb5008f788364a72ce9ff9a9d28c2f25879ffdd3e656e333bc1fc52bcd84",
+    "summary_md_sha256": "c052283b5b6531dee1e8162a1e0f3431ad142fa4afd6fd30b336fa6f740c9081"
+  }
+}

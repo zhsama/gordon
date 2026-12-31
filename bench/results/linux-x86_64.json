@@ -1,0 +1,5741 @@
+{
+  "machine": {
+    "utc": "2026-12-31T18:47:44.431534+00:00",
+    "platform": "Linux-6.12.115+-x86_64-with-glibc2.41",
+    "cpu": "Intel(R) Xeon(R) Processor",
+    "logical_cpus": 8,
+    "affinity": [
+      7
+    ],
+    "python": "3.13.5 (main, Aug 10 2026, 12:06:59) [GCC 14.2.0]",
+    "strip": "GNU strip (GNU Binutils for Debian) 2.44",
+    "readelf": "GNU readelf (GNU Binutils for Debian) 2.44"
+  },
+  "tools": {
+    "gordon": {
+      "gordonc_sha256": "1b8dea4ea67c34939a87d0bd549e81da3c3d7a297f14f2f79cad6af0e9b7e945",
+      "version": "gordon 0.1.0",
+      "command": [
+        "bin/gordon",
+        "build",
+        "{src}/main.gd",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "bin/gordon",
+      "sha256": "dca71775ab3e0d16b265106b7c7029bf2f00848b8d77ceafec4a35beb7c68b22"
+    },
+    "gordon-scalar": {
+      "gordonc_sha256": "1b8dea4ea67c34939a87d0bd549e81da3c3d7a297f14f2f79cad6af0e9b7e945",
+      "version": "gordon 0.1.0",
+      "command": [
+        "bin/gordon",
+        "build",
+        "{src}/main.gd",
+        "-o",
+        "{out}",
+        "--scalar"
+      ],
+      "compiler": "bin/gordon",
+      "sha256": "dca71775ab3e0d16b265106b7c7029bf2f00848b8d77ceafec4a35beb7c68b22"
+    },
+    "blood": {
+      "environment": {
+        "BLOOD_CPU": "x86-64-v3",
+        "BLOOD_TOOLCHAIN": "local",
+        "BLOOD_CACHE_DIR": "{fresh}/cache"
+      },
+      "clang": "Debian clang version 19.1.7 (3+b1)",
+      "version": "blood 0.0.26 (#9278c48e, store vintage #33f2e756)",
+      "command": [
+        "<comparators>/blood/blood",
+        "build",
+        "--release",
+        "--opt",
+        "3",
+        "--lto",
+        "full",
+        "--offline",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "<comparators>/blood/blood",
+      "sha256": "f6f1c44da629d35f7fc79dfb3fe16bbc4ed8aaeaba0877659229b579e2413f40"
+    },
+    "rattle": {
+      "wrapper_sha256": "47d5059480646e976c127bf3818c54b2671225dbf8ee55f67b879454ebf642af",
+      "expected_flags": [
+        "--unproved",
+        "-O3",
+        "--whole-program",
+        "--no-fallback"
+      ],
+      "version": "rattle commit:   3237c1496bb7566637d2bacf51c67d8c984d4e56",
+      "command": [
+        "<comparators>/build-rattle",
+        "{src}/main.rs",
+        "{out}"
+      ],
+      "compiler": "<comparators>/rattle/rattle",
+      "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0"
+    },
+    "rust": {
+      "version": "rustc 1.101.0 (4fe83d837 2026-12-22)\nbinary: rustc\ncommit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25\ncommit-date: 2026-12-22\nhost: x86_64-unknown-linux-gnu\nrelease: 1.101.0\nLLVM version: 23.1.8",
+      "rustc_sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b",
+      "command": [
+        "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+        "--edition",
+        "2024",
+        "-C",
+        "target-cpu=x86-64-v3",
+        "-C",
+        "opt-level=3",
+        "-C",
+        "strip=symbols",
+        "{src}/main.rs",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+      "sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b"
+    },
+    "rust-s": {
+      "version": "rustc 1.101.0 (4fe83d837 2026-12-22)\nbinary: rustc\ncommit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25\ncommit-date: 2026-12-22\nhost: x86_64-unknown-linux-gnu\nrelease: 1.101.0\nLLVM version: 23.1.8",
+      "rustc_sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b",
+      "command": [
+        "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+        "--edition",
+        "2024",
+        "-C",
+        "target-cpu=x86-64-v3",
+        "-C",
+        "opt-level=s",
+        "-C",
+        "codegen-units=1",
+        "-C",
+        "lto=fat",
+        "-C",
+        "panic=abort",
+        "-C",
+        "strip=symbols",
+        "{src}/main.rs",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+      "sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b"
+    },
+    "rust-z": {
+      "version": "rustc 1.101.0 (4fe83d837 2026-12-22)\nbinary: rustc\ncommit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25\ncommit-date: 2026-12-22\nhost: x86_64-unknown-linux-gnu\nrelease: 1.101.0\nLLVM version: 23.1.8",
+      "rustc_sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b",
+      "command": [
+        "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+        "--edition",
+        "2024",
+        "-C",
+        "target-cpu=x86-64-v3",
+        "-C",
+        "opt-level=z",
+        "-C",
+        "codegen-units=1",
+        "-C",
+        "lto=fat",
+        "-C",
+        "panic=abort",
+        "-C",
+        "strip=symbols",
+        "{src}/main.rs",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+      "sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b"
+    },
+    "rust-nostd": {
+      "version": "rustc 1.101.0 (4fe83d837 2026-12-22)\nbinary: rustc\ncommit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25\ncommit-date: 2026-12-22\nhost: x86_64-unknown-linux-gnu\nrelease: 1.101.0\nLLVM version: 23.1.8",
+      "rustc_sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b",
+      "command": [
+        "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+        "--edition",
+        "2024",
+        "-C",
+        "target-cpu=x86-64-v3",
+        "-C",
+        "opt-level=z",
+        "-C",
+        "link-arg=-nostartfiles",
+        "-C",
+        "relocation-model=static",
+        "-C",
+        "link-arg=-static",
+        "-C",
+        "codegen-units=1",
+        "-C",
+        "lto=fat",
+        "-C",
+        "panic=abort",
+        "-C",
+        "strip=symbols",
+        "{src}/nostd.rs",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+      "sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b"
+    },
+    "rust-debug": {
+      "version": "rustc 1.101.0 (4fe83d837 2026-12-22)\nbinary: rustc\ncommit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25\ncommit-date: 2026-12-22\nhost: x86_64-unknown-linux-gnu\nrelease: 1.101.0\nLLVM version: 23.1.8",
+      "rustc_sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b",
+      "command": [
+        "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+        "--edition",
+        "2024",
+        "-C",
+        "target-cpu=x86-64-v3",
+        "-C",
+        "opt-level=0",
+        "-C",
+        "debuginfo=2",
+        "{src}/main.rs",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "<rustup-home>/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+      "sha256": "f7e796f38a878f4be6f05a8cea03f77e5eee535c0a0746589d6f93d1a534526b"
+    },
+    "blood-dev": {
+      "environment": {
+        "BLOOD_CPU": "x86-64-v3",
+        "BLOOD_TOOLCHAIN": "local",
+        "BLOOD_CACHE_DIR": "{fresh}/cache"
+      },
+      "clang": "Debian clang version 19.1.7 (3+b1)",
+      "version": "blood 0.0.26 (#9278c48e, store vintage #33f2e756)",
+      "command": [
+        "<comparators>/blood/blood",
+        "build",
+        "--dev",
+        "--offline",
+        "-o",
+        "{out}"
+      ],
+      "compiler": "<comparators>/blood/blood",
+      "sha256": "f6f1c44da629d35f7fc79dfb3fe16bbc4ed8aaeaba0877659229b579e2413f40"
+    },
+    "rattle-dev": {
+      "wrapper_sha256": "309823b082c5ab1e537d3ad45ea95fdca0fb90acf0cdc37b88c2e39fbc85a969",
+      "expected_flags": [
+        "--unproved"
+      ],
+      "version": "rattle commit:   3237c1496bb7566637d2bacf51c67d8c984d4e56",
+      "command": [
+        "<comparators>/build-rattle-dev",
+        "{src}/main.rs",
+        "{out}"
+      ],
+      "compiler": "<comparators>/rattle/rattle",
+      "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0"
+    }
+  },
+  "runner_sha256": {
+    "run.py": "fb6581306affe034f5836504782dd2539491420e4ff9fca5322f244334f5d215",
+    "oracle.py": "34362866148416d5ab0df78f0898b2dfc74f9a6d9c649ae82bd30425dc65171f",
+    "backends.py": "a19d87897dee6161c131ce2714136d0100fedf754ab05707b52d51aaf26383fc",
+    "scale.py": "94b7336ad947bdaf272fcc510d6f48503e8c2a6adb9602d7c9de9357db178356"
+  },
+  "protocol": {
+    "builds": 5,
+    "runs": 21,
+    "warmups": 2,
+    "clock": "perf_counter_ns",
+    "order": "rotate left by round, starting at zero",
+    "tool_order": [
+      "gordon",
+      "gordon-scalar",
+      "blood",
+      "rattle",
+      "rust",
+      "rust-s",
+      "rust-z",
+      "rust-nostd",
+      "rust-debug",
+      "blood-dev",
+      "rattle-dev"
+    ],
+    "workload_order": [
+      "scan",
+      "echo",
+      "mix",
+      "sieve",
+      "heapsort"
+    ]
+  },
+  "workloads": {
+    "scan": {
+      "arg": "2097155",
+      "expected_stdout": {
+        "2097155": "380565439\n",
+        "0": "0\n",
+        "1": "2120287199\n",
+        "15": "1053656831\n",
+        "16": "1045897472\n",
+        "17": "2015478495\n",
+        "1003": "1418477697\n"
+      },
+      "samples": {
+        "gordon": {
+          "builds": [
+            {
+              "build_ns": 978526,
+              "raw_bytes": 1894,
+              "stripped_bytes": 1894,
+              "stripped_sha256": "e3ece97badab2826fdef395097a3297ad681bc65dd6f939780f4d05085d6b607",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 832045,
+              "raw_bytes": 1894,
+              "stripped_bytes": 1894,
+              "stripped_sha256": "e3ece97badab2826fdef395097a3297ad681bc65dd6f939780f4d05085d6b607",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 764437,
+              "raw_bytes": 1894,
+              "stripped_bytes": 1894,
+              "stripped_sha256": "e3ece97badab2826fdef395097a3297ad681bc65dd6f939780f4d05085d6b607",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 739502,
+              "raw_bytes": 1894,
+              "stripped_bytes": 1894,
+              "stripped_sha256": "e3ece97badab2826fdef395097a3297ad681bc65dd6f939780f4d05085d6b607",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 811029,
+              "raw_bytes": 1894,
+              "stripped_bytes": 1894,
+              "stripped_sha256": "e3ece97badab2826fdef395097a3297ad681bc65dd6f939780f4d05085d6b607",
+              "sectionless": true,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            191180,
+            358106,
+            366828,
+            402697,
+            385851,
+            373427,
+            645031,
+            415493,
+            384565,
+            401307,
+            348065,
+            195520,
+            371099,
+            325170,
+            348488,
+            326870,
+            341922,
+            365885,
+            376982,
+            378789,
+            357923
+          ],
+          "zero_ns": [
+            365088,
+            161269,
+            182315,
+            163661,
+            167600,
+            170041,
+            167783,
+            177067,
+            170365,
+            173725,
+            329293,
+            356267,
+            172187,
+            165944,
+            164757,
+            162432,
+            167334,
+            201293,
+            172552,
+            174543,
+            175179
+          ],
+          "median_zero_ns": 172187,
+          "median_build_ns": 811029,
+          "median_run_ns": 366828,
+          "median_stripped_bytes": 1894
+        },
+        "gordon-scalar": {
+          "builds": [
+            {
+              "build_ns": 645530,
+              "raw_bytes": 1637,
+              "stripped_bytes": 1637,
+              "stripped_sha256": "4c791c2bb24a3f6b1667c4ca1e7a200dafedb15b8711e38226ed4f0baad0c30a",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 723614,
+              "raw_bytes": 1637,
+              "stripped_bytes": 1637,
+              "stripped_sha256": "4c791c2bb24a3f6b1667c4ca1e7a200dafedb15b8711e38226ed4f0baad0c30a",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 600884,
+              "raw_bytes": 1637,
+              "stripped_bytes": 1637,
+              "stripped_sha256": "4c791c2bb24a3f6b1667c4ca1e7a200dafedb15b8711e38226ed4f0baad0c30a",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 702598,
+              "raw_bytes": 1637,
+              "stripped_bytes": 1637,
+              "stripped_sha256": "4c791c2bb24a3f6b1667c4ca1e7a200dafedb15b8711e38226ed4f0baad0c30a",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 631624,
+              "raw_bytes": 1637,
+              "stripped_bytes": 1637,
+              "stripped_sha256": "4c791c2bb24a3f6b1667c4ca1e7a200dafedb15b8711e38226ed4f0baad0c30a",
+              "sectionless": true,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            84450336,
+            84711331,
+            85226549,
+            84299595,
+            86617911,
+            85422398,
+            117279220,
+            87034485,
+            79583399,
+            101427018,
+            86729934,
+            84625066,
+            85371737,
+            78768514,
+            84186826,
+            83950035,
+            82261561,
+            84760633,
+            83427725,
+            82869076,
+            83990342
+          ],
+          "zero_ns": [
+            181578,
+            172893,
+            151158,
+            147858,
+            151853,
+            149272,
+            152304,
+            155858,
+            155449,
+            158611,
+            269878,
+            169393,
+            170543,
+            146085,
+            148891,
+            149531,
+            148134,
+            164122,
+            150346,
+            154736,
+            152871
+          ],
+          "median_zero_ns": 152871,
+          "median_build_ns": 645530,
+          "median_run_ns": 84625066,
+          "median_stripped_bytes": 1637
+        },
+        "blood": {
+          "builds": [
+            {
+              "build_ns": 3720170658,
+              "raw_bytes": 124152,
+              "stripped_bytes": 124152,
+              "stripped_sha256": "52b979a74f23d546ee4040007cfdaf04036049523604e27ee179bdd74311af7a",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3608570402,
+              "raw_bytes": 124152,
+              "stripped_bytes": 124152,
+              "stripped_sha256": "52b979a74f23d546ee4040007cfdaf04036049523604e27ee179bdd74311af7a",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3570877201,
+              "raw_bytes": 124152,
+              "stripped_bytes": 124152,
+              "stripped_sha256": "52b979a74f23d546ee4040007cfdaf04036049523604e27ee179bdd74311af7a",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3523315030,
+              "raw_bytes": 124152,
+              "stripped_bytes": 124152,
+              "stripped_sha256": "52b979a74f23d546ee4040007cfdaf04036049523604e27ee179bdd74311af7a",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3448231535,
+              "raw_bytes": 124152,
+              "stripped_bytes": 124152,
+              "stripped_sha256": "52b979a74f23d546ee4040007cfdaf04036049523604e27ee179bdd74311af7a",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            16147794,
+            16489368,
+            15981104,
+            16433555,
+            16370274,
+            16395274,
+            25328691,
+            16392078,
+            17189566,
+            17663277,
+            16540815,
+            16097494,
+            16293461,
+            16035432,
+            18891702,
+            16308748,
+            16253833,
+            16330445,
+            16529179,
+            16286352,
+            16365652
+          ],
+          "zero_ns": [
+            551278,
+            559570,
+            722217,
+            433773,
+            432343,
+            472482,
+            449440,
+            527735,
+            441676,
+            486771,
+            854898,
+            585463,
+            639372,
+            669140,
+            451754,
+            470900,
+            446947,
+            460056,
+            450372,
+            464304,
+            484928
+          ],
+          "median_zero_ns": 472482,
+          "median_build_ns": 3570877201,
+          "median_run_ns": 16370274,
+          "median_stripped_bytes": 124152
+        },
+        "rattle": {
+          "builds": [
+            {
+              "build_ns": 385476322,
+              "raw_bytes": 162888,
+              "stripped_bytes": 146168,
+              "stripped_sha256": "b552b42365d04e5f3a78bcb9f1c7190d3db571cb711656d3e574c26b66071fa1",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 358425076,
+              "raw_bytes": 162888,
+              "stripped_bytes": 146168,
+              "stripped_sha256": "b552b42365d04e5f3a78bcb9f1c7190d3db571cb711656d3e574c26b66071fa1",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 350202780,
+              "raw_bytes": 162888,
+              "stripped_bytes": 146168,
+              "stripped_sha256": "b552b42365d04e5f3a78bcb9f1c7190d3db571cb711656d3e574c26b66071fa1",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 350996162,
+              "raw_bytes": 162888,
+              "stripped_bytes": 146168,
+              "stripped_sha256": "b552b42365d04e5f3a78bcb9f1c7190d3db571cb711656d3e574c26b66071fa1",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 355507327,
+              "raw_bytes": 162888,
+              "stripped_bytes": 146168,
+              "stripped_sha256": "b552b42365d04e5f3a78bcb9f1c7190d3db571cb711656d3e574c26b66071fa1",
+              "sectionless": false,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            4014557,
+            4251234,
+            3956259,
+            3961466,
+            4081487,
+            4096940,
+            8126040,
+            4079889,
+            4153148,
+            4736626,
+            4003320,
+            3990135,
+            3953948,
+            4144440,
+            3890924,
+            4119782,
+            4045797,
+            4048226,
+            4116227,
+            4081632,
+            4137200
+          ],
+          "zero_ns": [
+            298515,
+            294113,
+            301727,
+            374600,
+            243293,
+            274447,
+            266452,
+            309186,
+            255463,
+            287384,
+            395704,
+            300291,
+            310096,
+            298101,
+            394416,
+            276336,
+            264383,
+            250213,
+            259387,
+            279227,
+            284238
+          ],
+          "median_zero_ns": 287384,
+          "median_build_ns": 355507327,
+          "median_run_ns": 4081487,
+          "median_stripped_bytes": 146168
+        },
+        "rust": {
+          "builds": [
+            {
+              "build_ns": 361389581,
+              "raw_bytes": 342248,
+              "stripped_bytes": 342248,
+              "stripped_sha256": "5a9158ba861fde0d96870d138ad76745b11a48c5cad357c8e80fcdf43faa348c",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 106392543,
+              "raw_bytes": 342248,
+              "stripped_bytes": 342248,
+              "stripped_sha256": "5a9158ba861fde0d96870d138ad76745b11a48c5cad357c8e80fcdf43faa348c",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 102691609,
+              "raw_bytes": 342248,
+              "stripped_bytes": 342248,
+              "stripped_sha256": "5a9158ba861fde0d96870d138ad76745b11a48c5cad357c8e80fcdf43faa348c",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 102655352,
+              "raw_bytes": 342248,
+              "stripped_bytes": 342248,
+              "stripped_sha256": "5a9158ba861fde0d96870d138ad76745b11a48c5cad357c8e80fcdf43faa348c",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 115899690,
+              "raw_bytes": 342248,
+              "stripped_bytes": 342248,
+              "stripped_sha256": "5a9158ba861fde0d96870d138ad76745b11a48c5cad357c8e80fcdf43faa348c",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            }
+          ],
+          "run_ns": [
+            16068539,
+            16333504,
+            16160259,
+            16214917,
+            16061884,
+            16375368,
+            22507887,
+            16222960,
+            16192581,
+            17749727,
+            16163201,
+            16043641,
+            16056006,
+            16106607,
+            16114359,
+            16013167,
+            16124409,
+            16142502,
+            16175967,
+            16134718,
+            16189516
+          ],
+          "zero_ns": [
+            676713,
+            670747,
+            646330,
+            688896,
+            750137,
+            593180,
+            597972,
+            639613,
+            590799,
+            636715,
+            877864,
+            660542,
+            682140,
+            638079,
+            698835,
+            778866,
+            624444,
+            592471,
+            620209,
+            616814,
+            648531
+          ],
+          "median_zero_ns": 646330,
+          "median_build_ns": 106392543,
+          "median_run_ns": 16160259,
+          "median_stripped_bytes": 342248
+        },
+        "rust-s": {
+          "builds": [
+            {
+              "build_ns": 2396439055,
+              "raw_bytes": 285144,
+              "stripped_bytes": 285144,
+              "stripped_sha256": "755901951464369b90f1afb083e3b501b678a91a0ecbbd0d542e3cd418e406fa",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2284151778,
+              "raw_bytes": 285144,
+              "stripped_bytes": 285144,
+              "stripped_sha256": "755901951464369b90f1afb083e3b501b678a91a0ecbbd0d542e3cd418e406fa",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2281366695,
+              "raw_bytes": 285144,
+              "stripped_bytes": 285144,
+              "stripped_sha256": "755901951464369b90f1afb083e3b501b678a91a0ecbbd0d542e3cd418e406fa",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2289199411,
+              "raw_bytes": 285144,
+              "stripped_bytes": 285144,
+              "stripped_sha256": "755901951464369b90f1afb083e3b501b678a91a0ecbbd0d542e3cd418e406fa",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2283602473,
+              "raw_bytes": 285144,
+              "stripped_bytes": 285144,
+              "stripped_sha256": "755901951464369b90f1afb083e3b501b678a91a0ecbbd0d542e3cd418e406fa",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            86503206,
+            86983758,
+            86480680,
+            86463711,
+            86625171,
+            87504725,
+            87930664,
+            87923707,
+            87497889,
+            87900777,
+            87439896,
+            87433642,
+            86464882,
+            86464665,
+            86337328,
+            86387493,
+            86446426,
+            86483915,
+            87137824,
+            86575911,
+            86512166
+          ],
+          "zero_ns": [
+            591879,
+            601398,
+            602627,
+            622093,
+            622022,
+            756499,
+            572539,
+            614737,
+            604470,
+            607437,
+            816947,
+            599243,
+            650874,
+            609715,
+            599209,
+            610442,
+            704670,
+            580667,
+            640103,
+            600708,
+            601765
+          ],
+          "median_zero_ns": 607437,
+          "median_build_ns": 2284151778,
+          "median_run_ns": 86575911,
+          "median_stripped_bytes": 285144
+        },
+        "rust-z": {
+          "builds": [
+            {
+              "build_ns": 2266695706,
+              "raw_bytes": 285016,
+              "stripped_bytes": 285016,
+              "stripped_sha256": "83d832dc6d48a595597c1b86c8d59790af58ded421df6bfc9cb4c48a09b12958",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2309385269,
+              "raw_bytes": 285016,
+              "stripped_bytes": 285016,
+              "stripped_sha256": "83d832dc6d48a595597c1b86c8d59790af58ded421df6bfc9cb4c48a09b12958",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2298987364,
+              "raw_bytes": 285016,
+              "stripped_bytes": 285016,
+              "stripped_sha256": "83d832dc6d48a595597c1b86c8d59790af58ded421df6bfc9cb4c48a09b12958",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2295703484,
+              "raw_bytes": 285016,
+              "stripped_bytes": 285016,
+              "stripped_sha256": "83d832dc6d48a595597c1b86c8d59790af58ded421df6bfc9cb4c48a09b12958",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2349661256,
+              "raw_bytes": 285016,
+              "stripped_bytes": 285016,
+              "stripped_sha256": "83d832dc6d48a595597c1b86c8d59790af58ded421df6bfc9cb4c48a09b12958",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            86739903,
+            87040062,
+            86762135,
+            86623203,
+            87847531,
+            86709274,
+            88253483,
+            87760578,
+            87284794,
+            86694056,
+            86895747,
+            87684836,
+            86645682,
+            88240601,
+            86363683,
+            86500942,
+            86682853,
+            87022541,
+            86753381,
+            86744862,
+            86780660
+          ],
+          "zero_ns": [
+            590055,
+            592333,
+            614259,
+            596045,
+            629664,
+            631628,
+            903719,
+            609944,
+            576649,
+            611535,
+            669129,
+            600176,
+            625535,
+            585180,
+            605221,
+            600518,
+            604626,
+            849357,
+            591696,
+            600984,
+            584586
+          ],
+          "median_zero_ns": 604626,
+          "median_build_ns": 2298987364,
+          "median_run_ns": 86762135,
+          "median_stripped_bytes": 285016
+        },
+        "rust-nostd": {
+          "builds": [
+            {
+              "build_ns": 257123699,
+              "raw_bytes": 5464,
+              "stripped_bytes": 5464,
+              "stripped_sha256": "04038b44ee90662c3b6e1995df28fc90c94b368944c4dbf433348ac7d3ad0b9d",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 188826952,
+              "raw_bytes": 5464,
+              "stripped_bytes": 5464,
+              "stripped_sha256": "04038b44ee90662c3b6e1995df28fc90c94b368944c4dbf433348ac7d3ad0b9d",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 187372614,
+              "raw_bytes": 5464,
+              "stripped_bytes": 5464,
+              "stripped_sha256": "04038b44ee90662c3b6e1995df28fc90c94b368944c4dbf433348ac7d3ad0b9d",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 185553925,
+              "raw_bytes": 5464,
+              "stripped_bytes": 5464,
+              "stripped_sha256": "04038b44ee90662c3b6e1995df28fc90c94b368944c4dbf433348ac7d3ad0b9d",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 217599211,
+              "raw_bytes": 5464,
+              "stripped_bytes": 5464,
+              "stripped_sha256": "04038b44ee90662c3b6e1995df28fc90c94b368944c4dbf433348ac7d3ad0b9d",
+              "sectionless": false,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            77563713,
+            79802777,
+            79616055,
+            79925591,
+            78562141,
+            81766449,
+            84706036,
+            82396724,
+            88974299,
+            83197412,
+            81775178,
+            90106358,
+            77296330,
+            81838496,
+            77482184,
+            75780116,
+            77019679,
+            78363977,
+            76669940,
+            77928707,
+            76074828
+          ],
+          "zero_ns": [
+            204940,
+            206438,
+            200622,
+            209241,
+            211220,
+            212049,
+            232083,
+            342424,
+            199391,
+            199479,
+            206851,
+            204885,
+            210428,
+            203124,
+            206880,
+            203290,
+            206939,
+            217960,
+            299420,
+            202675,
+            203068
+          ],
+          "median_zero_ns": 206851,
+          "median_build_ns": 188826952,
+          "median_run_ns": 79616055,
+          "median_stripped_bytes": 5464
+        },
+        "rust-debug": {
+          "builds": [
+            {
+              "build_ns": 96609947,
+              "raw_bytes": 4673992,
+              "stripped_bytes": 350264,
+              "stripped_sha256": "30641433eb11e6c4ffc413ddc67627258d71dcc444ef471708a47dafa16d67bc",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 80455303,
+              "raw_bytes": 4673992,
+              "stripped_bytes": 350264,
+              "stripped_sha256": "30641433eb11e6c4ffc413ddc67627258d71dcc444ef471708a47dafa16d67bc",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 75420854,
+              "raw_bytes": 4673992,
+              "stripped_bytes": 350264,
+              "stripped_sha256": "30641433eb11e6c4ffc413ddc67627258d71dcc444ef471708a47dafa16d67bc",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 76172694,
+              "raw_bytes": 4673992,
+              "stripped_bytes": 350264,
+              "stripped_sha256": "30641433eb11e6c4ffc413ddc67627258d71dcc444ef471708a47dafa16d67bc",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 86036608,
+              "raw_bytes": 4673992,
+              "stripped_bytes": 350264,
+              "stripped_sha256": "30641433eb11e6c4ffc413ddc67627258d71dcc444ef471708a47dafa16d67bc",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            }
+          ],
+          "run_ns": [
+            246389161,
+            259005503,
+            259514391,
+            246819225,
+            262644529,
+            250328831,
+            259051137,
+            262374163,
+            438624565,
+            196682823,
+            257316507,
+            254984893,
+            202110560,
+            251012543,
+            251981620,
+            492460975,
+            257077177,
+            247889603,
+            239832683,
+            265723075,
+            260338521
+          ],
+          "zero_ns": [
+            602000,
+            592678,
+            676640,
+            600614,
+            595659,
+            598897,
+            642169,
+            699283,
+            882867,
+            570521,
+            621263,
+            597920,
+            632406,
+            587834,
+            639742,
+            611359,
+            587049,
+            588570,
+            705805,
+            912726,
+            585531
+          ],
+          "median_zero_ns": 602000,
+          "median_build_ns": 80455303,
+          "median_run_ns": 257077177,
+          "median_stripped_bytes": 350264
+        },
+        "blood-dev": {
+          "builds": [
+            {
+              "build_ns": 424571753,
+              "raw_bytes": 454168,
+              "stripped_bytes": 367376,
+              "stripped_sha256": "15b427e6287c359f159f446a93ecf896df8a701d23f1f897c65e0b6928dc12f3",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 418702276,
+              "raw_bytes": 454168,
+              "stripped_bytes": 367376,
+              "stripped_sha256": "15b427e6287c359f159f446a93ecf896df8a701d23f1f897c65e0b6928dc12f3",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 419701868,
+              "raw_bytes": 454168,
+              "stripped_bytes": 367376,
+              "stripped_sha256": "15b427e6287c359f159f446a93ecf896df8a701d23f1f897c65e0b6928dc12f3",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 423896841,
+              "raw_bytes": 454168,
+              "stripped_bytes": 367376,
+              "stripped_sha256": "15b427e6287c359f159f446a93ecf896df8a701d23f1f897c65e0b6928dc12f3",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 431188645,
+              "raw_bytes": 454168,
+              "stripped_bytes": 367376,
+              "stripped_sha256": "15b427e6287c359f159f446a93ecf896df8a701d23f1f897c65e0b6928dc12f3",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            365333139,
+            355626856,
+            365629340,
+            366817480,
+            374134321,
+            365701757,
+            371531482,
+            370422341,
+            357994383,
+            345344122,
+            374573062,
+            361673364,
+            372889440,
+            366590682,
+            361044097,
+            362881619,
+            364868177,
+            386967336,
+            365936838,
+            368674395,
+            363603332
+          ],
+          "zero_ns": [
+            527413,
+            493729,
+            585859,
+            516118,
+            511466,
+            529135,
+            535921,
+            542412,
+            549484,
+            775534,
+            510723,
+            502842,
+            612303,
+            497512,
+            508087,
+            517591,
+            507048,
+            507689,
+            545341,
+            555724,
+            782609
+          ],
+          "median_zero_ns": 527413,
+          "median_build_ns": 423896841,
+          "median_run_ns": 365701757,
+          "median_stripped_bytes": 367376
+        },
+        "rattle-dev": {
+          "builds": [
+            {
+              "build_ns": 49682912,
+              "raw_bytes": 178512,
+              "stripped_bytes": 156648,
+              "stripped_sha256": "89b53e3694defb1a339fbf0da6edf4963cc36ae799f75b1c1c193ffb1febd676",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 58378216,
+              "raw_bytes": 178512,
+              "stripped_bytes": 156648,
+              "stripped_sha256": "89b53e3694defb1a339fbf0da6edf4963cc36ae799f75b1c1c193ffb1febd676",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 22108200,
+              "raw_bytes": 178512,
+              "stripped_bytes": 156648,
+              "stripped_sha256": "89b53e3694defb1a339fbf0da6edf4963cc36ae799f75b1c1c193ffb1febd676",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 22004996,
+              "raw_bytes": 178512,
+              "stripped_bytes": 156648,
+              "stripped_sha256": "89b53e3694defb1a339fbf0da6edf4963cc36ae799f75b1c1c193ffb1febd676",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 21574243,
+              "raw_bytes": 178512,
+              "stripped_bytes": 156648,
+              "stripped_sha256": "89b53e3694defb1a339fbf0da6edf4963cc36ae799f75b1c1c193ffb1febd676",
+              "sectionless": false,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            105495847,
+            92360610,
+            98360524,
+            124223231,
+            129147435,
+            98618121,
+            236104263,
+            97184343,
+            109356548,
+            137518266,
+            137153349,
+            91569097,
+            91679126,
+            91771133,
+            91548627,
+            130754833,
+            103959845,
+            98592970,
+            91519942,
+            141801939,
+            100356337
+          ],
+          "zero_ns": [
+            286921,
+            277166,
+            291662,
+            279503,
+            285670,
+            292963,
+            305760,
+            299140,
+            297873,
+            298987,
+            685603,
+            296862,
+            304534,
+            281802,
+            285946,
+            282265,
+            309206,
+            293558,
+            301740,
+            298318,
+            317664
+          ],
+          "median_zero_ns": 296862,
+          "median_build_ns": 22108200,
+          "median_run_ns": 100356337,
+          "median_stripped_bytes": 156648
+        }
+      },
+      "sha256": {
+        "main.blood": "77fbf9a4d76d78fa145553941a9138399f125b415cf324022ba706e1656572a9",
+        "main.gd": "60ec2fdf6e04d99bb2f4aa3a9a5981c2a05577c45cd164ab6c317ee1818a7897",
+        "main.rs": "385fc65e5027ec4b88626a0157606df0efeea20345095ebe0e752d3c2d3d878a",
+        "nostd.rs": "bffa2c8a5cdee678f800680a5ea5afd1ca9bea2794df55464b7ac2f67793677d",
+        "package.blood": "68db1a3e8e08433de91acdcffc99858db369a8fd817b0d5ff0b02234dca7b0c3",
+        "../nostd/heap.rs": "9b1b5188b60dbd5d8466a3181e0f11c4b3fb7a872650ec1d1e787a91790fa825",
+        "../nostd/linux.rs": "20ce3565a245b2b4cd21e45498708b2fdb154768c1a4b2bfc33de3345bf2689a",
+        "../nostd/numeric.rs": "e4d0176d53a735854787605cb13d5995d5c5a46747c5f98c292e1be9e25a65ef"
+      }
+    },
+    "echo": {
+      "arg": "hello world",
+      "expected_stdout": {
+        "hello world": "hello world\n",
+        "": "\n",
+        "你好": "你好\n"
+      },
+      "samples": {
+        "gordon": {
+          "builds": [
+            {
+              "build_ns": 711295,
+              "raw_bytes": 623,
+              "stripped_bytes": 623,
+              "stripped_sha256": "d16c5f2af18f18a5a022813e2dc5017d41b9ca73154cc3d7fd03e6a4c0f85049",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 614898,
+              "raw_bytes": 623,
+              "stripped_bytes": 623,
+              "stripped_sha256": "d16c5f2af18f18a5a022813e2dc5017d41b9ca73154cc3d7fd03e6a4c0f85049",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 615621,
+              "raw_bytes": 623,
+              "stripped_bytes": 623,
+              "stripped_sha256": "d16c5f2af18f18a5a022813e2dc5017d41b9ca73154cc3d7fd03e6a4c0f85049",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 625409,
+              "raw_bytes": 623,
+              "stripped_bytes": 623,
+              "stripped_sha256": "d16c5f2af18f18a5a022813e2dc5017d41b9ca73154cc3d7fd03e6a4c0f85049",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 628897,
+              "raw_bytes": 623,
+              "stripped_bytes": 623,
+              "stripped_sha256": "d16c5f2af18f18a5a022813e2dc5017d41b9ca73154cc3d7fd03e6a4c0f85049",
+              "sectionless": true,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            193389,
+            184010,
+            185729,
+            169177,
+            173223,
+            213379,
+            170658,
+            163512,
+            160948,
+            159903,
+            174127,
+            181515,
+            174678,
+            167221,
+            173204,
+            157515,
+            164326,
+            164269,
+            161470,
+            166295,
+            156850
+          ],
+          "median_build_ns": 625409,
+          "median_run_ns": 169177,
+          "median_stripped_bytes": 623
+        },
+        "gordon-scalar": {
+          "builds": [
+            {
+              "build_ns": 570228,
+              "raw_bytes": 623,
+              "stripped_bytes": 623,
+              "stripped_sha256": "d16c5f2af18f18a5a022813e2dc5017d41b9ca73154cc3d7fd03e6a4c0f85049",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 594752,
+              "raw_bytes": 623,
+              "stripped_bytes": 623,
+              "stripped_sha256": "d16c5f2af18f18a5a022813e2dc5017d41b9ca73154cc3d7fd03e6a4c0f85049",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 578542,
+              "raw_bytes": 623,
+              "stripped_bytes": 623,
+              "stripped_sha256": "d16c5f2af18f18a5a022813e2dc5017d41b9ca73154cc3d7fd03e6a4c0f85049",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 580995,
+              "raw_bytes": 623,
+              "stripped_bytes": 623,
+              "stripped_sha256": "d16c5f2af18f18a5a022813e2dc5017d41b9ca73154cc3d7fd03e6a4c0f85049",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 583807,
+              "raw_bytes": 623,
+              "stripped_bytes": 623,
+              "stripped_sha256": "d16c5f2af18f18a5a022813e2dc5017d41b9ca73154cc3d7fd03e6a4c0f85049",
+              "sectionless": true,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            160106,
+            180800,
+            155676,
+            151765,
+            149845,
+            167223,
+            148491,
+            168414,
+            147174,
+            169617,
+            152852,
+            161319,
+            161731,
+            152054,
+            152366,
+            144961,
+            151531,
+            145652,
+            146977,
+            148640,
+            143378
+          ],
+          "median_build_ns": 580995,
+          "median_run_ns": 152054,
+          "median_stripped_bytes": 623
+        },
+        "blood": {
+          "builds": [
+            {
+              "build_ns": 3314702386,
+              "raw_bytes": 119000,
+              "stripped_bytes": 119000,
+              "stripped_sha256": "dbafa18a55f2d6f8a53942c31d1c8b0c503ce35cbcdf981cb0b1b2db19d93d7d",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3248253893,
+              "raw_bytes": 119000,
+              "stripped_bytes": 119000,
+              "stripped_sha256": "dbafa18a55f2d6f8a53942c31d1c8b0c503ce35cbcdf981cb0b1b2db19d93d7d",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3402862002,
+              "raw_bytes": 119000,
+              "stripped_bytes": 119000,
+              "stripped_sha256": "dbafa18a55f2d6f8a53942c31d1c8b0c503ce35cbcdf981cb0b1b2db19d93d7d",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3619037083,
+              "raw_bytes": 119000,
+              "stripped_bytes": 119000,
+              "stripped_sha256": "dbafa18a55f2d6f8a53942c31d1c8b0c503ce35cbcdf981cb0b1b2db19d93d7d",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3347788373,
+              "raw_bytes": 119000,
+              "stripped_bytes": 119000,
+              "stripped_sha256": "dbafa18a55f2d6f8a53942c31d1c8b0c503ce35cbcdf981cb0b1b2db19d93d7d",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            484463,
+            463356,
+            422260,
+            429472,
+            419087,
+            435889,
+            427203,
+            431667,
+            440856,
+            435916,
+            452925,
+            452834,
+            420841,
+            427885,
+            431401,
+            483941,
+            423301,
+            421540,
+            424245,
+            426004,
+            410612
+          ],
+          "median_build_ns": 3347788373,
+          "median_run_ns": 429472,
+          "median_stripped_bytes": 119000
+        },
+        "rattle": {
+          "builds": [
+            {
+              "build_ns": 288780662,
+              "raw_bytes": 139640,
+              "stripped_bytes": 125352,
+              "stripped_sha256": "0453b1aa6a02b7fdcb089a56d5b9d3563a8fa9156bfa08d050b03e58c2d3900b",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 277906089,
+              "raw_bytes": 139640,
+              "stripped_bytes": 125352,
+              "stripped_sha256": "0453b1aa6a02b7fdcb089a56d5b9d3563a8fa9156bfa08d050b03e58c2d3900b",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 306760329,
+              "raw_bytes": 139640,
+              "stripped_bytes": 125352,
+              "stripped_sha256": "0453b1aa6a02b7fdcb089a56d5b9d3563a8fa9156bfa08d050b03e58c2d3900b",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 317830929,
+              "raw_bytes": 139640,
+              "stripped_bytes": 125352,
+              "stripped_sha256": "0453b1aa6a02b7fdcb089a56d5b9d3563a8fa9156bfa08d050b03e58c2d3900b",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 322709662,
+              "raw_bytes": 139640,
+              "stripped_bytes": 125352,
+              "stripped_sha256": "0453b1aa6a02b7fdcb089a56d5b9d3563a8fa9156bfa08d050b03e58c2d3900b",
+              "sectionless": false,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            298769,
+            237566,
+            221231,
+            199473,
+            228721,
+            245573,
+            239995,
+            243827,
+            245852,
+            218675,
+            250721,
+            244999,
+            226632,
+            221632,
+            204015,
+            230830,
+            242472,
+            237217,
+            228560,
+            235620,
+            234065
+          ],
+          "median_build_ns": 306760329,
+          "median_run_ns": 235620,
+          "median_stripped_bytes": 125352
+        },
+        "rust": {
+          "builds": [
+            {
+              "build_ns": 72322603,
+              "raw_bytes": 339744,
+              "stripped_bytes": 339744,
+              "stripped_sha256": "1e9207f0855f9b48cbe378264943e67f9c42f9b4de26cc663a33721e1afcda53",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 72619811,
+              "raw_bytes": 339744,
+              "stripped_bytes": 339744,
+              "stripped_sha256": "1e9207f0855f9b48cbe378264943e67f9c42f9b4de26cc663a33721e1afcda53",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 72863375,
+              "raw_bytes": 339744,
+              "stripped_bytes": 339744,
+              "stripped_sha256": "1e9207f0855f9b48cbe378264943e67f9c42f9b4de26cc663a33721e1afcda53",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 74269521,
+              "raw_bytes": 339744,
+              "stripped_bytes": 339744,
+              "stripped_sha256": "1e9207f0855f9b48cbe378264943e67f9c42f9b4de26cc663a33721e1afcda53",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 76122018,
+              "raw_bytes": 339744,
+              "stripped_bytes": 339744,
+              "stripped_sha256": "1e9207f0855f9b48cbe378264943e67f9c42f9b4de26cc663a33721e1afcda53",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            }
+          ],
+          "run_ns": [
+            598009,
+            597344,
+            568048,
+            572927,
+            564722,
+            571138,
+            559046,
+            559992,
+            566195,
+            561178,
+            570289,
+            562431,
+            550110,
+            552709,
+            560090,
+            591208,
+            557220,
+            622336,
+            571182,
+            581688,
+            555079
+          ],
+          "median_build_ns": 72863375,
+          "median_run_ns": 566195,
+          "median_stripped_bytes": 339744
+        },
+        "rust-s": {
+          "builds": [
+            {
+              "build_ns": 2219865695,
+              "raw_bytes": 284720,
+              "stripped_bytes": 284720,
+              "stripped_sha256": "d438203905b3cbffc0abcf42ca680defbc94d9983a36641c9cfa11dd3504ed6f",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2274097870,
+              "raw_bytes": 284720,
+              "stripped_bytes": 284720,
+              "stripped_sha256": "d438203905b3cbffc0abcf42ca680defbc94d9983a36641c9cfa11dd3504ed6f",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2236174978,
+              "raw_bytes": 284720,
+              "stripped_bytes": 284720,
+              "stripped_sha256": "d438203905b3cbffc0abcf42ca680defbc94d9983a36641c9cfa11dd3504ed6f",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2305507079,
+              "raw_bytes": 284720,
+              "stripped_bytes": 284720,
+              "stripped_sha256": "d438203905b3cbffc0abcf42ca680defbc94d9983a36641c9cfa11dd3504ed6f",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2310361378,
+              "raw_bytes": 284720,
+              "stripped_bytes": 284720,
+              "stripped_sha256": "d438203905b3cbffc0abcf42ca680defbc94d9983a36641c9cfa11dd3504ed6f",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            556686,
+            585582,
+            572464,
+            578218,
+            556872,
+            552189,
+            545088,
+            542958,
+            569249,
+            571024,
+            559195,
+            548781,
+            546219,
+            567495,
+            552794,
+            563423,
+            557265,
+            622483,
+            562635,
+            576686,
+            560571
+          ],
+          "median_build_ns": 2274097870,
+          "median_run_ns": 560571,
+          "median_stripped_bytes": 284720
+        },
+        "rust-z": {
+          "builds": [
+            {
+              "build_ns": 2217969406,
+              "raw_bytes": 284608,
+              "stripped_bytes": 284608,
+              "stripped_sha256": "b959ff437736aa75acc789ab0ce5a970d2b5c47bc0ce941a52894a8d96017a65",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2265308320,
+              "raw_bytes": 284608,
+              "stripped_bytes": 284608,
+              "stripped_sha256": "b959ff437736aa75acc789ab0ce5a970d2b5c47bc0ce941a52894a8d96017a65",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2254691448,
+              "raw_bytes": 284608,
+              "stripped_bytes": 284608,
+              "stripped_sha256": "b959ff437736aa75acc789ab0ce5a970d2b5c47bc0ce941a52894a8d96017a65",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2274653006,
+              "raw_bytes": 284608,
+              "stripped_bytes": 284608,
+              "stripped_sha256": "b959ff437736aa75acc789ab0ce5a970d2b5c47bc0ce941a52894a8d96017a65",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2276631993,
+              "raw_bytes": 284608,
+              "stripped_bytes": 284608,
+              "stripped_sha256": "b959ff437736aa75acc789ab0ce5a970d2b5c47bc0ce941a52894a8d96017a65",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            564953,
+            596924,
+            570355,
+            558608,
+            578690,
+            546870,
+            559386,
+            553866,
+            885380,
+            561151,
+            576982,
+            546999,
+            572830,
+            565440,
+            564308,
+            1460688,
+            548188,
+            566790,
+            1125164,
+            560210,
+            565711
+          ],
+          "median_build_ns": 2265308320,
+          "median_run_ns": 565440,
+          "median_stripped_bytes": 284608
+        },
+        "rust-nostd": {
+          "builds": [
+            {
+              "build_ns": 88127990,
+              "raw_bytes": 1728,
+              "stripped_bytes": 1728,
+              "stripped_sha256": "8736be7bde993362c628c8bf9c04dad45a8651b5cbb42a53ccbc65fd5207dc56",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 100323287,
+              "raw_bytes": 1728,
+              "stripped_bytes": 1728,
+              "stripped_sha256": "8736be7bde993362c628c8bf9c04dad45a8651b5cbb42a53ccbc65fd5207dc56",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 93917116,
+              "raw_bytes": 1728,
+              "stripped_bytes": 1728,
+              "stripped_sha256": "8736be7bde993362c628c8bf9c04dad45a8651b5cbb42a53ccbc65fd5207dc56",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 93961252,
+              "raw_bytes": 1728,
+              "stripped_bytes": 1728,
+              "stripped_sha256": "8736be7bde993362c628c8bf9c04dad45a8651b5cbb42a53ccbc65fd5207dc56",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 89360834,
+              "raw_bytes": 1728,
+              "stripped_bytes": 1728,
+              "stripped_sha256": "8736be7bde993362c628c8bf9c04dad45a8651b5cbb42a53ccbc65fd5207dc56",
+              "sectionless": false,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            188197,
+            200994,
+            193160,
+            557868,
+            188472,
+            185936,
+            202561,
+            192527,
+            197052,
+            204571,
+            215143,
+            634129,
+            192056,
+            226998,
+            189718,
+            213488,
+            174097,
+            198529,
+            239077,
+            190417,
+            187395
+          ],
+          "median_build_ns": 93917116,
+          "median_run_ns": 197052,
+          "median_stripped_bytes": 1728
+        },
+        "rust-debug": {
+          "builds": [
+            {
+              "build_ns": 59547693,
+              "raw_bytes": 4647672,
+              "stripped_bytes": 343872,
+              "stripped_sha256": "31d4f1045d19cda5b2c5cb533c68e5409e177778c734ec74844a1c8527f13324",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 70012388,
+              "raw_bytes": 4647672,
+              "stripped_bytes": 343872,
+              "stripped_sha256": "31d4f1045d19cda5b2c5cb533c68e5409e177778c734ec74844a1c8527f13324",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 67445143,
+              "raw_bytes": 4647672,
+              "stripped_bytes": 343872,
+              "stripped_sha256": "31d4f1045d19cda5b2c5cb533c68e5409e177778c734ec74844a1c8527f13324",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 66525286,
+              "raw_bytes": 4647672,
+              "stripped_bytes": 343872,
+              "stripped_sha256": "31d4f1045d19cda5b2c5cb533c68e5409e177778c734ec74844a1c8527f13324",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 61359179,
+              "raw_bytes": 4647672,
+              "stripped_bytes": 343872,
+              "stripped_sha256": "31d4f1045d19cda5b2c5cb533c68e5409e177778c734ec74844a1c8527f13324",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            }
+          ],
+          "run_ns": [
+            614665,
+            569729,
+            562298,
+            583125,
+            547497,
+            596799,
+            986186,
+            568725,
+            602462,
+            590068,
+            595284,
+            583336,
+            544621,
+            610675,
+            595804,
+            552989,
+            572083,
+            574979,
+            582461,
+            617644,
+            546653
+          ],
+          "median_build_ns": 66525286,
+          "median_run_ns": 583125,
+          "median_stripped_bytes": 343872
+        },
+        "blood-dev": {
+          "builds": [
+            {
+              "build_ns": 395009872,
+              "raw_bytes": 434088,
+              "stripped_bytes": 350416,
+              "stripped_sha256": "35a953d9c6d7cb3cd021f5e73c666892be69b15725bfd42945bc773be744e00e",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 412558590,
+              "raw_bytes": 434088,
+              "stripped_bytes": 350416,
+              "stripped_sha256": "35a953d9c6d7cb3cd021f5e73c666892be69b15725bfd42945bc773be744e00e",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 407276682,
+              "raw_bytes": 434088,
+              "stripped_bytes": 350416,
+              "stripped_sha256": "35a953d9c6d7cb3cd021f5e73c666892be69b15725bfd42945bc773be744e00e",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 407903584,
+              "raw_bytes": 434088,
+              "stripped_bytes": 350416,
+              "stripped_sha256": "35a953d9c6d7cb3cd021f5e73c666892be69b15725bfd42945bc773be744e00e",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 391827351,
+              "raw_bytes": 434088,
+              "stripped_bytes": 350416,
+              "stripped_sha256": "35a953d9c6d7cb3cd021f5e73c666892be69b15725bfd42945bc773be744e00e",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            511501,
+            489417,
+            485339,
+            493314,
+            471990,
+            512652,
+            494333,
+            485500,
+            473918,
+            463141,
+            474310,
+            465510,
+            479391,
+            493144,
+            499603,
+            465624,
+            507784,
+            474389,
+            472088,
+            492347,
+            443170
+          ],
+          "median_build_ns": 407276682,
+          "median_run_ns": 485339,
+          "median_stripped_bytes": 350416
+        },
+        "rattle-dev": {
+          "builds": [
+            {
+              "build_ns": 16710703,
+              "raw_bytes": 138296,
+              "stripped_bytes": 122824,
+              "stripped_sha256": "297f3478fd9a1b5ce3c0afc1df68fadf3a452fb7ff01e8567b389d66901a4fe4",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 18104569,
+              "raw_bytes": 138296,
+              "stripped_bytes": 122824,
+              "stripped_sha256": "297f3478fd9a1b5ce3c0afc1df68fadf3a452fb7ff01e8567b389d66901a4fe4",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 17795882,
+              "raw_bytes": 138296,
+              "stripped_bytes": 122824,
+              "stripped_sha256": "297f3478fd9a1b5ce3c0afc1df68fadf3a452fb7ff01e8567b389d66901a4fe4",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 20448628,
+              "raw_bytes": 138296,
+              "stripped_bytes": 122824,
+              "stripped_sha256": "297f3478fd9a1b5ce3c0afc1df68fadf3a452fb7ff01e8567b389d66901a4fe4",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 17565149,
+              "raw_bytes": 138296,
+              "stripped_bytes": 122824,
+              "stripped_sha256": "297f3478fd9a1b5ce3c0afc1df68fadf3a452fb7ff01e8567b389d66901a4fe4",
+              "sectionless": false,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            257747,
+            250408,
+            264924,
+            271377,
+            268431,
+            253101,
+            257689,
+            241693,
+            239004,
+            243237,
+            266698,
+            236107,
+            279772,
+            250128,
+            262109,
+            227080,
+            243196,
+            253018,
+            236119,
+            252183,
+            228167
+          ],
+          "median_build_ns": 17795882,
+          "median_run_ns": 252183,
+          "median_stripped_bytes": 122824
+        }
+      },
+      "sha256": {
+        "main.blood": "5b507aa96456451d25aa874e687add9e99b92eac13ea55bff463b0d9fd9ddc9e",
+        "main.gd": "066f903a58c5ea2800f0cf132ac2c227961ca8b2836fc2c07b1af43c365b65be",
+        "main.rs": "67870f3dd7bd06c643ed426caa03a8da34a17343fb7eb63027b48b99eafa4361",
+        "nostd.rs": "46ad46307bd1bb8999ed48587f7918d892fb8364b4c74a808d483099d7de4ef1",
+        "package.blood": "11a3c6d88f3c28aa2c3bc8983e8f8dd2eb65f828dfb9e292442e9e31217dd713",
+        "../nostd/heap.rs": "9b1b5188b60dbd5d8466a3181e0f11c4b3fb7a872650ec1d1e787a91790fa825",
+        "../nostd/linux.rs": "20ce3565a245b2b4cd21e45498708b2fdb154768c1a4b2bfc33de3345bf2689a",
+        "../nostd/numeric.rs": "e4d0176d53a735854787605cb13d5995d5c5a46747c5f98c292e1be9e25a65ef"
+      }
+    },
+    "mix": {
+      "arg": "24000000",
+      "expected_stdout": {
+        "24000000": "641509779\n",
+        "0": "0\n",
+        "1": "1103515245\n",
+        "257": "2007191043\n"
+      },
+      "samples": {
+        "gordon": {
+          "builds": [
+            {
+              "build_ns": 944162,
+              "raw_bytes": 1279,
+              "stripped_bytes": 1279,
+              "stripped_sha256": "aee7f7a7ad081f68e8e84dbc0df41357706c9ca7fb549b071a5a05f38d1132dc",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 617392,
+              "raw_bytes": 1279,
+              "stripped_bytes": 1279,
+              "stripped_sha256": "aee7f7a7ad081f68e8e84dbc0df41357706c9ca7fb549b071a5a05f38d1132dc",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 646000,
+              "raw_bytes": 1279,
+              "stripped_bytes": 1279,
+              "stripped_sha256": "aee7f7a7ad081f68e8e84dbc0df41357706c9ca7fb549b071a5a05f38d1132dc",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 632838,
+              "raw_bytes": 1279,
+              "stripped_bytes": 1279,
+              "stripped_sha256": "aee7f7a7ad081f68e8e84dbc0df41357706c9ca7fb549b071a5a05f38d1132dc",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 679171,
+              "raw_bytes": 1279,
+              "stripped_bytes": 1279,
+              "stripped_sha256": "aee7f7a7ad081f68e8e84dbc0df41357706c9ca7fb549b071a5a05f38d1132dc",
+              "sectionless": true,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            47599687,
+            47877141,
+            47525846,
+            47339023,
+            47453702,
+            47530567,
+            47731084,
+            47815319,
+            47806110,
+            47516458,
+            48569686,
+            47815337,
+            49489791,
+            47898360,
+            48543695,
+            47707344,
+            47494511,
+            47266367,
+            47745461,
+            47346308,
+            47463761
+          ],
+          "zero_ns": [
+            276480,
+            165673,
+            177682,
+            174915,
+            168010,
+            167626,
+            166384,
+            170641,
+            175872,
+            186784,
+            188759,
+            277657,
+            275322,
+            197322,
+            210339,
+            170011,
+            189744,
+            173251,
+            174108,
+            168915,
+            179807
+          ],
+          "median_zero_ns": 175872,
+          "median_build_ns": 646000,
+          "median_run_ns": 47707344,
+          "median_stripped_bytes": 1279
+        },
+        "gordon-scalar": {
+          "builds": [
+            {
+              "build_ns": 735867,
+              "raw_bytes": 1254,
+              "stripped_bytes": 1254,
+              "stripped_sha256": "f4ba66a6a9906e3abcb2ab998bc12fa5aff52fe4de35e2e918e7cc28cbb40911",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 642889,
+              "raw_bytes": 1254,
+              "stripped_bytes": 1254,
+              "stripped_sha256": "f4ba66a6a9906e3abcb2ab998bc12fa5aff52fe4de35e2e918e7cc28cbb40911",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 602793,
+              "raw_bytes": 1254,
+              "stripped_bytes": 1254,
+              "stripped_sha256": "f4ba66a6a9906e3abcb2ab998bc12fa5aff52fe4de35e2e918e7cc28cbb40911",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 608782,
+              "raw_bytes": 1254,
+              "stripped_bytes": 1254,
+              "stripped_sha256": "f4ba66a6a9906e3abcb2ab998bc12fa5aff52fe4de35e2e918e7cc28cbb40911",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 784654,
+              "raw_bytes": 1254,
+              "stripped_bytes": 1254,
+              "stripped_sha256": "f4ba66a6a9906e3abcb2ab998bc12fa5aff52fe4de35e2e918e7cc28cbb40911",
+              "sectionless": true,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            52933370,
+            53242071,
+            52968537,
+            53209096,
+            52949592,
+            53182958,
+            52989143,
+            53087495,
+            52996476,
+            52890315,
+            52959634,
+            53078483,
+            52983969,
+            53058440,
+            53187331,
+            53353426,
+            53042077,
+            52883875,
+            52947026,
+            52919036,
+            52866587
+          ],
+          "zero_ns": [
+            182607,
+            433842,
+            155547,
+            155075,
+            150120,
+            161105,
+            154573,
+            152254,
+            153815,
+            168578,
+            164729,
+            172439,
+            283948,
+            154065,
+            172254,
+            152182,
+            170447,
+            148020,
+            150885,
+            150390,
+            168470
+          ],
+          "median_zero_ns": 155547,
+          "median_build_ns": 642889,
+          "median_run_ns": 52989143,
+          "median_stripped_bytes": 1254
+        },
+        "blood": {
+          "builds": [
+            {
+              "build_ns": 3576918613,
+              "raw_bytes": 124968,
+              "stripped_bytes": 124968,
+              "stripped_sha256": "6440ead8bccee1b77b94dbbb323b7a7bc11911412fe4f94f3ae7e588894c918a",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3503655089,
+              "raw_bytes": 124968,
+              "stripped_bytes": 124968,
+              "stripped_sha256": "6440ead8bccee1b77b94dbbb323b7a7bc11911412fe4f94f3ae7e588894c918a",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3583232867,
+              "raw_bytes": 124968,
+              "stripped_bytes": 124968,
+              "stripped_sha256": "6440ead8bccee1b77b94dbbb323b7a7bc11911412fe4f94f3ae7e588894c918a",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3413963035,
+              "raw_bytes": 124968,
+              "stripped_bytes": 124968,
+              "stripped_sha256": "6440ead8bccee1b77b94dbbb323b7a7bc11911412fe4f94f3ae7e588894c918a",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3537974753,
+              "raw_bytes": 124968,
+              "stripped_bytes": 124968,
+              "stripped_sha256": "6440ead8bccee1b77b94dbbb323b7a7bc11911412fe4f94f3ae7e588894c918a",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            60182788,
+            59917231,
+            59935925,
+            60380805,
+            59958929,
+            60208850,
+            59914672,
+            59986594,
+            60069766,
+            60068447,
+            59957203,
+            60184626,
+            59978583,
+            61045486,
+            60510593,
+            60536885,
+            60259464,
+            59894091,
+            59918215,
+            59856463,
+            59927345
+          ],
+          "zero_ns": [
+            524848,
+            877738,
+            633854,
+            439877,
+            439250,
+            448641,
+            520164,
+            449619,
+            468262,
+            466681,
+            506868,
+            552035,
+            566352,
+            682496,
+            488479,
+            435904,
+            704686,
+            445645,
+            453687,
+            452643,
+            466286
+          ],
+          "median_zero_ns": 468262,
+          "median_build_ns": 3537974753,
+          "median_run_ns": 59986594,
+          "median_stripped_bytes": 124968
+        },
+        "rattle": {
+          "builds": [
+            {
+              "build_ns": 320251335,
+              "raw_bytes": 158640,
+              "stripped_bytes": 142072,
+              "stripped_sha256": "8c705aadd5466ad51b9ce6355046ae411ad3607de4d74c925f22cc83a353e66a",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 359538275,
+              "raw_bytes": 158640,
+              "stripped_bytes": 142072,
+              "stripped_sha256": "8c705aadd5466ad51b9ce6355046ae411ad3607de4d74c925f22cc83a353e66a",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 317500333,
+              "raw_bytes": 158640,
+              "stripped_bytes": 142072,
+              "stripped_sha256": "8c705aadd5466ad51b9ce6355046ae411ad3607de4d74c925f22cc83a353e66a",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 355574368,
+              "raw_bytes": 158640,
+              "stripped_bytes": 142072,
+              "stripped_sha256": "8c705aadd5466ad51b9ce6355046ae411ad3607de4d74c925f22cc83a353e66a",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 354584046,
+              "raw_bytes": 158640,
+              "stripped_bytes": 142072,
+              "stripped_sha256": "8c705aadd5466ad51b9ce6355046ae411ad3607de4d74c925f22cc83a353e66a",
+              "sectionless": false,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            53640814,
+            53106249,
+            53191301,
+            53200523,
+            53022955,
+            53114347,
+            53163550,
+            53163247,
+            53182903,
+            53230503,
+            53221416,
+            53346870,
+            53295316,
+            55256771,
+            53311431,
+            53255811,
+            53215630,
+            53025978,
+            52987180,
+            53038928,
+            53028127
+          ],
+          "zero_ns": [
+            278604,
+            456958,
+            301636,
+            358604,
+            280990,
+            275894,
+            322266,
+            275392,
+            280491,
+            283393,
+            266232,
+            294629,
+            311723,
+            367119,
+            495608,
+            244889,
+            948470,
+            273023,
+            274467,
+            278802,
+            261083
+          ],
+          "median_zero_ns": 280990,
+          "median_build_ns": 354584046,
+          "median_run_ns": 53191301,
+          "median_stripped_bytes": 142072
+        },
+        "rust": {
+          "builds": [
+            {
+              "build_ns": 96928013,
+              "raw_bytes": 341392,
+              "stripped_bytes": 341392,
+              "stripped_sha256": "532e5c12fe44c20a7cd7a5578e85331395e5c09f7a1677b54fe632308effce8a",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 99362642,
+              "raw_bytes": 341392,
+              "stripped_bytes": 341392,
+              "stripped_sha256": "532e5c12fe44c20a7cd7a5578e85331395e5c09f7a1677b54fe632308effce8a",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 94031724,
+              "raw_bytes": 341392,
+              "stripped_bytes": 341392,
+              "stripped_sha256": "532e5c12fe44c20a7cd7a5578e85331395e5c09f7a1677b54fe632308effce8a",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 91181034,
+              "raw_bytes": 341392,
+              "stripped_bytes": 341392,
+              "stripped_sha256": "532e5c12fe44c20a7cd7a5578e85331395e5c09f7a1677b54fe632308effce8a",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 91802507,
+              "raw_bytes": 341392,
+              "stripped_bytes": 341392,
+              "stripped_sha256": "532e5c12fe44c20a7cd7a5578e85331395e5c09f7a1677b54fe632308effce8a",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            }
+          ],
+          "run_ns": [
+            60469945,
+            60309158,
+            60615920,
+            60016165,
+            60561582,
+            60121239,
+            60214164,
+            60286380,
+            60295694,
+            60437738,
+            60210966,
+            60384249,
+            60310831,
+            60745712,
+            60156023,
+            60451458,
+            60369909,
+            60022478,
+            60122208,
+            60041697,
+            60480508
+          ],
+          "zero_ns": [
+            676963,
+            1005999,
+            656137,
+            743889,
+            767809,
+            615179,
+            626787,
+            618493,
+            612495,
+            620220,
+            634155,
+            661000,
+            719652,
+            662378,
+            855393,
+            885881,
+            2388696,
+            612527,
+            593440,
+            611184,
+            642258
+          ],
+          "median_zero_ns": 656137,
+          "median_build_ns": 94031724,
+          "median_run_ns": 60309158,
+          "median_stripped_bytes": 341392
+        },
+        "rust-s": {
+          "builds": [
+            {
+              "build_ns": 2270950192,
+              "raw_bytes": 285432,
+              "stripped_bytes": 285432,
+              "stripped_sha256": "721337b74b45cb702c417b6eed1104426a68b9553d407fc48c4ea85453d35a75",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2318811836,
+              "raw_bytes": 285432,
+              "stripped_bytes": 285432,
+              "stripped_sha256": "721337b74b45cb702c417b6eed1104426a68b9553d407fc48c4ea85453d35a75",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2330865011,
+              "raw_bytes": 285432,
+              "stripped_bytes": 285432,
+              "stripped_sha256": "721337b74b45cb702c417b6eed1104426a68b9553d407fc48c4ea85453d35a75",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2282275574,
+              "raw_bytes": 285432,
+              "stripped_bytes": 285432,
+              "stripped_sha256": "721337b74b45cb702c417b6eed1104426a68b9553d407fc48c4ea85453d35a75",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2235015068,
+              "raw_bytes": 285432,
+              "stripped_bytes": 285432,
+              "stripped_sha256": "721337b74b45cb702c417b6eed1104426a68b9553d407fc48c4ea85453d35a75",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            53606472,
+            54495335,
+            53588535,
+            53471619,
+            53432777,
+            53632515,
+            53534783,
+            53737586,
+            53807022,
+            53733555,
+            53562741,
+            53640986,
+            53728268,
+            53471190,
+            53552842,
+            53894088,
+            53506650,
+            53367671,
+            53446252,
+            53408862,
+            53899914
+          ],
+          "zero_ns": [
+            630178,
+            951909,
+            601598,
+            629875,
+            615784,
+            735020,
+            644865,
+            583263,
+            568162,
+            602984,
+            596619,
+            593745,
+            802360,
+            595517,
+            729810,
+            615255,
+            939932,
+            576060,
+            574303,
+            584594,
+            592093
+          ],
+          "median_zero_ns": 602984,
+          "median_build_ns": 2282275574,
+          "median_run_ns": 53588535,
+          "median_stripped_bytes": 285432
+        },
+        "rust-z": {
+          "builds": [
+            {
+              "build_ns": 2251347201,
+              "raw_bytes": 285336,
+              "stripped_bytes": 285336,
+              "stripped_sha256": "1ca986a0bddb6f719355127173ba5e73bd65bee29931626ea9f9c8a46bdef247",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2268685644,
+              "raw_bytes": 285336,
+              "stripped_bytes": 285336,
+              "stripped_sha256": "1ca986a0bddb6f719355127173ba5e73bd65bee29931626ea9f9c8a46bdef247",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2230320687,
+              "raw_bytes": 285336,
+              "stripped_bytes": 285336,
+              "stripped_sha256": "1ca986a0bddb6f719355127173ba5e73bd65bee29931626ea9f9c8a46bdef247",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2308373402,
+              "raw_bytes": 285336,
+              "stripped_bytes": 285336,
+              "stripped_sha256": "1ca986a0bddb6f719355127173ba5e73bd65bee29931626ea9f9c8a46bdef247",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2246589397,
+              "raw_bytes": 285336,
+              "stripped_bytes": 285336,
+              "stripped_sha256": "1ca986a0bddb6f719355127173ba5e73bd65bee29931626ea9f9c8a46bdef247",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            53510748,
+            54269992,
+            53422479,
+            53411402,
+            53467875,
+            53512576,
+            53384554,
+            53435948,
+            54168096,
+            53634339,
+            53495927,
+            53676887,
+            53845056,
+            53378032,
+            53734894,
+            53669793,
+            53594641,
+            54250103,
+            53375842,
+            53368703,
+            53643796
+          ],
+          "zero_ns": [
+            586828,
+            951615,
+            581943,
+            618356,
+            593710,
+            611608,
+            747511,
+            561171,
+            574014,
+            577835,
+            581102,
+            605252,
+            834190,
+            618682,
+            883680,
+            602787,
+            659726,
+            697191,
+            575039,
+            631250,
+            601623
+          ],
+          "median_zero_ns": 605252,
+          "median_build_ns": 2251347201,
+          "median_run_ns": 53512576,
+          "median_stripped_bytes": 285336
+        },
+        "rust-nostd": {
+          "builds": [
+            {
+              "build_ns": 159685525,
+              "raw_bytes": 5368,
+              "stripped_bytes": 5368,
+              "stripped_sha256": "76e6ab859b77eb3a287ac7c4c64c3c26f9e1287d1be9e86d9b054cd58f40d555",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 165104889,
+              "raw_bytes": 5368,
+              "stripped_bytes": 5368,
+              "stripped_sha256": "76e6ab859b77eb3a287ac7c4c64c3c26f9e1287d1be9e86d9b054cd58f40d555",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 158417837,
+              "raw_bytes": 5368,
+              "stripped_bytes": 5368,
+              "stripped_sha256": "76e6ab859b77eb3a287ac7c4c64c3c26f9e1287d1be9e86d9b054cd58f40d555",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 156068272,
+              "raw_bytes": 5368,
+              "stripped_bytes": 5368,
+              "stripped_sha256": "76e6ab859b77eb3a287ac7c4c64c3c26f9e1287d1be9e86d9b054cd58f40d555",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 170180123,
+              "raw_bytes": 5368,
+              "stripped_bytes": 5368,
+              "stripped_sha256": "76e6ab859b77eb3a287ac7c4c64c3c26f9e1287d1be9e86d9b054cd58f40d555",
+              "sectionless": false,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            53033450,
+            53629680,
+            53377921,
+            53144846,
+            52904689,
+            53886027,
+            52955469,
+            53260360,
+            52987845,
+            53147040,
+            52972110,
+            53065667,
+            52979246,
+            52896187,
+            53686075,
+            53390291,
+            53183461,
+            53707996,
+            52992937,
+            52968980,
+            52964438
+          ],
+          "zero_ns": [
+            198299,
+            311036,
+            199256,
+            205896,
+            216773,
+            222846,
+            236378,
+            256440,
+            202283,
+            203526,
+            218572,
+            208208,
+            308494,
+            218000,
+            331589,
+            224890,
+            219727,
+            217725,
+            269402,
+            204381,
+            206340
+          ],
+          "median_zero_ns": 218000,
+          "median_build_ns": 159685525,
+          "median_run_ns": 53065667,
+          "median_stripped_bytes": 5368
+        },
+        "rust-debug": {
+          "builds": [
+            {
+              "build_ns": 70367147,
+              "raw_bytes": 4660528,
+              "stripped_bytes": 348168,
+              "stripped_sha256": "29b92634f8c8e9922006b7b25b77f071e18f0596b546f6855a7a7d3e0caeb3c8",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 76158499,
+              "raw_bytes": 4660528,
+              "stripped_bytes": 348168,
+              "stripped_sha256": "29b92634f8c8e9922006b7b25b77f071e18f0596b546f6855a7a7d3e0caeb3c8",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 71058697,
+              "raw_bytes": 4660528,
+              "stripped_bytes": 348168,
+              "stripped_sha256": "29b92634f8c8e9922006b7b25b77f071e18f0596b546f6855a7a7d3e0caeb3c8",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 75608849,
+              "raw_bytes": 4660528,
+              "stripped_bytes": 348168,
+              "stripped_sha256": "29b92634f8c8e9922006b7b25b77f071e18f0596b546f6855a7a7d3e0caeb3c8",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 74339923,
+              "raw_bytes": 4660528,
+              "stripped_bytes": 348168,
+              "stripped_sha256": "29b92634f8c8e9922006b7b25b77f071e18f0596b546f6855a7a7d3e0caeb3c8",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            }
+          ],
+          "run_ns": [
+            53607176,
+            71438706,
+            55849546,
+            53405529,
+            54990004,
+            58748670,
+            54197149,
+            56172414,
+            55423212,
+            53878629,
+            53574008,
+            54028279,
+            53488023,
+            54123514,
+            69399389,
+            55156554,
+            54201778,
+            56314660,
+            53510499,
+            53438049,
+            54589500
+          ],
+          "zero_ns": [
+            587482,
+            660605,
+            592656,
+            588379,
+            580866,
+            612139,
+            646259,
+            648821,
+            764685,
+            592024,
+            638276,
+            580121,
+            848262,
+            587625,
+            941684,
+            619159,
+            655718,
+            591023,
+            626245,
+            728467,
+            561954
+          ],
+          "median_zero_ns": 619159,
+          "median_build_ns": 74339923,
+          "median_run_ns": 54201778,
+          "median_stripped_bytes": 348168
+        },
+        "blood-dev": {
+          "builds": [
+            {
+              "build_ns": 402288404,
+              "raw_bytes": 464896,
+              "stripped_bytes": 376528,
+              "stripped_sha256": "30aca2c816754000a9b9baf0c1f05f452d23918725f301f9940946bc70e9fd07",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 407307677,
+              "raw_bytes": 464896,
+              "stripped_bytes": 376528,
+              "stripped_sha256": "30aca2c816754000a9b9baf0c1f05f452d23918725f301f9940946bc70e9fd07",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 410662518,
+              "raw_bytes": 464896,
+              "stripped_bytes": 376528,
+              "stripped_sha256": "30aca2c816754000a9b9baf0c1f05f452d23918725f301f9940946bc70e9fd07",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 403317991,
+              "raw_bytes": 464896,
+              "stripped_bytes": 376528,
+              "stripped_sha256": "30aca2c816754000a9b9baf0c1f05f452d23918725f301f9940946bc70e9fd07",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 420934145,
+              "raw_bytes": 464896,
+              "stripped_bytes": 376528,
+              "stripped_sha256": "30aca2c816754000a9b9baf0c1f05f452d23918725f301f9940946bc70e9fd07",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            77600626,
+            79323056,
+            77827006,
+            77667324,
+            77847141,
+            79909906,
+            77574507,
+            78494642,
+            79030645,
+            77701952,
+            77971341,
+            77768468,
+            77506682,
+            77257519,
+            79549113,
+            78127630,
+            77930096,
+            77494030,
+            77346435,
+            77443085,
+            77437995
+          ],
+          "zero_ns": [
+            504491,
+            528884,
+            502605,
+            522632,
+            500220,
+            514033,
+            539127,
+            541417,
+            556341,
+            728427,
+            499490,
+            491765,
+            770492,
+            520425,
+            767486,
+            510200,
+            753883,
+            502287,
+            516954,
+            535378,
+            730798
+          ],
+          "median_zero_ns": 522632,
+          "median_build_ns": 407307677,
+          "median_run_ns": 77768468,
+          "median_stripped_bytes": 376528
+        },
+        "rattle-dev": {
+          "builds": [
+            {
+              "build_ns": 20036849,
+              "raw_bytes": 173384,
+              "stripped_bytes": 152504,
+              "stripped_sha256": "18762d519789859e57e2df647f0229f6eec711acda0b174abd57f15d4d971e1e",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 19292585,
+              "raw_bytes": 173384,
+              "stripped_bytes": 152504,
+              "stripped_sha256": "18762d519789859e57e2df647f0229f6eec711acda0b174abd57f15d4d971e1e",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 21610951,
+              "raw_bytes": 173384,
+              "stripped_bytes": 152504,
+              "stripped_sha256": "18762d519789859e57e2df647f0229f6eec711acda0b174abd57f15d4d971e1e",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 20014607,
+              "raw_bytes": 173384,
+              "stripped_bytes": 152504,
+              "stripped_sha256": "18762d519789859e57e2df647f0229f6eec711acda0b174abd57f15d4d971e1e",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 19611929,
+              "raw_bytes": 173384,
+              "stripped_bytes": 152504,
+              "stripped_sha256": "18762d519789859e57e2df647f0229f6eec711acda0b174abd57f15d4d971e1e",
+              "sectionless": false,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            53239617,
+            53304414,
+            53050056,
+            53127991,
+            53036023,
+            53310186,
+            53034357,
+            53285994,
+            53245687,
+            53481712,
+            53473264,
+            53230843,
+            53348718,
+            53238118,
+            53508686,
+            53420783,
+            53275448,
+            53031727,
+            53058905,
+            53139149,
+            53012876
+          ],
+          "zero_ns": [
+            272882,
+            299504,
+            353916,
+            291195,
+            287353,
+            291687,
+            304023,
+            298444,
+            321963,
+            362582,
+            437156,
+            288882,
+            422096,
+            346022,
+            414994,
+            297011,
+            417429,
+            286574,
+            305393,
+            293109,
+            313951
+          ],
+          "median_zero_ns": 304023,
+          "median_build_ns": 20014607,
+          "median_run_ns": 53239617,
+          "median_stripped_bytes": 152504
+        }
+      },
+      "sha256": {
+        "main.blood": "674d8a0e7d7024469baf801e5c65407f56deed5cff4af54060a99778aa988fcb",
+        "main.gd": "97799a112565a0764d1f1d40513a27b5e994eb731d970b015fe922468fa9e1cf",
+        "main.rs": "6cc3216783466125befa825a94ddfa39c0a298a8b80a9aa977db466d6e87a9a4",
+        "nostd.rs": "06c7eb62aaf2c3f5e59d04618bc772440b76d3ebbf1e1cab1626bd372635865e",
+        "package.blood": "2324e3b516350817c9b1a0a1aa826810eaffbbd2fcbabdfdc7cc1df9306072a1",
+        "../nostd/heap.rs": "9b1b5188b60dbd5d8466a3181e0f11c4b3fb7a872650ec1d1e787a91790fa825",
+        "../nostd/linux.rs": "20ce3565a245b2b4cd21e45498708b2fdb154768c1a4b2bfc33de3345bf2689a",
+        "../nostd/numeric.rs": "e4d0176d53a735854787605cb13d5995d5c5a46747c5f98c292e1be9e25a65ef"
+      }
+    },
+    "sieve": {
+      "arg": "10000000",
+      "expected_stdout": {
+        "10000000": "664579\n3203324994356\n",
+        "0": "0\n0\n",
+        "2": "1\n2\n",
+        "49": "15\n328\n",
+        "101": "26\n1161\n"
+      },
+      "samples": {
+        "gordon": {
+          "builds": [
+            {
+              "build_ns": 992254,
+              "raw_bytes": 3558,
+              "stripped_bytes": 3558,
+              "stripped_sha256": "744ff775f72727737ded90f3dbfa39557f4f71cb00e64194e894c9b467a41769",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 705131,
+              "raw_bytes": 3558,
+              "stripped_bytes": 3558,
+              "stripped_sha256": "744ff775f72727737ded90f3dbfa39557f4f71cb00e64194e894c9b467a41769",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 750948,
+              "raw_bytes": 3558,
+              "stripped_bytes": 3558,
+              "stripped_sha256": "744ff775f72727737ded90f3dbfa39557f4f71cb00e64194e894c9b467a41769",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 735850,
+              "raw_bytes": 3558,
+              "stripped_bytes": 3558,
+              "stripped_sha256": "744ff775f72727737ded90f3dbfa39557f4f71cb00e64194e894c9b467a41769",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 769131,
+              "raw_bytes": 3558,
+              "stripped_bytes": 3558,
+              "stripped_sha256": "744ff775f72727737ded90f3dbfa39557f4f71cb00e64194e894c9b467a41769",
+              "sectionless": true,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            2719859,
+            2956931,
+            2903598,
+            2871112,
+            2787162,
+            2762700,
+            2763691,
+            2796399,
+            2975438,
+            2890027,
+            2702336,
+            2706904,
+            2742886,
+            2749247,
+            2807506,
+            2806364,
+            2731263,
+            3876863,
+            2705183,
+            2708373,
+            2657178
+          ],
+          "zero_ns": [
+            316256,
+            176003,
+            176474,
+            173583,
+            186603,
+            172912,
+            173469,
+            179371,
+            175926,
+            199541,
+            187255,
+            361239,
+            177638,
+            165945,
+            171525,
+            171468,
+            217519,
+            180132,
+            169958,
+            172017,
+            176984
+          ],
+          "median_zero_ns": 176474,
+          "median_build_ns": 750948,
+          "median_run_ns": 2763691,
+          "median_stripped_bytes": 3558
+        },
+        "gordon-scalar": {
+          "builds": [
+            {
+              "build_ns": 616619,
+              "raw_bytes": 1558,
+              "stripped_bytes": 1558,
+              "stripped_sha256": "2ed15874edfafba33a8bc7cec5751e96902cc8417475d23ab7312ec33e34b1e8",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 672110,
+              "raw_bytes": 1558,
+              "stripped_bytes": 1558,
+              "stripped_sha256": "2ed15874edfafba33a8bc7cec5751e96902cc8417475d23ab7312ec33e34b1e8",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 600889,
+              "raw_bytes": 1558,
+              "stripped_bytes": 1558,
+              "stripped_sha256": "2ed15874edfafba33a8bc7cec5751e96902cc8417475d23ab7312ec33e34b1e8",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 581429,
+              "raw_bytes": 1558,
+              "stripped_bytes": 1558,
+              "stripped_sha256": "2ed15874edfafba33a8bc7cec5751e96902cc8417475d23ab7312ec33e34b1e8",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 616033,
+              "raw_bytes": 1558,
+              "stripped_bytes": 1558,
+              "stripped_sha256": "2ed15874edfafba33a8bc7cec5751e96902cc8417475d23ab7312ec33e34b1e8",
+              "sectionless": true,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            40038119,
+            40290922,
+            40207542,
+            40585541,
+            40159624,
+            40247844,
+            40176634,
+            39641147,
+            39868572,
+            40031523,
+            39653547,
+            40098925,
+            39595626,
+            39707094,
+            39663763,
+            39763062,
+            39807211,
+            41936944,
+            38881566,
+            38903084,
+            38812873
+          ],
+          "zero_ns": [
+            177242,
+            297765,
+            156367,
+            150944,
+            159416,
+            157975,
+            153963,
+            157744,
+            159480,
+            166138,
+            179134,
+            181696,
+            253204,
+            151108,
+            158053,
+            175028,
+            201546,
+            153520,
+            173535,
+            157047,
+            161407
+          ],
+          "median_zero_ns": 159480,
+          "median_build_ns": 616033,
+          "median_run_ns": 39868572,
+          "median_stripped_bytes": 1558
+        },
+        "blood": {
+          "builds": [
+            {
+              "build_ns": 3501143658,
+              "raw_bytes": 125136,
+              "stripped_bytes": 125136,
+              "stripped_sha256": "619a63087f45390db40004df840eac0d98eacd4e0f4e6df36603a33185ca60be",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3584773498,
+              "raw_bytes": 125136,
+              "stripped_bytes": 125136,
+              "stripped_sha256": "619a63087f45390db40004df840eac0d98eacd4e0f4e6df36603a33185ca60be",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3514135875,
+              "raw_bytes": 125136,
+              "stripped_bytes": 125136,
+              "stripped_sha256": "619a63087f45390db40004df840eac0d98eacd4e0f4e6df36603a33185ca60be",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3455906475,
+              "raw_bytes": 125136,
+              "stripped_bytes": 125136,
+              "stripped_sha256": "619a63087f45390db40004df840eac0d98eacd4e0f4e6df36603a33185ca60be",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3497957582,
+              "raw_bytes": 125136,
+              "stripped_bytes": 125136,
+              "stripped_sha256": "619a63087f45390db40004df840eac0d98eacd4e0f4e6df36603a33185ca60be",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            35698611,
+            35532717,
+            36130571,
+            36249600,
+            36604750,
+            36034217,
+            35936231,
+            35992632,
+            36015711,
+            36456888,
+            37762747,
+            35894707,
+            36191457,
+            35749866,
+            36113946,
+            35703048,
+            36309522,
+            35114385,
+            35012937,
+            35159320,
+            34986476
+          ],
+          "zero_ns": [
+            638957,
+            602943,
+            762349,
+            506736,
+            524485,
+            504596,
+            507137,
+            529998,
+            554991,
+            524480,
+            600383,
+            641935,
+            644560,
+            716956,
+            504400,
+            507505,
+            763564,
+            517739,
+            530566,
+            516049,
+            512106
+          ],
+          "median_zero_ns": 529998,
+          "median_build_ns": 3501143658,
+          "median_run_ns": 35992632,
+          "median_stripped_bytes": 125136
+        },
+        "rattle": {
+          "builds": [
+            {
+              "build_ns": 348637020,
+              "raw_bytes": 162888,
+              "stripped_bytes": 146168,
+              "stripped_sha256": "0327f0b755c3cde254a8066e185e92c6df3e36d81ac7d3cdb61a048c487a6b9c",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 361886507,
+              "raw_bytes": 162888,
+              "stripped_bytes": 146168,
+              "stripped_sha256": "0327f0b755c3cde254a8066e185e92c6df3e36d81ac7d3cdb61a048c487a6b9c",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 383527837,
+              "raw_bytes": 162888,
+              "stripped_bytes": 146168,
+              "stripped_sha256": "0327f0b755c3cde254a8066e185e92c6df3e36d81ac7d3cdb61a048c487a6b9c",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 434523105,
+              "raw_bytes": 162888,
+              "stripped_bytes": 146168,
+              "stripped_sha256": "0327f0b755c3cde254a8066e185e92c6df3e36d81ac7d3cdb61a048c487a6b9c",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 376361543,
+              "raw_bytes": 162888,
+              "stripped_bytes": 146168,
+              "stripped_sha256": "0327f0b755c3cde254a8066e185e92c6df3e36d81ac7d3cdb61a048c487a6b9c",
+              "sectionless": false,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            44127918,
+            44113404,
+            44522636,
+            44805316,
+            44512042,
+            44461480,
+            44294553,
+            44002943,
+            44242154,
+            44633278,
+            44413505,
+            45295048,
+            46751956,
+            44170833,
+            44213441,
+            44122466,
+            46613241,
+            43736078,
+            43547023,
+            43447164,
+            43381039
+          ],
+          "zero_ns": [
+            299664,
+            316085,
+            310000,
+            467231,
+            275178,
+            261136,
+            288233,
+            286850,
+            314993,
+            290127,
+            277647,
+            305969,
+            290224,
+            298990,
+            380659,
+            280659,
+            391026,
+            281861,
+            267541,
+            277460,
+            285829
+          ],
+          "median_zero_ns": 290127,
+          "median_build_ns": 376361543,
+          "median_run_ns": 44242154,
+          "median_stripped_bytes": 146168
+        },
+        "rust": {
+          "builds": [
+            {
+              "build_ns": 99641525,
+              "raw_bytes": 341272,
+              "stripped_bytes": 341272,
+              "stripped_sha256": "053a01511658de1577d56201a7a0d4f19fd7fd7da5e61ff65140b05f48453565",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 98037499,
+              "raw_bytes": 341272,
+              "stripped_bytes": 341272,
+              "stripped_sha256": "053a01511658de1577d56201a7a0d4f19fd7fd7da5e61ff65140b05f48453565",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 100191735,
+              "raw_bytes": 341272,
+              "stripped_bytes": 341272,
+              "stripped_sha256": "053a01511658de1577d56201a7a0d4f19fd7fd7da5e61ff65140b05f48453565",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 95814097,
+              "raw_bytes": 341272,
+              "stripped_bytes": 341272,
+              "stripped_sha256": "053a01511658de1577d56201a7a0d4f19fd7fd7da5e61ff65140b05f48453565",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 94496637,
+              "raw_bytes": 341272,
+              "stripped_bytes": 341272,
+              "stripped_sha256": "053a01511658de1577d56201a7a0d4f19fd7fd7da5e61ff65140b05f48453565",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            }
+          ],
+          "run_ns": [
+            43708201,
+            42783896,
+            44527257,
+            43272912,
+            43369365,
+            43594456,
+            43281975,
+            43016897,
+            43040889,
+            44870573,
+            43006759,
+            43291377,
+            44126317,
+            43693213,
+            42872382,
+            43298793,
+            43160892,
+            42407007,
+            42502867,
+            42172453,
+            43320932
+          ],
+          "zero_ns": [
+            692386,
+            663286,
+            661383,
+            753414,
+            864807,
+            581093,
+            613403,
+            592753,
+            625319,
+            639923,
+            673451,
+            669394,
+            657036,
+            684755,
+            724194,
+            972448,
+            863355,
+            595271,
+            600182,
+            600233,
+            605703
+          ],
+          "median_zero_ns": 661383,
+          "median_build_ns": 98037499,
+          "median_run_ns": 43281975,
+          "median_stripped_bytes": 341272
+        },
+        "rust-s": {
+          "builds": [
+            {
+              "build_ns": 2419501909,
+              "raw_bytes": 285464,
+              "stripped_bytes": 285464,
+              "stripped_sha256": "6e5bf38fa94e328222b6ed9d4cbf0d192553b8464f1f9b52432a3303f68289b1",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2341117651,
+              "raw_bytes": 285464,
+              "stripped_bytes": 285464,
+              "stripped_sha256": "6e5bf38fa94e328222b6ed9d4cbf0d192553b8464f1f9b52432a3303f68289b1",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2292035503,
+              "raw_bytes": 285464,
+              "stripped_bytes": 285464,
+              "stripped_sha256": "6e5bf38fa94e328222b6ed9d4cbf0d192553b8464f1f9b52432a3303f68289b1",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2311577695,
+              "raw_bytes": 285464,
+              "stripped_bytes": 285464,
+              "stripped_sha256": "6e5bf38fa94e328222b6ed9d4cbf0d192553b8464f1f9b52432a3303f68289b1",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2267593139,
+              "raw_bytes": 285464,
+              "stripped_bytes": 285464,
+              "stripped_sha256": "6e5bf38fa94e328222b6ed9d4cbf0d192553b8464f1f9b52432a3303f68289b1",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            49201724,
+            49796879,
+            50644259,
+            49586850,
+            49997867,
+            49849156,
+            49425466,
+            49306109,
+            49502918,
+            49791502,
+            49570392,
+            49179679,
+            49815277,
+            48960567,
+            49249461,
+            50290350,
+            49226136,
+            48711298,
+            48533187,
+            48247914,
+            48300037
+          ],
+          "zero_ns": [
+            651036,
+            610975,
+            624156,
+            679085,
+            637837,
+            830087,
+            609887,
+            586222,
+            595424,
+            593457,
+            621274,
+            619498,
+            603441,
+            639290,
+            659993,
+            763998,
+            752661,
+            572109,
+            593849,
+            579759,
+            577872
+          ],
+          "median_zero_ns": 619498,
+          "median_build_ns": 2311577695,
+          "median_run_ns": 49425466,
+          "median_stripped_bytes": 285464
+        },
+        "rust-z": {
+          "builds": [
+            {
+              "build_ns": 2397872867,
+              "raw_bytes": 285536,
+              "stripped_bytes": 285536,
+              "stripped_sha256": "96b029c17be4f51a4a1ee34ab1fdb1bae03706596f82d7bcc1439f202532be33",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2265827387,
+              "raw_bytes": 285536,
+              "stripped_bytes": 285536,
+              "stripped_sha256": "96b029c17be4f51a4a1ee34ab1fdb1bae03706596f82d7bcc1439f202532be33",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2269291973,
+              "raw_bytes": 285536,
+              "stripped_bytes": 285536,
+              "stripped_sha256": "96b029c17be4f51a4a1ee34ab1fdb1bae03706596f82d7bcc1439f202532be33",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2273248947,
+              "raw_bytes": 285536,
+              "stripped_bytes": 285536,
+              "stripped_sha256": "96b029c17be4f51a4a1ee34ab1fdb1bae03706596f82d7bcc1439f202532be33",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2285933527,
+              "raw_bytes": 285536,
+              "stripped_bytes": 285536,
+              "stripped_sha256": "96b029c17be4f51a4a1ee34ab1fdb1bae03706596f82d7bcc1439f202532be33",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            57140566,
+            58142692,
+            58598915,
+            57831582,
+            58387507,
+            57593612,
+            57550996,
+            57433677,
+            57676442,
+            57331462,
+            57281843,
+            57430005,
+            57172301,
+            57044616,
+            57513494,
+            58135439,
+            57082966,
+            61728190,
+            56390331,
+            56274068,
+            56206218
+          ],
+          "zero_ns": [
+            699070,
+            582042,
+            601476,
+            609989,
+            592714,
+            634688,
+            734229,
+            613535,
+            588748,
+            590700,
+            616498,
+            591543,
+            611088,
+            598312,
+            618544,
+            696698,
+            657615,
+            729044,
+            581328,
+            572348,
+            606375
+          ],
+          "median_zero_ns": 609989,
+          "median_build_ns": 2273248947,
+          "median_run_ns": 57433677,
+          "median_stripped_bytes": 285536
+        },
+        "rust-nostd": {
+          "builds": [
+            {
+              "build_ns": 184375237,
+              "raw_bytes": 5736,
+              "stripped_bytes": 5736,
+              "stripped_sha256": "306914389d62de6965799bfa037e89fc1d8c4a9f219a1e3ee46a1c70251233f3",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 187479786,
+              "raw_bytes": 5736,
+              "stripped_bytes": 5736,
+              "stripped_sha256": "306914389d62de6965799bfa037e89fc1d8c4a9f219a1e3ee46a1c70251233f3",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 194392816,
+              "raw_bytes": 5736,
+              "stripped_bytes": 5736,
+              "stripped_sha256": "306914389d62de6965799bfa037e89fc1d8c4a9f219a1e3ee46a1c70251233f3",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 187935992,
+              "raw_bytes": 5736,
+              "stripped_bytes": 5736,
+              "stripped_sha256": "306914389d62de6965799bfa037e89fc1d8c4a9f219a1e3ee46a1c70251233f3",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 192040477,
+              "raw_bytes": 5736,
+              "stripped_bytes": 5736,
+              "stripped_sha256": "306914389d62de6965799bfa037e89fc1d8c4a9f219a1e3ee46a1c70251233f3",
+              "sectionless": false,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            56783520,
+            56764655,
+            58330329,
+            56951646,
+            57054809,
+            56965267,
+            57018915,
+            56796341,
+            56813000,
+            57067270,
+            56937696,
+            57210662,
+            56612089,
+            56351800,
+            56886208,
+            56668846,
+            57365866,
+            56887366,
+            56548961,
+            55695421,
+            55803374
+          ],
+          "zero_ns": [
+            251217,
+            228085,
+            219109,
+            217945,
+            217724,
+            216365,
+            225895,
+            289184,
+            217719,
+            211769,
+            216100,
+            223363,
+            217631,
+            216435,
+            217398,
+            274627,
+            228864,
+            223650,
+            283871,
+            204951,
+            211083
+          ],
+          "median_zero_ns": 217945,
+          "median_build_ns": 187935992,
+          "median_run_ns": 56886208,
+          "median_stripped_bytes": 5736
+        },
+        "rust-debug": {
+          "builds": [
+            {
+              "build_ns": 72602953,
+              "raw_bytes": 4674616,
+              "stripped_bytes": 350336,
+              "stripped_sha256": "ec6df740a4f0e6c1e3865f50ac4c5ff949a68c589d086cf2108030d0c7039843",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 76001552,
+              "raw_bytes": 4674616,
+              "stripped_bytes": 350336,
+              "stripped_sha256": "ec6df740a4f0e6c1e3865f50ac4c5ff949a68c589d086cf2108030d0c7039843",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 78626552,
+              "raw_bytes": 4674616,
+              "stripped_bytes": 350336,
+              "stripped_sha256": "ec6df740a4f0e6c1e3865f50ac4c5ff949a68c589d086cf2108030d0c7039843",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 77449961,
+              "raw_bytes": 4674616,
+              "stripped_bytes": 350336,
+              "stripped_sha256": "ec6df740a4f0e6c1e3865f50ac4c5ff949a68c589d086cf2108030d0c7039843",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 78165926,
+              "raw_bytes": 4674616,
+              "stripped_bytes": 350336,
+              "stripped_sha256": "ec6df740a4f0e6c1e3865f50ac4c5ff949a68c589d086cf2108030d0c7039843",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            }
+          ],
+          "run_ns": [
+            224255812,
+            196926414,
+            216489709,
+            208285305,
+            203106525,
+            204523410,
+            224966752,
+            198310764,
+            196392841,
+            195771568,
+            221711549,
+            229653192,
+            223563217,
+            223212501,
+            204404611,
+            216326966,
+            202914625,
+            193679813,
+            193233239,
+            213641807,
+            220280411
+          ],
+          "zero_ns": [
+            657787,
+            628734,
+            605677,
+            621640,
+            607842,
+            596208,
+            607397,
+            713978,
+            899878,
+            582128,
+            622871,
+            609405,
+            603337,
+            616423,
+            596081,
+            664329,
+            608142,
+            603632,
+            672145,
+            736562,
+            572564
+          ],
+          "median_zero_ns": 609405,
+          "median_build_ns": 77449961,
+          "median_run_ns": 208285305,
+          "median_stripped_bytes": 350336
+        },
+        "blood-dev": {
+          "builds": [
+            {
+              "build_ns": 423187123,
+              "raw_bytes": 455360,
+              "stripped_bytes": 368144,
+              "stripped_sha256": "4c1d9bc0e955ee1c9b7afbe71f8b7de0c0b26565fbf4bb51903f29baf73226c6",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 421498995,
+              "raw_bytes": 455360,
+              "stripped_bytes": 368144,
+              "stripped_sha256": "4c1d9bc0e955ee1c9b7afbe71f8b7de0c0b26565fbf4bb51903f29baf73226c6",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 417567875,
+              "raw_bytes": 455360,
+              "stripped_bytes": 368144,
+              "stripped_sha256": "4c1d9bc0e955ee1c9b7afbe71f8b7de0c0b26565fbf4bb51903f29baf73226c6",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 413963132,
+              "raw_bytes": 455360,
+              "stripped_bytes": 368144,
+              "stripped_sha256": "4c1d9bc0e955ee1c9b7afbe71f8b7de0c0b26565fbf4bb51903f29baf73226c6",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 420503119,
+              "raw_bytes": 455360,
+              "stripped_bytes": 368144,
+              "stripped_sha256": "4c1d9bc0e955ee1c9b7afbe71f8b7de0c0b26565fbf4bb51903f29baf73226c6",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            109372342,
+            106367501,
+            105918806,
+            106086633,
+            105220978,
+            106340372,
+            109741245,
+            105202156,
+            105169203,
+            105011956,
+            104653337,
+            105155603,
+            108099016,
+            107709201,
+            105224430,
+            104236124,
+            104497118,
+            106934677,
+            106507625,
+            104795585,
+            101027431
+          ],
+          "zero_ns": [
+            720025,
+            689101,
+            713249,
+            673129,
+            665161,
+            681454,
+            681045,
+            727296,
+            727577,
+            840255,
+            683527,
+            676529,
+            736521,
+            650968,
+            700512,
+            692222,
+            711356,
+            675355,
+            666262,
+            705421,
+            777761
+          ],
+          "median_zero_ns": 692222,
+          "median_build_ns": 420503119,
+          "median_run_ns": 105224430,
+          "median_stripped_bytes": 368144
+        },
+        "rattle-dev": {
+          "builds": [
+            {
+              "build_ns": 19980759,
+              "raw_bytes": 178472,
+              "stripped_bytes": 156648,
+              "stripped_sha256": "30656b4c9f7e70964706fc161a897a548536537d785607fd7bdf1716347c3b62",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 22591231,
+              "raw_bytes": 178472,
+              "stripped_bytes": 156648,
+              "stripped_sha256": "30656b4c9f7e70964706fc161a897a548536537d785607fd7bdf1716347c3b62",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 22427205,
+              "raw_bytes": 178472,
+              "stripped_bytes": 156648,
+              "stripped_sha256": "30656b4c9f7e70964706fc161a897a548536537d785607fd7bdf1716347c3b62",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 20070449,
+              "raw_bytes": 178472,
+              "stripped_bytes": 156648,
+              "stripped_sha256": "30656b4c9f7e70964706fc161a897a548536537d785607fd7bdf1716347c3b62",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 20428357,
+              "raw_bytes": 178472,
+              "stripped_bytes": 156648,
+              "stripped_sha256": "30656b4c9f7e70964706fc161a897a548536537d785607fd7bdf1716347c3b62",
+              "sectionless": false,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            52386071,
+            54178252,
+            53289191,
+            52971715,
+            52394133,
+            52082839,
+            52437761,
+            52077744,
+            52262990,
+            52750691,
+            53574161,
+            54921841,
+            52047628,
+            52482408,
+            54054651,
+            52063113,
+            52089717,
+            51613331,
+            51412745,
+            51155305,
+            51390404
+          ],
+          "zero_ns": [
+            303460,
+            296853,
+            305423,
+            297045,
+            315379,
+            303693,
+            299551,
+            318601,
+            311337,
+            317886,
+            468683,
+            299962,
+            318377,
+            280065,
+            304238,
+            300567,
+            338250,
+            324823,
+            289633,
+            294721,
+            322374
+          ],
+          "median_zero_ns": 304238,
+          "median_build_ns": 20428357,
+          "median_run_ns": 52386071,
+          "median_stripped_bytes": 156648
+        }
+      },
+      "sha256": {
+        "main.blood": "3c11586b291bfa51e5a5570d75b719d37e5b5d4f38aa707276f65b02a6729bf7",
+        "main.gd": "cf302f362baab10b3757f856a683cb3c3a725c1acff054d7a19240caf1a1761a",
+        "main.rs": "e3bae7455d46dd346b4af7eb685d56ef93face99fa634e83c8d1a61c61e784e3",
+        "nostd.rs": "bffa2c8a5cdee678f800680a5ea5afd1ca9bea2794df55464b7ac2f67793677d",
+        "package.blood": "cc9f18cacd8a695d48f81eb7ef1ab1c40bea88775cf518b4784def8692236882",
+        "../nostd/heap.rs": "9b1b5188b60dbd5d8466a3181e0f11c4b3fb7a872650ec1d1e787a91790fa825",
+        "../nostd/linux.rs": "20ce3565a245b2b4cd21e45498708b2fdb154768c1a4b2bfc33de3345bf2689a",
+        "../nostd/numeric.rs": "e4d0176d53a735854787605cb13d5995d5c5a46747c5f98c292e1be9e25a65ef"
+      }
+    },
+    "heapsort": {
+      "arg": "400000",
+      "expected_stdout": {
+        "400000": "1842099052\n",
+        "0": "0\n",
+        "1": "247941\n",
+        "2": "1259411635\n",
+        "101": "261193826\n",
+        "4096": "1136047130\n"
+      },
+      "samples": {
+        "gordon": {
+          "builds": [
+            {
+              "build_ns": 953054,
+              "raw_bytes": 1763,
+              "stripped_bytes": 1763,
+              "stripped_sha256": "4d661c2135e57ed28cec132afa4b688a141385039c16919fdf89c895cf141edc",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 679529,
+              "raw_bytes": 1763,
+              "stripped_bytes": 1763,
+              "stripped_sha256": "4d661c2135e57ed28cec132afa4b688a141385039c16919fdf89c895cf141edc",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 716608,
+              "raw_bytes": 1763,
+              "stripped_bytes": 1763,
+              "stripped_sha256": "4d661c2135e57ed28cec132afa4b688a141385039c16919fdf89c895cf141edc",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 675424,
+              "raw_bytes": 1763,
+              "stripped_bytes": 1763,
+              "stripped_sha256": "4d661c2135e57ed28cec132afa4b688a141385039c16919fdf89c895cf141edc",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 700117,
+              "raw_bytes": 1763,
+              "stripped_bytes": 1763,
+              "stripped_sha256": "4d661c2135e57ed28cec132afa4b688a141385039c16919fdf89c895cf141edc",
+              "sectionless": true,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            25717640,
+            25160411,
+            25239423,
+            25436434,
+            24995767,
+            25077389,
+            25301138,
+            26071075,
+            25656956,
+            25238513,
+            25192292,
+            25092048,
+            27295699,
+            25366096,
+            26520476,
+            25136957,
+            28412475,
+            25731639,
+            26407461,
+            25658465,
+            25080877
+          ],
+          "zero_ns": [
+            264976,
+            157655,
+            163611,
+            172277,
+            158799,
+            164242,
+            161593,
+            158736,
+            173235,
+            173523,
+            184057,
+            272732,
+            166076,
+            178872,
+            163341,
+            166268,
+            163385,
+            168339,
+            167985,
+            172966,
+            185613
+          ],
+          "median_zero_ns": 167985,
+          "median_build_ns": 700117,
+          "median_run_ns": 25366096,
+          "median_stripped_bytes": 1763
+        },
+        "gordon-scalar": {
+          "builds": [
+            {
+              "build_ns": 653497,
+              "raw_bytes": 1952,
+              "stripped_bytes": 1952,
+              "stripped_sha256": "68f78fe74489e377e933c3c5add7a76c3644c32e34081f8e0f01f24fec762732",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 653521,
+              "raw_bytes": 1952,
+              "stripped_bytes": 1952,
+              "stripped_sha256": "68f78fe74489e377e933c3c5add7a76c3644c32e34081f8e0f01f24fec762732",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 651546,
+              "raw_bytes": 1952,
+              "stripped_bytes": 1952,
+              "stripped_sha256": "68f78fe74489e377e933c3c5add7a76c3644c32e34081f8e0f01f24fec762732",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 635600,
+              "raw_bytes": 1952,
+              "stripped_bytes": 1952,
+              "stripped_sha256": "68f78fe74489e377e933c3c5add7a76c3644c32e34081f8e0f01f24fec762732",
+              "sectionless": true,
+              "needed": []
+            },
+            {
+              "build_ns": 650613,
+              "raw_bytes": 1952,
+              "stripped_bytes": 1952,
+              "stripped_sha256": "68f78fe74489e377e933c3c5add7a76c3644c32e34081f8e0f01f24fec762732",
+              "sectionless": true,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            33860258,
+            37602300,
+            33827855,
+            34702799,
+            34351830,
+            34360475,
+            33529256,
+            33399464,
+            34425726,
+            34816100,
+            34085528,
+            34359485,
+            34039896,
+            35952903,
+            35749692,
+            33914086,
+            34730852,
+            36602577,
+            35830004,
+            35419670,
+            34265724
+          ],
+          "zero_ns": [
+            168173,
+            252838,
+            150811,
+            151251,
+            147962,
+            151112,
+            147022,
+            152520,
+            162974,
+            157359,
+            158456,
+            171433,
+            291554,
+            151523,
+            155115,
+            148995,
+            149106,
+            151007,
+            156642,
+            156064,
+            164543
+          ],
+          "median_zero_ns": 155115,
+          "median_build_ns": 651546,
+          "median_run_ns": 34360475,
+          "median_stripped_bytes": 1952
+        },
+        "blood": {
+          "builds": [
+            {
+              "build_ns": 3445959742,
+              "raw_bytes": 124024,
+              "stripped_bytes": 124024,
+              "stripped_sha256": "5209f0e73d61c03852cfdb1e898c22975b194d8d085baa3f4e7e35db4670255e",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3452483280,
+              "raw_bytes": 124024,
+              "stripped_bytes": 124024,
+              "stripped_sha256": "5209f0e73d61c03852cfdb1e898c22975b194d8d085baa3f4e7e35db4670255e",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3472976590,
+              "raw_bytes": 124024,
+              "stripped_bytes": 124024,
+              "stripped_sha256": "5209f0e73d61c03852cfdb1e898c22975b194d8d085baa3f4e7e35db4670255e",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3428281019,
+              "raw_bytes": 124024,
+              "stripped_bytes": 124024,
+              "stripped_sha256": "5209f0e73d61c03852cfdb1e898c22975b194d8d085baa3f4e7e35db4670255e",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 3406868970,
+              "raw_bytes": 124024,
+              "stripped_bytes": 124024,
+              "stripped_sha256": "5209f0e73d61c03852cfdb1e898c22975b194d8d085baa3f4e7e35db4670255e",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            49663726,
+            49835852,
+            49620740,
+            49708325,
+            49409428,
+            49412130,
+            49402679,
+            49675301,
+            49412081,
+            49552761,
+            49339718,
+            49862290,
+            49396100,
+            49620206,
+            49894184,
+            49772783,
+            50330803,
+            50178166,
+            50754637,
+            50376782,
+            50431268
+          ],
+          "zero_ns": [
+            504426,
+            550176,
+            568903,
+            419941,
+            430738,
+            421286,
+            421903,
+            427590,
+            445135,
+            430612,
+            495839,
+            509174,
+            541494,
+            627674,
+            430291,
+            427463,
+            424554,
+            428989,
+            476637,
+            444171,
+            453380
+          ],
+          "median_zero_ns": 444171,
+          "median_build_ns": 3445959742,
+          "median_run_ns": 49675301,
+          "median_stripped_bytes": 124024
+        },
+        "rattle": {
+          "builds": [
+            {
+              "build_ns": 378877292,
+              "raw_bytes": 166976,
+              "stripped_bytes": 150264,
+              "stripped_sha256": "b773cb2ba98b629a4d542ddd1ad1fdf2886e9f2227dbe878e4cb943707eb6d4e",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 357949900,
+              "raw_bytes": 166976,
+              "stripped_bytes": 150264,
+              "stripped_sha256": "b773cb2ba98b629a4d542ddd1ad1fdf2886e9f2227dbe878e4cb943707eb6d4e",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 386297079,
+              "raw_bytes": 166976,
+              "stripped_bytes": 150264,
+              "stripped_sha256": "b773cb2ba98b629a4d542ddd1ad1fdf2886e9f2227dbe878e4cb943707eb6d4e",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 357767151,
+              "raw_bytes": 166976,
+              "stripped_bytes": 150264,
+              "stripped_sha256": "b773cb2ba98b629a4d542ddd1ad1fdf2886e9f2227dbe878e4cb943707eb6d4e",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 356152512,
+              "raw_bytes": 166976,
+              "stripped_bytes": 150264,
+              "stripped_sha256": "b773cb2ba98b629a4d542ddd1ad1fdf2886e9f2227dbe878e4cb943707eb6d4e",
+              "sectionless": false,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            49683548,
+            49727638,
+            49207350,
+            49293871,
+            48862180,
+            48857935,
+            48901909,
+            48833895,
+            48942341,
+            49181515,
+            48898581,
+            49045741,
+            48702442,
+            50154118,
+            49922863,
+            48998620,
+            50770625,
+            50029484,
+            52316977,
+            49374570,
+            49124814
+          ],
+          "zero_ns": [
+            274783,
+            277708,
+            291659,
+            349637,
+            257333,
+            286299,
+            259759,
+            269156,
+            256204,
+            264980,
+            257896,
+            269972,
+            282270,
+            292878,
+            438987,
+            258545,
+            290943,
+            269359,
+            272859,
+            264814,
+            267260
+          ],
+          "median_zero_ns": 269972,
+          "median_build_ns": 357949900,
+          "median_run_ns": 49181515,
+          "median_stripped_bytes": 150264
+        },
+        "rust": {
+          "builds": [
+            {
+              "build_ns": 112642127,
+              "raw_bytes": 342200,
+              "stripped_bytes": 342200,
+              "stripped_sha256": "7d85056b470467a3527494acb209167a5bda1b978ba731effb9ef684511eac68",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 110363652,
+              "raw_bytes": 342200,
+              "stripped_bytes": 342200,
+              "stripped_sha256": "7d85056b470467a3527494acb209167a5bda1b978ba731effb9ef684511eac68",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 110987932,
+              "raw_bytes": 342200,
+              "stripped_bytes": 342200,
+              "stripped_sha256": "7d85056b470467a3527494acb209167a5bda1b978ba731effb9ef684511eac68",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 110052355,
+              "raw_bytes": 342200,
+              "stripped_bytes": 342200,
+              "stripped_sha256": "7d85056b470467a3527494acb209167a5bda1b978ba731effb9ef684511eac68",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 109214413,
+              "raw_bytes": 342200,
+              "stripped_bytes": 342200,
+              "stripped_sha256": "7d85056b470467a3527494acb209167a5bda1b978ba731effb9ef684511eac68",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            }
+          ],
+          "run_ns": [
+            49375505,
+            49488401,
+            49485477,
+            49289239,
+            49928644,
+            49386817,
+            49444259,
+            49560453,
+            49897754,
+            49337716,
+            49326421,
+            49489633,
+            49951448,
+            57127819,
+            51037265,
+            50023411,
+            50195575,
+            56082501,
+            50457395,
+            50320425,
+            50333210
+          ],
+          "zero_ns": [
+            626828,
+            640247,
+            612831,
+            699300,
+            778184,
+            569932,
+            580445,
+            623709,
+            631171,
+            643694,
+            631381,
+            647065,
+            634217,
+            650227,
+            760841,
+            768695,
+            597444,
+            621987,
+            615279,
+            587345,
+            611160
+          ],
+          "median_zero_ns": 631171,
+          "median_build_ns": 110363652,
+          "median_run_ns": 49897754,
+          "median_stripped_bytes": 342200
+        },
+        "rust-s": {
+          "builds": [
+            {
+              "build_ns": 2224227567,
+              "raw_bytes": 286392,
+              "stripped_bytes": 286392,
+              "stripped_sha256": "d2386df2557b78fc916e47d4f65085c62e802a65d2a88d6504efd45c44d085a0",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2302116362,
+              "raw_bytes": 286392,
+              "stripped_bytes": 286392,
+              "stripped_sha256": "d2386df2557b78fc916e47d4f65085c62e802a65d2a88d6504efd45c44d085a0",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2258804638,
+              "raw_bytes": 286392,
+              "stripped_bytes": 286392,
+              "stripped_sha256": "d2386df2557b78fc916e47d4f65085c62e802a65d2a88d6504efd45c44d085a0",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2261126623,
+              "raw_bytes": 286392,
+              "stripped_bytes": 286392,
+              "stripped_sha256": "d2386df2557b78fc916e47d4f65085c62e802a65d2a88d6504efd45c44d085a0",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2223367426,
+              "raw_bytes": 286392,
+              "stripped_bytes": 286392,
+              "stripped_sha256": "d2386df2557b78fc916e47d4f65085c62e802a65d2a88d6504efd45c44d085a0",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            50021840,
+            50116987,
+            50135544,
+            49980284,
+            50317090,
+            50194321,
+            50029876,
+            50092952,
+            50437863,
+            50172256,
+            50089613,
+            50050220,
+            52022465,
+            58572871,
+            51486035,
+            50887731,
+            50417010,
+            53644798,
+            52502453,
+            50354777,
+            50351594
+          ],
+          "zero_ns": [
+            714195,
+            603947,
+            574167,
+            580823,
+            588368,
+            707969,
+            581810,
+            576082,
+            587848,
+            575399,
+            596950,
+            579114,
+            587011,
+            598561,
+            610338,
+            602459,
+            839558,
+            590527,
+            603244,
+            575408,
+            573659
+          ],
+          "median_zero_ns": 588368,
+          "median_build_ns": 2258804638,
+          "median_run_ns": 50317090,
+          "median_stripped_bytes": 286392
+        },
+        "rust-z": {
+          "builds": [
+            {
+              "build_ns": 2285879890,
+              "raw_bytes": 286616,
+              "stripped_bytes": 286616,
+              "stripped_sha256": "f0a832dc251239659c9a3432b0216318f63df2fd6107a9df200b7aeb8edea001",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2264333609,
+              "raw_bytes": 286616,
+              "stripped_bytes": 286616,
+              "stripped_sha256": "f0a832dc251239659c9a3432b0216318f63df2fd6107a9df200b7aeb8edea001",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2249253895,
+              "raw_bytes": 286616,
+              "stripped_bytes": 286616,
+              "stripped_sha256": "f0a832dc251239659c9a3432b0216318f63df2fd6107a9df200b7aeb8edea001",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2253110380,
+              "raw_bytes": 286616,
+              "stripped_bytes": 286616,
+              "stripped_sha256": "f0a832dc251239659c9a3432b0216318f63df2fd6107a9df200b7aeb8edea001",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 2215553329,
+              "raw_bytes": 286616,
+              "stripped_bytes": 286616,
+              "stripped_sha256": "f0a832dc251239659c9a3432b0216318f63df2fd6107a9df200b7aeb8edea001",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            53404886,
+            53489918,
+            53430503,
+            53386166,
+            57457434,
+            53393278,
+            53502560,
+            53743374,
+            53790908,
+            55776477,
+            53270633,
+            53311106,
+            53455102,
+            53687311,
+            56711814,
+            53744503,
+            53556428,
+            54051849,
+            56737755,
+            53970531,
+            54365857
+          ],
+          "zero_ns": [
+            814682,
+            578891,
+            569980,
+            565746,
+            571733,
+            584780,
+            683083,
+            548173,
+            562339,
+            555366,
+            572058,
+            575823,
+            610521,
+            574980,
+            619250,
+            587819,
+            603311,
+            813439,
+            584640,
+            592028,
+            708332
+          ],
+          "median_zero_ns": 584640,
+          "median_build_ns": 2253110380,
+          "median_run_ns": 53687311,
+          "median_stripped_bytes": 286616
+        },
+        "rust-nostd": {
+          "builds": [
+            {
+              "build_ns": 209946510,
+              "raw_bytes": 5992,
+              "stripped_bytes": 5992,
+              "stripped_sha256": "10bdfe32d1d01fbd03d07c329ea62f51e24cab119ff059bffb0976496a55c1ca",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 192768165,
+              "raw_bytes": 5992,
+              "stripped_bytes": 5992,
+              "stripped_sha256": "10bdfe32d1d01fbd03d07c329ea62f51e24cab119ff059bffb0976496a55c1ca",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 199593879,
+              "raw_bytes": 5992,
+              "stripped_bytes": 5992,
+              "stripped_sha256": "10bdfe32d1d01fbd03d07c329ea62f51e24cab119ff059bffb0976496a55c1ca",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 196745126,
+              "raw_bytes": 5992,
+              "stripped_bytes": 5992,
+              "stripped_sha256": "10bdfe32d1d01fbd03d07c329ea62f51e24cab119ff059bffb0976496a55c1ca",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 194715096,
+              "raw_bytes": 5992,
+              "stripped_bytes": 5992,
+              "stripped_sha256": "10bdfe32d1d01fbd03d07c329ea62f51e24cab119ff059bffb0976496a55c1ca",
+              "sectionless": false,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            50362451,
+            50521060,
+            50283765,
+            50320808,
+            50622174,
+            50572577,
+            50408899,
+            50534528,
+            50763894,
+            50398688,
+            50476063,
+            50551456,
+            52010041,
+            51945331,
+            51915577,
+            50643687,
+            50823150,
+            51540384,
+            52491620,
+            50839891,
+            50738763
+          ],
+          "zero_ns": [
+            287831,
+            202835,
+            198342,
+            200741,
+            201128,
+            204676,
+            206276,
+            259404,
+            193235,
+            200940,
+            198088,
+            194213,
+            213646,
+            205573,
+            209784,
+            205653,
+            205091,
+            239759,
+            269601,
+            202105,
+            235610
+          ],
+          "median_zero_ns": 205091,
+          "median_build_ns": 196745126,
+          "median_run_ns": 50622174,
+          "median_stripped_bytes": 5992
+        },
+        "rust-debug": {
+          "builds": [
+            {
+              "build_ns": 85918231,
+              "raw_bytes": 4688896,
+              "stripped_bytes": 353496,
+              "stripped_sha256": "237e77aa29ea8b3b87df1007474aa52e309e4bba0966f10332b050a108895b89",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 73977972,
+              "raw_bytes": 4688896,
+              "stripped_bytes": 353496,
+              "stripped_sha256": "237e77aa29ea8b3b87df1007474aa52e309e4bba0966f10332b050a108895b89",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 80273749,
+              "raw_bytes": 4688896,
+              "stripped_bytes": 353496,
+              "stripped_sha256": "237e77aa29ea8b3b87df1007474aa52e309e4bba0966f10332b050a108895b89",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 78866758,
+              "raw_bytes": 4688896,
+              "stripped_bytes": 353496,
+              "stripped_sha256": "237e77aa29ea8b3b87df1007474aa52e309e4bba0966f10332b050a108895b89",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            },
+            {
+              "build_ns": 78537167,
+              "raw_bytes": 4688896,
+              "stripped_bytes": 353496,
+              "stripped_sha256": "237e77aa29ea8b3b87df1007474aa52e309e4bba0966f10332b050a108895b89",
+              "sectionless": false,
+              "needed": [
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ]
+            }
+          ],
+          "run_ns": [
+            97322715,
+            98935752,
+            97312497,
+            96984646,
+            97185069,
+            98610945,
+            97730813,
+            98907684,
+            98664788,
+            97908009,
+            97550392,
+            97098081,
+            101059769,
+            101691055,
+            101550116,
+            97754205,
+            98518757,
+            100608651,
+            101751626,
+            105935272,
+            100929882
+          ],
+          "zero_ns": [
+            847358,
+            580346,
+            571051,
+            578789,
+            607359,
+            586742,
+            588896,
+            653838,
+            818363,
+            568176,
+            581153,
+            578309,
+            581864,
+            618230,
+            591183,
+            615153,
+            615262,
+            679129,
+            653842,
+            798446,
+            591678
+          ],
+          "median_zero_ns": 591678,
+          "median_build_ns": 78866758,
+          "median_run_ns": 98610945,
+          "median_stripped_bytes": 353496
+        },
+        "blood-dev": {
+          "builds": [
+            {
+              "build_ns": 425844542,
+              "raw_bytes": 466744,
+              "stripped_bytes": 377488,
+              "stripped_sha256": "00f07796e6f07e0969ab5722576ba78b7a6f395debf27a1144dab78437e26f79",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 409495869,
+              "raw_bytes": 466744,
+              "stripped_bytes": 377488,
+              "stripped_sha256": "00f07796e6f07e0969ab5722576ba78b7a6f395debf27a1144dab78437e26f79",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 413507931,
+              "raw_bytes": 466744,
+              "stripped_bytes": 377488,
+              "stripped_sha256": "00f07796e6f07e0969ab5722576ba78b7a6f395debf27a1144dab78437e26f79",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 405633374,
+              "raw_bytes": 466744,
+              "stripped_bytes": 377488,
+              "stripped_sha256": "00f07796e6f07e0969ab5722576ba78b7a6f395debf27a1144dab78437e26f79",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            },
+            {
+              "build_ns": 401352212,
+              "raw_bytes": 466744,
+              "stripped_bytes": 377488,
+              "stripped_sha256": "00f07796e6f07e0969ab5722576ba78b7a6f395debf27a1144dab78437e26f79",
+              "sectionless": false,
+              "needed": [
+                "libc.so.6"
+              ]
+            }
+          ],
+          "run_ns": [
+            97118776,
+            97498812,
+            96441224,
+            97489283,
+            97293218,
+            97668158,
+            97103658,
+            97810110,
+            97361090,
+            97356674,
+            97902954,
+            96928267,
+            99875827,
+            98714425,
+            98380634,
+            97490562,
+            122657121,
+            98703818,
+            110358431,
+            107643424,
+            98190695
+          ],
+          "zero_ns": [
+            1180547,
+            480147,
+            482319,
+            517379,
+            488724,
+            493224,
+            493487,
+            495088,
+            548798,
+            585073,
+            486468,
+            484492,
+            497635,
+            494145,
+            507269,
+            511011,
+            512280,
+            534009,
+            526139,
+            537790,
+            702800
+          ],
+          "median_zero_ns": 507269,
+          "median_build_ns": 409495869,
+          "median_run_ns": 97668158,
+          "median_stripped_bytes": 377488
+        },
+        "rattle-dev": {
+          "builds": [
+            {
+              "build_ns": 20901687,
+              "raw_bytes": 178360,
+              "stripped_bytes": 156648,
+              "stripped_sha256": "9e4c74cf5619a4d9b77b284ae97c1954381a60a53ea73d3e235f8e8b8fda22e9",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 22697581,
+              "raw_bytes": 178360,
+              "stripped_bytes": 156648,
+              "stripped_sha256": "9e4c74cf5619a4d9b77b284ae97c1954381a60a53ea73d3e235f8e8b8fda22e9",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 20311132,
+              "raw_bytes": 178360,
+              "stripped_bytes": 156648,
+              "stripped_sha256": "9e4c74cf5619a4d9b77b284ae97c1954381a60a53ea73d3e235f8e8b8fda22e9",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 33693610,
+              "raw_bytes": 178360,
+              "stripped_bytes": 156648,
+              "stripped_sha256": "9e4c74cf5619a4d9b77b284ae97c1954381a60a53ea73d3e235f8e8b8fda22e9",
+              "sectionless": false,
+              "needed": []
+            },
+            {
+              "build_ns": 21136880,
+              "raw_bytes": 178360,
+              "stripped_bytes": 156648,
+              "stripped_sha256": "9e4c74cf5619a4d9b77b284ae97c1954381a60a53ea73d3e235f8e8b8fda22e9",
+              "sectionless": false,
+              "needed": []
+            }
+          ],
+          "run_ns": [
+            56074852,
+            57005701,
+            55953025,
+            56111269,
+            55901909,
+            56304433,
+            55735542,
+            57643885,
+            55989154,
+            56134133,
+            55979225,
+            55938468,
+            56620658,
+            56054648,
+            56299783,
+            56122770,
+            57270124,
+            57887109,
+            62504155,
+            63278660,
+            57019699
+          ],
+          "zero_ns": [
+            808856,
+            287768,
+            273531,
+            302179,
+            270967,
+            276902,
+            281027,
+            274181,
+            299632,
+            295696,
+            420765,
+            267351,
+            288520,
+            280537,
+            285075,
+            286395,
+            288807,
+            286240,
+            290469,
+            297993,
+            323368
+          ],
+          "median_zero_ns": 287768,
+          "median_build_ns": 21136880,
+          "median_run_ns": 56134133,
+          "median_stripped_bytes": 156648
+        }
+      },
+      "sha256": {
+        "main.blood": "fc1825fd63ca263d50fc549c1cb199ea99ef3b8a50aa8bcc254d45ab338506ae",
+        "main.gd": "4fdc3d151ff6b699e5d0b0bb5d01c80ea103dfc07292610233813d994a116bc7",
+        "main.rs": "e21a5c18b20207705d74144a5ec5d328b8547900dbb58992a177f380d34e4d8a",
+        "nostd.rs": "bffa2c8a5cdee678f800680a5ea5afd1ca9bea2794df55464b7ac2f67793677d",
+        "package.blood": "69d648de2c03396744b0ca2e46cc4b67a1d38e1191414681a5c9fea33a869b86",
+        "../nostd/heap.rs": "9b1b5188b60dbd5d8466a3181e0f11c4b3fb7a872650ec1d1e787a91790fa825",
+        "../nostd/linux.rs": "20ce3565a245b2b4cd21e45498708b2fdb154768c1a4b2bfc33de3345bf2689a",
+        "../nostd/numeric.rs": "e4d0176d53a735854787605cb13d5995d5c5a46747c5f98c292e1be9e25a65ef"
+      }
+    }
+  }
+}

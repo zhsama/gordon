@@ -1,0 +1,242 @@
+{
+  "schema_version": 2,
+  "mode": "formal-8cpu",
+  "output_mode": "new-output",
+  "allow_busy_requested": false,
+  "valid_for_release_report": true,
+  "release_invalid_reasons": [],
+  "smoke_only": false,
+  "report_attribution": {
+    "role": "supplemental_unrestricted_8cpu_scaling_legacy_flags",
+    "replaces_official_single_core": false,
+    "mix_with_single_core": false,
+    "notes": "Standalone same-host unrestricted 8-CPU compilation scaling track (100/1k/10k, v1 legacy heavy-opt release + dev/debug flags). Kept strictly separate from official single-core bench/results/scaling.json and docs/results.md single-core ratios."
+  },
+  "started_utc": "2026-12-31T19:00:56.969697+00:00",
+  "finished_utc": "2026-12-31T19:02:42.796347+00:00",
+  "invocation": [
+    "/usr/bin/python3",
+    "<measure-harness>/scaling_8cpu.py",
+    "--mode",
+    "formal-8cpu",
+    "--sdk",
+    ".",
+    "--comparators",
+    "<comparators>",
+    "--rustup-home",
+    "<rustup-home>",
+    "--cargo-home",
+    "<cargo-home>",
+    "--single-core-ref",
+    "bench/results/scaling.json",
+    "--output-dir",
+    "<track-output>/scaling-8cpu"
+  ],
+  "scale_command": [
+    "/usr/bin/python3",
+    "-B",
+    "bench/scale.py",
+    "--tools",
+    "gordon",
+    "gordon-scalar",
+    "blood",
+    "rattle",
+    "rust",
+    "blood-dev",
+    "rattle-dev",
+    "rust-debug",
+    "--sizes",
+    "100",
+    "1000",
+    "10000",
+    "--builds",
+    "3",
+    "--output",
+    "bench/results/scaling-8cpu.json",
+    "--comparators",
+    "<comparators>"
+  ],
+  "sdk": {
+    "path": ".",
+    "gordon_sha256": "dca71775ab3e0d16b265106b7c7029bf2f00848b8d77ceafec4a35beb7c68b22",
+    "gordonc_sha256": "1b8dea4ea67c34939a87d0bd549e81da3c3d7a297f14f2f79cad6af0e9b7e945",
+    "gordonc_bytes": 745766,
+    "consistency": {
+      "compiler_modules": 149,
+      "std_modules": 19,
+      "release_inputs_checked": 607,
+      "build_py_sha256": "9552eadb37e9be65353dee1dbfda20c964aa2d590e94b72a8ea15a5cf75d50b6",
+      "runtime_gd_sha256": "e0715a4fd883ad66e739356fbdd703e03efe3bddf4d112d1ac5cd15ad5df122f",
+      "gordonc_sha256": "1b8dea4ea67c34939a87d0bd549e81da3c3d7a297f14f2f79cad6af0e9b7e945",
+      "gordon_sha256": "dca71775ab3e0d16b265106b7c7029bf2f00848b8d77ceafec4a35beb7c68b22",
+      "std_lock_checksum": "sha256:1780c44bd469251b98cd89caf93e3f15bc47a84957804f255e6842d67dd10536",
+      "self_compile_fixed_point": true,
+      "native_debug_launcher_ok": true,
+      "multifile_native_debug_supported": true
+    }
+  },
+  "comparators": "<comparators>",
+  "tools_requested": [
+    "gordon",
+    "gordon-scalar",
+    "blood",
+    "rattle",
+    "rust",
+    "blood-dev",
+    "rattle-dev",
+    "rust-debug"
+  ],
+  "sizes_requested": [
+    100,
+    1000,
+    10000
+  ],
+  "builds_requested": 3,
+  "cgroup_before": {
+    "logical_cpus": 8,
+    "sched_affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "sched_affinity_count": 8,
+    "hypervisor": "KVM",
+    "effective_quota_cpus": "unlimited (max)",
+    "cpuset_effective": "0-7",
+    "cpu_stat": {
+      "nr_periods": 0,
+      "nr_throttled": 0,
+      "throttled_usec": 0
+    },
+    "host_ram_gib": 15,
+    "effective_ram_gib": 15,
+    "blood_default_llvm_jobs": 5,
+    "blood_default_query_jobs": 7,
+    "proc_cpus_allowed_list": "0-7"
+  },
+  "cgroup_after": {
+    "logical_cpus": 8,
+    "sched_affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "sched_affinity_count": 8,
+    "hypervisor": "KVM",
+    "effective_quota_cpus": "unlimited (max)",
+    "cpuset_effective": "0-7",
+    "cpu_stat": {
+      "nr_periods": 0,
+      "nr_throttled": 0,
+      "throttled_usec": 0
+    },
+    "host_ram_gib": 15,
+    "effective_ram_gib": 15,
+    "blood_default_llvm_jobs": 5,
+    "blood_default_query_jobs": 7,
+    "proc_cpus_allowed_list": "0-7"
+  },
+  "cgroup_throttling_delta": {
+    "nr_periods": 0,
+    "nr_throttled": 0,
+    "throttled_usec": 0
+  },
+  "loadavg_before": [
+    1.67041015625,
+    1.4228515625,
+    1.6259765625
+  ],
+  "loadavg_after": [
+    1.958984375,
+    1.591796875,
+    1.66259765625
+  ],
+  "competing_before": [],
+  "competing_after": [],
+  "single_core_reference": {
+    "path": "bench/results/scaling.json",
+    "sha256": "9deba5c51f957bc5dc8883fb124839ceeb95292ab79e1684766feebaff05f88b",
+    "machine_affinity": [
+      7
+    ],
+    "is_single_core": true,
+    "gordon_sha256": "dca71775ab3e0d16b265106b7c7029bf2f00848b8d77ceafec4a35beb7c68b22",
+    "gordonc_sha256": "1b8dea4ea67c34939a87d0bd549e81da3c3d7a297f14f2f79cad6af0e9b7e945",
+    "same_gordon_as_sdk": true,
+    "same_gordonc_as_sdk": true,
+    "same_comparators_as_sdk": true,
+    "comparator_mismatches": [],
+    "median_build_ns": {
+      "100": {
+        "gordon": 809986,
+        "gordon-scalar": 796882,
+        "blood": 3572238397,
+        "rattle": 354025400,
+        "rust": 128857933,
+        "blood-dev": 448277398,
+        "rattle-dev": 22249862,
+        "rust-debug": 90762732
+      },
+      "1000": {
+        "gordon": 2071906,
+        "gordon-scalar": 2479508,
+        "blood": 4437365630,
+        "rattle": 383700156,
+        "rust": 463433709,
+        "blood-dev": 805232247,
+        "rattle-dev": 47527726,
+        "rust-debug": 239712790
+      },
+      "10000": {
+        "gordon": 14525345,
+        "gordon-scalar": 18937327,
+        "blood": 17884639777,
+        "rattle": 765245529,
+        "rust": 9050628760,
+        "blood-dev": 4143002354,
+        "rattle-dev": 179293317,
+        "rust-debug": 1861995470
+      }
+    }
+  },
+  "verification": {
+    "ok": true,
+    "strict_official_protocol": true,
+    "require_local": true,
+    "workloads": [
+      100,
+      1000,
+      10000
+    ],
+    "tools": [
+      "gordon",
+      "gordon-scalar",
+      "blood",
+      "rattle",
+      "rust",
+      "blood-dev",
+      "rattle-dev",
+      "rust-debug"
+    ],
+    "builds_per_tool": 3,
+    "checked_build_records": 72,
+    "seeds_per_build": 4,
+    "verified_rebuilt_seed_runs": 24
+  },
+  "artifacts": {
+    "scaling_json": "bench/results/scaling-8cpu.json",
+    "scaling_json_sha256": "690cb4aacb0ef8b45d8526f5bdc324dea1647fb57728ffa96b02d0f6fece494f",
+    "scale_log_sha256": "b4b9e23c61bbddea598786c81735ff09fe4fedf2c27c01f3f95c251adeb3a446",
+    "summary_md_sha256": "bd4591c53649321410202297137a48a0f61b64bf6138ad998263fd798e5d8d2c"
+  }
+}
