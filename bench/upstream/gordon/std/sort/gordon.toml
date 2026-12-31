@@ -1,0 +1,6 @@
+[package]
+name = "bench_sort"
+version = "0.1.0"
+
+[dependencies]
+std = { path = "../../../../../std" }
