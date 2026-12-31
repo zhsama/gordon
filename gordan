@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ ! -x "$root/bin/gordan" ] || [ ! -x "$root/bin/gordanc" ]; then
+    python3 "$root/build.py" >&2
+fi
+exec "$root/bin/gordan" "$@"
