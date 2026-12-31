@@ -1,14 +1,14 @@
-"""Pass the path to a Gordan shared library as the only argument."""
+"""Pass the path to a Gordon shared library as the only argument."""
 
 from ctypes import CDLL, POINTER, byref, c_char_p, c_int64, c_size_t
 from pathlib import Path
 import sys
 
 library = CDLL(str(Path(sys.argv[1]).resolve()))
-sort = library.gordan_vec_sort
+sort = library.gordon_vec_sort
 sort.argtypes = [POINTER(c_int64), c_size_t]
 sort.restype = c_char_p
-find = library.gordan_vec_binary_search
+find = library.gordon_vec_binary_search
 find.argtypes = [POINTER(c_int64), c_size_t, c_int64, POINTER(c_int64)]
 find.restype = c_char_p
 

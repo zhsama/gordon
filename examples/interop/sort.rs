@@ -1,8 +1,8 @@
 use std::ffi::{CStr, c_char};
 
 unsafe extern "C" {
-    fn gordan_vec_sort(data: *mut i64, len: usize) -> *const c_char;
-    fn gordan_vec_binary_search(
+    fn gordon_vec_sort(data: *mut i64, len: usize) -> *const c_char;
+    fn gordon_vec_binary_search(
         data: *const i64,
         len: usize,
         key: i64,
@@ -16,9 +16,9 @@ fn main() -> Result<(), String> {
     // The slice remains live across each call. The second call only reads
     // the sorted array and writes a separate result. Errors are borrowed.
     unsafe {
-        let mut error = gordan_vec_sort(values.as_mut_ptr(), values.len());
+        let mut error = gordon_vec_sort(values.as_mut_ptr(), values.len());
         if error.is_null() {
-            error = gordan_vec_binary_search(values.as_ptr(), values.len(), 5, &mut first);
+            error = gordon_vec_binary_search(values.as_ptr(), values.len(), 5, &mut first);
         }
         if !error.is_null() {
             return Err(CStr::from_ptr(error).to_string_lossy().into_owned());

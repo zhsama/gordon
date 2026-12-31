@@ -1,10 +1,10 @@
-// Count entries into Gordan functions before LLVM can inline them. The
+// Count entries into Gordon functions before LLVM can inline them. The
 // compiler-generated wrapper reports the total on normal return.
 const START: str = "\nentry:\n";
 const RESULT: str = "\n  ret i64 ";
-const COUNTER: str = "\n@gordan.calls = internal global i64 0, align 8\n";
-const HIT: str = "  %calls.old = load i64, ptr @gordan.calls\n  %calls.new = add i64 %calls.old, 1\n  store i64 %calls.new, ptr @gordan.calls\n";
-const REPORT: str = "\n  %calls.total = load i64, ptr @gordan.calls\n  call i64 @gd_print_int(i64 %calls.total, i64 2, i64 1)";
+const COUNTER: str = "\n@gordon.calls = internal global i64 0, align 8\n";
+const HIT: str = "  %calls.old = load i64, ptr @gordon.calls\n  %calls.new = add i64 %calls.old, 1\n  store i64 %calls.new, ptr @gordon.calls\n";
+const REPORT: str = "\n  %calls.total = load i64, ptr @gordon.calls\n  call i64 @gd_print_int(i64 %calls.total, i64 2, i64 1)";
 
 fn starts(s: str, at: i64, prefix: str) -> bool {
     if len(prefix) > len(s) - at {
@@ -33,7 +33,7 @@ fn instrument(module: str) -> str {
         }
     }
     if entries < 2 {
-        panic("expected gd_entry and a Gordan function");
+        panic("expected gd_entry and a Gordon function");
     }
     let size = len(module) + len(COUNTER) + (entries - 1) * len(HIT) + len(REPORT);
     let out = buf(size);
@@ -65,7 +65,7 @@ fn instrument(module: str) -> str {
 }
 
 fn main() {
-    if argc() != 8 || arg(1) != "--gordan-backend-v1" || arg(3) != "llvm" {
+    if argc() != 8 || arg(1) != "--gordon-backend-v1" || arg(3) != "llvm" {
         panic("use this plugin with --backend llvm or --emit-llvm");
     }
     write_file(arg(7), instrument(read_file(arg(6))));

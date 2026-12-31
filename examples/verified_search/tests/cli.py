@@ -1,4 +1,4 @@
-"""Exercise the executable produced by gordan verify -o target/verified_search."""
+"""Exercise the executable produced by gordon verify -o target/verified_search."""
 
 from pathlib import Path
 import subprocess

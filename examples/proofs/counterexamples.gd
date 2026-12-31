@@ -1,4 +1,4 @@
-// Select one failing proof with gordan verify --function NAME.
+// Select one failing proof with gordon verify --function NAME.
 fn overflow(x: i64) -> i64
     ensures result > x;
 {
