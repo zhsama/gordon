@@ -1,0 +1,9 @@
+/build/
+/bin/
+**/__pycache__/
+*.py[cod]
+.venv/
+.gordan-cache/
+target/
+node_modules/
+*.vsix
