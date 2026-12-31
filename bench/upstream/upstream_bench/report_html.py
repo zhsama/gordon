@@ -39,6 +39,27 @@ def _badge(text: str, cls: str) -> str:
     return f'<span class="badge badge-{cls}">{_esc(text)}</span>'
 
 
+def _clean_rank1_counts(groups: list[dict[str, Any]], sid: str) -> dict[str, tuple[int, int]]:
+    """Count sole/tied #1 per primary participant strictly on non-noisy rankable cases."""
+    counts: dict[str, list[int]] = {}
+    for g in groups:
+        if g.get("section_id") != sid or g.get("kind") != "unmodified":
+            continue
+        pol = g.get("ranking_policy", {})
+        if not pol.get("allow_unified_ranking") or g.get("startup_dominated_unranked"):
+            continue
+        primaries = [e for e in g.get("entries", []) if e["participant"]["role"] == "primary"]
+        if any((e.get("rank") or {}).get("uncertain_noise") for e in primaries):
+            continue
+        for e in primaries:
+            rk = e.get("rank") or {}
+            if rk.get("rank") == 1 and not rk.get("solo_primary"):
+                pid = e["participant"]["participant_id"]
+                slot = counts.setdefault(pid, [0, 0])
+                slot[1 if rk.get("tied_in_band") else 0] += 1
+    return {pid: (v[0], v[1]) for pid, v in counts.items()}
+
+
 def _verdict_badge(vs: dict[str, Any] | None) -> str:
     if not vs:
         return "—"
@@ -97,23 +118,31 @@ def render_html(report: dict[str, Any]) -> str:
         lb_html = ""
         if lb:
             has_uncertain_common = any(r.get("case_uncertain", 0) > 0 for r in lb)
+            clean_r1 = _clean_rank1_counts(groups, sid) if has_uncertain_common else None
             lb_note = (
                 "<p class='muted'><strong>Observed Intersection Geomean (Unranked):</strong> "
-                "≥1 underlying common case has high-noise uncertainty; headline ranks are suppressed.</p>"
+                "≥1 underlying common case has high-noise uncertainty; headline ranks are suppressed "
+                "and <code>Case #1</code> counts cover non-noisy cases only.</p>"
                 if has_uncertain_common
                 else ""
             )
-            trs = "".join(
-                f"<tr><td>{'obs (noisy)' if has_uncertain_common else '<strong>' + _esc(r['rank_label']) + '</strong>'}</td>"
-                f"<td><code>{_esc(r['display_name'])}</code></td>"
-                f"<td>{_esc(r.get('version') or '—')}</td>"
-                f"<td>{_esc(r.get('coverage_label'))}</td>"
-                f"<td class='num'>{_fmt_ms(r['geomean_ms'])}</td>"
-                f"<td class='num'><strong>{_fmt_ratio(r['geomean_ratio_vs_baseline'])}</strong></td>"
-                f"<td class='num'>{r['case_rank1_sole']} / {r['case_rank1_tied']}</td>"
-                f"<td class='num'>{r.get('case_uncertain', 0)}</td></tr>"
-                for r in lb
-            )
+            row_strs: list[str] = []
+            for r in lb:
+                if clean_r1 is not None:
+                    r1_sole, r1_tied = clean_r1.get(r["participant_id"], (0, 0))
+                else:
+                    r1_sole, r1_tied = r["case_rank1_sole"], r["case_rank1_tied"]
+                row_strs.append(
+                    f"<tr><td>{'obs (noisy)' if has_uncertain_common else '<strong>' + _esc(r['rank_label']) + '</strong>'}</td>"
+                    f"<td><code>{_esc(r['display_name'])}</code></td>"
+                    f"<td>{_esc(r.get('version') or '—')}</td>"
+                    f"<td>{_esc(r.get('coverage_label'))}</td>"
+                    f"<td class='num'>{_fmt_ms(r['geomean_ms'])}</td>"
+                    f"<td class='num'><strong>{_fmt_ratio(r['geomean_ratio_vs_baseline'])}</strong></td>"
+                    f"<td class='num'>{r1_sole} / {r1_tied}</td>"
+                    f"<td class='num'>{r.get('case_uncertain', 0)}</td></tr>"
+                )
+            trs = "".join(row_strs)
             lb_html = (
                 lb_note
                 + "<table><thead><tr><th>Rank</th><th>Participant</th><th>Version</th><th>Coverage</th>"
@@ -214,11 +243,12 @@ def render_html(report: dict[str, Any]) -> str:
             if e.get("work_tag"):
                 badges.append(_badge(e["work_tag"], "purple" if e.get("work_class") != "standard" else "gray"))
             eq_cls = "green" if e["equivalence_status"] in ("pass", "consensus_pass") else "red"
+            rk_cell = _esc(rk_s) if has_noisy_primary else f"<strong>{_esc(rk_s)}</strong>"
             inv_rows.append(
                 f"<tr data-section='{_esc(sid)}'>"
                 f"<td><code>{_esc(sid)}</code></td><td><code>{_esc(g['case'])}</code></td><td><code>{_esc(kt)}</code></td>"
                 f"<td><code>{_esc(p['display_name'])}</code></td><td><code>{_esc(p['role'])}</code></td>"
-                f"<td><strong>{_esc(rk_s)}</strong></td>"
+                f"<td>{rk_cell}</td>"
                 f"<td class='num'>{_fmt_ms(e['median_ms']) if valid else ('INVALID' if e['disqualified_reasons'] else '—')}</td>"
                 f"<td class='num'>{iqr_s}</td><td class='num'>{rss_s}</td><td class='num'>{flt_s}</td>"
                 f"<td>{_verdict_badge(e.get('vs_gordon_native')) if valid else '—'}</td>"

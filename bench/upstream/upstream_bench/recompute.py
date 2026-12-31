@@ -6,7 +6,7 @@ import copy
 from typing import Any
 
 from .aggregate import build_section_summaries, finalize_group_comparisons
-from .disclosures import collect_case_disclosures, lookup_disclosure
+from .disclosures import SUPERSEDED_DISCLOSURE_NOTES, collect_case_disclosures, lookup_disclosure
 from .stats import summarize_ns
 
 TIMING_DERIVED_FLAGS = frozenset({
@@ -143,10 +143,13 @@ def _refresh_entry_disclosure(suite: str, case: str, entry: dict[str, Any]) -> t
     struct_changed = logic_changed or tag_changed
     changed = struct_changed
 
-    # Refresh work_note only if missing or if a structured classification/tag/tier changed;
+    # Refresh work_note only if missing, if a structured classification/tag/tier changed,
+    # or if it matches an exact superseded frozen-commit disclosure string;
     # preserves accurate manifest-supplied notes and prevents false errata on newly collected runs.
-    if not entry.get("work_note") or struct_changed:
-        if entry.get("work_note") != disc.summary:
+    cur_wn = entry.get("work_note")
+    is_superseded_note = bool(cur_wn) and cur_wn in SUPERSEDED_DISCLOSURE_NOTES.get((suite, case, pid), frozenset())
+    if not cur_wn or struct_changed or is_superseded_note:
+        if cur_wn != disc.summary:
             entry["work_note"] = disc.summary
             changed = True
 

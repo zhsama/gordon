@@ -117,6 +117,13 @@ def svg_case_bars_chart(section_id: str, groups: list[dict[str, Any]]) -> str:
     ]
     y = pad_t
     for case_lbl, g, entries in rows_to_draw:
+        pol = g.get("ranking_policy", {})
+        allow_rank = bool(pol.get("allow_unified_ranking")) and not bool(g.get("startup_dominated_unranked"))
+        has_noisy_primary = allow_rank and any(
+            (x.get("rank") or {}).get("uncertain_noise")
+            for x in g.get("entries", [])
+            if x["participant"]["role"] == "primary"
+        )
         case_max = max((e["stats"]["q3_ns"] or e["stats"]["median_ns"] or 1.0) for e in entries) * 1.08
         parts.append(f'<text x="10" y="{y + 12}" class="svg-case">{_esc(case_lbl)}</text>')
         parts.append(f'<line x1="10" y1="{y - 5}" x2="{w - 10}" y2="{y - 5}" class="case-sep"/>')
@@ -139,7 +146,11 @@ def svg_case_bars_chart(section_id: str, groups: list[dict[str, Any]]) -> str:
                 parts.append(f'<line x1="{x3:.1f}" y1="{cy - 3:.1f}" x2="{x3:.1f}" y2="{cy + 3:.1f}" stroke="#0f172a" stroke-width="1.3"/>')
             tags = [f"{_fmt_ms(e['median_ms'])} ms"]
             if e.get("rank") and not e["rank"].get("solo_primary"):
-                tags.append(f"#{e['rank']['rank_label']}")
+                if allow_rank:
+                    if has_noisy_primary or e["rank"].get("uncertain_noise"):
+                        tags.append("obs (noisy)")
+                    else:
+                        tags.append(f"#{e['rank']['rank_label']}")
             elif e.get("exclude_from_ranking"):
                 tags.append("UNRANKED")
             if e.get("hw_tier"):

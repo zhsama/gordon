@@ -76,6 +76,27 @@ def _fmt_flags(flags: list[str], disq: list[str]) -> str:
     return " | ".join(parts) if parts else "—"
 
 
+def _clean_rank1_counts(groups: list[dict[str, Any]], sid: str) -> dict[str, tuple[int, int]]:
+    """Count sole/tied #1 per primary participant strictly on non-noisy rankable cases."""
+    counts: dict[str, list[int]] = {}
+    for g in groups:
+        if g.get("section_id") != sid or g.get("kind") != "unmodified":
+            continue
+        pol = g.get("ranking_policy", {})
+        if not pol.get("allow_unified_ranking") or g.get("startup_dominated_unranked"):
+            continue
+        primaries = [e for e in g.get("entries", []) if e["participant"]["role"] == "primary"]
+        if any((e.get("rank") or {}).get("uncertain_noise") for e in primaries):
+            continue
+        for e in primaries:
+            rk = e.get("rank") or {}
+            if rk.get("rank") == 1 and not rk.get("solo_primary"):
+                pid = e["participant"]["participant_id"]
+                slot = counts.setdefault(pid, [0, 0])
+                slot[1 if rk.get("tied_in_band") else 0] += 1
+    return {pid: (v[0], v[1]) for pid, v in counts.items()}
+
+
 def _fmt_host_tel(tel: dict[str, Any] | None) -> str:
     if not tel:
         return "—"
@@ -204,11 +225,13 @@ def render_markdown(report: dict[str, Any]) -> str:
         lb = sdata.get("primary_leaderboard", [])
         if lb:
             has_uncertain_common = any(r.get("case_uncertain", 0) > 0 for r in lb)
+            clean_r1 = _clean_rank1_counts(report.get("groups", []), sid) if has_uncertain_common else None
             if has_uncertain_common:
                 lines.append(
                     f"**Observed Intersection Geomean (Unranked — Underlying High-Noise Uncertainty)** "
                     f"(`{len(common)}` cases: `{', '.join(common)}`; baseline `{sdata.get('baseline_participant')}` = `1.00x`; "
-                    f"headline `#1/#2` ranks suppressed because ≥1 common case exhibits high-noise overlap):"
+                    f"headline `#1/#2` ranks suppressed because ≥1 common case exhibits high-noise overlap; "
+                    f"`Case #1` counts cover non-noisy cases only):"
                 )
             else:
                 lines.append(
@@ -220,11 +243,15 @@ def render_markdown(report: dict[str, Any]) -> str:
             lines.append("|---|---|---|---:|---:|---:|---:|---:|")
             for row in lb:
                 rk_disp = "obs (noisy)" if has_uncertain_common else f"**{row['rank_label']}**"
+                if clean_r1 is not None:
+                    r1_sole, r1_tied = clean_r1.get(row["participant_id"], (0, 0))
+                else:
+                    r1_sole, r1_tied = row["case_rank1_sole"], row["case_rank1_tied"]
                 lines.append(
                     f"| {rk_disp} | `{_md_esc(row['display_name'])}` | "
                     f"{_md_esc(row.get('version'))} | {_md_esc(row.get('coverage_label'))} | "
                     f"{_fmt_ms(row['geomean_ms'])} | {_fmt_ratio(row['geomean_ratio_vs_baseline'])} | "
-                    f"{row['case_rank1_sole']} / {row['case_rank1_tied']} | {row.get('case_uncertain', 0)} |"
+                    f"{r1_sole} / {r1_tied} | {row.get('case_uncertain', 0)} |"
                 )
             lines.append("")
         else:

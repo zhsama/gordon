@@ -571,6 +571,37 @@ KNOWN_DISCLOSURES: dict[tuple[str, str, str], WorkloadDisclosure] = {
     ),
 }
 
+# Exact historical disclosure summaries emitted by the frozen measurement commit
+# that carried single-host RSS estimates or hardcoded instruction counts while
+# retaining the same work_class/work_tag/hw_tier. Matched verbatim during
+# `report` errata refresh so valid manifest-authored notes and fresh runs stay untouched.
+SUPERSEDED_DISCLOSURE_NOTES: dict[tuple[str, str, str], frozenset[str]] = {
+    ("threeway", "json", "gordon-native"): frozenset({
+        "Self-written Gordon app-port building full tape (~33-41 MiB RSS; NOT built-in stdlib JSON); reads Grace 7,827,791 B payload.json.",
+    }),
+    ("threeway", "json", "gordon-llvm"): frozenset({
+        "Self-written Gordon app-port building full tape (~33-41 MiB RSS; NOT built-in stdlib JSON); reads Grace 7,827,791 B payload.json.",
+    }),
+    ("threeway", "json", "gordon-c"): frozenset({
+        "Self-written Gordon app-port building full tape (~33-41 MiB RSS; NOT built-in stdlib JSON); reads Grace 7,827,791 B payload.json.",
+    }),
+    ("threeway", "json", "grace-0.2.17"): frozenset({
+        "Grace v0.2.17 std.json builds full tape (~19.7 MiB RSS).",
+    }),
+    ("threeway", "json", "blood"): frozenset({
+        "Blood std.json builds full tape (~22 MiB RSS).",
+    }),
+    ("threeway", "sha256", "grace"): frozenset({
+        "Grace v0.5.2 std hardware SHA-NI (56 sha256 insns).",
+    }),
+    ("threeway", "sha256", "grace-0.2.17"): frozenset({
+        "Grace v0.2.17 std hardware SHA-NI (56 sha256 insns).",
+    }),
+    ("threeway", "sha256", "blood"): frozenset({
+        "Blood std.crypto.sha256 hardware SHA-NI (56 sha256 insns).",
+    }),
+}
+
 
 def lookup_disclosure(suite: str, case: str, participant_id: str) -> WorkloadDisclosure | None:
     return KNOWN_DISCLOSURES.get((suite, case, participant_id))

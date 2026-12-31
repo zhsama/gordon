@@ -390,9 +390,24 @@ class AggregateEdgeCaseTests(unittest.TestCase):
         self.assertIn("| 0 / 0 | 1 |", md_t2)
         self.assertIn("High-Noise Uncertainty:", md_t2)
         self.assertIn("obs (auto: 1)", md_t2)
+        # Noisy mapint must NOT grant grace a sole #1 in the leaderboard or a #1 badge in per-case SVG!
+        self.assertIn("| obs (noisy) | `grace` | 0.1.0 | 2/2 ranked | 32.45 | 0.30x | 0 / 0 | 0 |", md_t2)
+        self.assertIn("| obs (noisy) | `ichor` | 0.1.0 | 2/2 ranked | 33.23 | 0.31x | 1 / 0 | 1 |", md_t2)
         self.assertIn("Observed Intersection Geomean Ratio (Unranked: High-Noise Uncertainty)", ht_t2)
         self.assertIn("<th class='num'>Case #1 (Sole/Tied)</th><th class='num'>Uncertain Cases</th>", ht_t2)
         self.assertIn("obs (auto: ~3 (uncertain))", ht_t2)
+        self.assertNotIn("<strong>obs (auto: 1)</strong>", ht_t2)
+        self.assertIn("<td>obs (auto: 1)</td>", ht_t2)
+        # Per-case SVG bars: noisy mapint must show obs (noisy) (NEVER #1 or #~2/#~3/#4), while clean sort keeps #1!
+        self.assertNotIn("39.00 ms · #1", ht_t2)
+        self.assertNotIn("46.00 ms · #~2", ht_t2)
+        self.assertNotIn("57.00 ms · #~3", ht_t2)
+        self.assertNotIn("133.0 ms · #4", ht_t2)
+        self.assertIn("39.00 ms · obs (noisy)", ht_t2)
+        self.assertIn("46.00 ms · obs (noisy)", ht_t2)
+        self.assertIn("57.00 ms · obs (noisy)", ht_t2)
+        self.assertIn("133.0 ms · obs (noisy)", ht_t2)
+        self.assertIn("24.00 ms · #1", ht_t2)
 
         # 2) CLBG: 4-case full denominator vs 2/4 partial-subset diagnostic (clang:nofma MUST NOT share geomean table with 4/4 clang!)
         clbg_groups = []
@@ -859,6 +874,93 @@ class RunnerAndRecomputeTests(unittest.TestCase):
             self.assertEqual(cli_main(["report", "--input", str(ref_json), "--md", str(ref_md2), "--html", str(ref_ht2)]), 0)
             self.assertEqual(ref_md2.read_text(encoding="utf-8"), ref_md.read_text(encoding="utf-8"))
             self.assertEqual(ref_ht2.read_text(encoding="utf-8"), ref_ht.read_text(encoding="utf-8"))
+
+    def test_targeted_superseded_json_rss_and_sha256_insns_errata_only(self) -> None:
+        """Targeted refresh of frozen JSON RSS estimates & '56 sha256 insns' preserves fresh runs, custom notes, preserve mode, and idempotence."""
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            out_dir, iso_h, iso_t = base / "out", base / "h", base / "t"
+            iso_h.mkdir()
+            iso_t.mkdir()
+
+            s_json = _make_script(base / "sjson", f"#!{sys.executable}\nimport time; time.sleep(0.015); print('100000')\n")
+            s_sha = _make_script(base / "ssha", f"#!{sys.executable}\nimport time; time.sleep(0.015); print('abc')\n")
+            custom_grace_json_note = "std/json_pure.grace (LAZY_JSON_THRESHOLD=65536) validates large JSON without building a full DOM/tape."
+
+            cases = [
+                {"suite": "threeway", "case": "json", "language": "gordon-native", "argv": [str(s_json)], "cwd": str(base), "env": {}, "stdin": None, "source": str(s_json), "revision": "r1", "flags": "f", "expected_stdout": "100000\n"},
+                {"suite": "threeway", "case": "json", "language": "grace", "work_note": custom_grace_json_note, "argv": [str(s_json)], "cwd": str(base), "env": {}, "stdin": None, "source": str(s_json), "revision": "r1", "flags": "f", "expected_stdout": "100000\n"},
+                {"suite": "threeway", "case": "json", "language": "grace-0.2.17", "role": "historical", "is_primary": False, "argv": [str(s_json)], "cwd": str(base), "env": {}, "stdin": None, "source": str(s_json), "revision": "r1", "flags": "f", "expected_stdout": "100000\n"},
+                {"suite": "threeway", "case": "json", "language": "blood", "argv": [str(s_json)], "cwd": str(base), "env": {}, "stdin": None, "source": str(s_json), "revision": "r1", "flags": "f", "expected_stdout": "100000\n"},
+                {"suite": "threeway", "case": "sha256", "language": "grace", "argv": [str(s_sha)], "cwd": str(base), "env": {}, "stdin": None, "source": str(s_sha), "revision": "r1", "flags": "f", "expected_stdout": "abc\n"},
+                {"suite": "threeway", "case": "sha256", "language": "blood", "argv": [str(s_sha)], "cwd": str(base), "env": {}, "stdin": None, "source": str(s_sha), "revision": "r1", "flags": "f", "expected_stdout": "abc\n"},
+            ]
+            mp = base / "cases.json"
+            mp.write_text(json.dumps(cases), encoding="utf-8")
+            val = load_and_validate([mp], check_files=True, require_oracle=True)
+            self.assertTrue(val.ok, val.errors)
+            san = PathSanitizer(isolated_home=iso_h, isolated_tmp=iso_t, extra_replacements=[(str(base), "<td_root>")])
+            rep = execute_suite(
+                val.entries, out_dir,
+                RunConfig(mode="smoke", warmups=1, runs=3, startup_probe_runs=3, isolated_home=iso_h, isolated_tmp=iso_t),
+                san,
+            )
+
+            # 1) Fresh run -> immediate report triggers 0 errata and preserves custom grace json work_note!
+            fresh_p = out_dir / "fresh.json"
+            fresh_p.write_text(json.dumps(rep, indent=2) + "\n", encoding="utf-8")
+            fresh_out = out_dir / "fresh_out.json"
+            fresh_ht = out_dir / "fresh.html"
+            self.assertEqual(cli_main(["report", "--input", str(fresh_p), "--json-out", str(fresh_out), "--html", str(fresh_ht)]), 0)
+            fresh_obj = json.loads(fresh_out.read_text(encoding="utf-8"))
+            self.assertNotIn("errata_display", fresh_obj)
+            self.assertNotIn("Errata Display Note", fresh_ht.read_text(encoding="utf-8"))
+            self.assertIn(custom_grace_json_note, fresh_ht.read_text(encoding="utf-8"))
+
+            # 2) Historical JSON with frozen stale RSS & '56 sha256 insns' notes -> refreshed cleanly!
+            hist = copy.deepcopy(rep)
+            hist["runner_sha256"]["disclosures.py"] = "0" * 64
+            stale_notes = {
+                ("json", "gordon-native"): "Self-written Gordon app-port building full tape (~33-41 MiB RSS; NOT built-in stdlib JSON); reads Grace 7,827,791 B payload.json.",
+                ("json", "grace-0.2.17"): "Grace v0.2.17 std.json builds full tape (~19.7 MiB RSS).",
+                ("json", "blood"): "Blood std.json builds full tape (~22 MiB RSS).",
+                ("sha256", "grace"): "Grace v0.5.2 std hardware SHA-NI (56 sha256 insns).",
+                ("sha256", "blood"): "Blood std.crypto.sha256 hardware SHA-NI (56 sha256 insns).",
+            }
+            for g in hist["groups"]:
+                for e in g["entries"]:
+                    key = (g["case"], e["participant"]["participant_id"])
+                    if key in stale_notes:
+                        e["work_note"] = stale_notes[key]
+            hist_p = out_dir / "hist.json"
+            hist_bytes = (json.dumps(hist, indent=2) + "\n").encode("utf-8")
+            hist_p.write_bytes(hist_bytes)
+
+            ref_j, ref_m, ref_h = out_dir / "ref.json", out_dir / "ref.md", out_dir / "ref.html"
+            self.assertEqual(cli_main(["report", "--input", str(hist_p), "--json-out", str(ref_j), "--md", str(ref_m), "--html", str(ref_h)]), 0)
+            self.assertEqual(hist_p.read_bytes(), hist_bytes)
+            ref_obj = json.loads(ref_j.read_text(encoding="utf-8"))
+            self.assertEqual(ref_obj["errata_display"]["refreshed_items"], 5)
+            self.assertEqual(ref_obj["errata_display"]["recomputed_comparisons"], 0)
+            html_ref = ref_h.read_text(encoding="utf-8")
+            for bad_tok in ("~33-41 MiB RSS", "~19.7 MiB RSS", "~22 MiB RSS", "56 sha256 insns"):
+                self.assertNotIn(bad_tok, html_ref)
+            self.assertIn("see measured Med Peak RSS", html_ref)
+            self.assertIn("binary contains sha256 insns", html_ref)
+            self.assertIn(custom_grace_json_note, html_ref)
+
+            # Symmetric verify-results, --json-out self-consistency, preserve mode, and idempotence
+            self.assertEqual(cli_main(["verify-results", "--input", str(hist_p), "--refresh-disclosures", "--md", str(ref_m), "--html", str(ref_h)]), 0)
+            self.assertEqual(cli_main(["verify-results", "--input", str(ref_j), "--md", str(ref_m), "--html", str(ref_h)]), 0)
+            pres_m, pres_h = out_dir / "pres.md", out_dir / "pres.html"
+            self.assertEqual(cli_main(["report", "--input", str(hist_p), "--preserve-stored-labels", "--md", str(pres_m), "--html", str(pres_h)]), 0)
+            self.assertIn("56 sha256 insns", pres_h.read_text(encoding="utf-8"))
+            self.assertIn("~22 MiB RSS", pres_h.read_text(encoding="utf-8"))
+            self.assertEqual(cli_main(["verify-results", "--input", str(hist_p), "--md", str(pres_m), "--html", str(pres_h)]), 0)
+            idem_m, idem_h = out_dir / "idem.md", out_dir / "idem.html"
+            self.assertEqual(cli_main(["report", "--input", str(ref_j), "--md", str(idem_m), "--html", str(idem_h)]), 0)
+            self.assertEqual(idem_m.read_text(encoding="utf-8"), ref_m.read_text(encoding="utf-8"))
+            self.assertEqual(idem_h.read_text(encoding="utf-8"), ref_h.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
