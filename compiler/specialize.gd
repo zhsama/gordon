@@ -1,0 +1,208 @@
+// Templates are contiguous runs of unbound syntax nodes. Each requested
+// instance gets its own run before its signature and body are checked.
+var instance_depth: i64 = 0;
+
+fn index_templates() {
+    items = vec32(next_name);
+    template_of = vec32(next_name);
+    var d = first_decl;
+    while d != 0 {
+        declare_top(d);
+        if tag[d] == D_ENUM {
+            var v = left[d];
+            while v != 0 {
+                declare_top(v);
+                v = link[v];
+            }
+        }
+        d = link[d];
+    }
+    var t = templates;
+    while t != 0 {
+        declare_top(t);
+        template_of[val[t]] = t;
+        if tag[right[t]] == D_ENUM {
+            var v = left[right[t]];
+            while v != 0 {
+                declare_top(v);
+                template_of[val[v]] = t;
+                v = link[v];
+            }
+        }
+        t = link[t];
+    }
+}
+
+// Check names even in signatures for which the package needs no code.
+// Operations on a type parameter are checked at each concrete instantiation.
+fn check_template(t: i64) {
+    var n = extra[t];
+    while n < t {
+        if ty[n] != 0 && tag[n] != D_VARIANT {
+            if ty[n] == VOID && tag[n] != D_FN {
+                bad(n, "void has no values");
+            }
+            check_type_arg(ty[n], left[t], location(n));
+        }
+        if tag[n] == E_CALL {
+            let id = val[n];
+            if base_name(id) != 0 {
+                template_for(id, location(n));
+                check_type_args(supplied[id], left[t]);
+            } else if is_template(id) {
+                infer_arguments(n, template_of[id], false, 0);
+            } else if id >= USER_NAME && items[id] == 0 {
+                named_error(n, "unknown function or constructor: ", id);
+            }
+        }
+        n = n + 1;
+    }
+}
+
+fn specialize_type(id: i64, params: i64, args: i64, at: i64) -> i64 {
+    if id < USER_NAME {
+        return id;
+    }
+    var p = params;
+    var a = args;
+    while p != 0 {
+        if id == val[p] {
+            return val[a];
+        }
+        p = link[p];
+        a = link[a];
+    }
+    let base = base_name(id);
+    if base == 0 {
+        return id;
+    }
+    var child = supplied[id];
+    let count = list_size(child);
+    let start = push_arg_slots(count);
+    var idx = start;
+    while child != 0 {
+        let actual = specialize_type(val[child], params, args, at);
+        arg_scratch[idx] = actual;
+        idx = idx + 1;
+        child = link[child];
+    }
+    let out = applied_name_slice(base, start, count, at);
+    arg_scratch_top = start;
+    return out;
+}
+
+fn relocate_node(n: i64, delta: i64) -> i64 {
+    if n == 0 {
+        return 0;
+    }
+    return n + delta;
+}
+
+fn copy_template(t: i64, delta: i64) {
+    var src = extra[t];
+    while src < t {
+        let a = relocate_node(left[src], delta);
+        let b = relocate_node(right[src], delta);
+        let c = relocate_node(extra[src], delta);
+        var value = val[src];
+        if tag[src] == S_WHILE && value != 0 {
+            // A lowered range stores the loop variable node here.
+            value = value + delta;
+        }
+        let dest = make(tag[src], location(src), value, a, b, c);
+        link[dest] = relocate_node(link[src], delta);
+        if tag[src] == D_FN {
+            binding[dest] = binding[src];
+        }
+        slot[dest] = slot[src];
+        ty[dest] = ty[src];
+        src = src + 1;
+    }
+}
+
+fn instantiate(id: i64, at: i64) {
+    let t = template_for(id, at);
+    let args = supplied[id];
+    var owner = id;
+    if base_name(id) != val[t] {
+        // A variant request instantiates the whole enum, including siblings.
+        owner = applied_name(val[t], args, at);
+    }
+    if instantiated[owner] != 0 {
+        return;
+    }
+    instance_depth = instance_depth + 1;
+    if instance_depth > 64 {
+        fail(at, concat("generic expansion too deep for ", spelling(val[t])));
+    }
+    // Retain the depth for calls inferred later while checking this body.
+    instantiated[owner] = instance_depth;
+    slot[t] = slot[t] + 1;
+    var arg_node = args;
+    while arg_node != 0 {
+        if base_name(val[arg_node]) != 0 {
+            instantiate(val[arg_node], at);
+        }
+        arg_node = link[arg_node];
+    }
+    let delta = nodes + 1 - extra[t];
+    copy_template(t, delta);
+    let decl = right[t] + delta;
+    val[decl] = owner;
+    append_decl(decl);
+    var n = extra[t] + delta;
+    let end = t + delta;
+    while n < end {
+        // Recursive specialization can grow every node table. Bind only
+        // after the call finishes so the store uses the current table.
+        if tag[n] == D_VARIANT {
+            let variant = applied_name(val[n], args, location(n));
+            val[n] = variant;
+            ty[n] = owner;
+        } else if ty[n] >= USER_NAME {
+            let concrete = specialize_type(ty[n], left[t], args, location(n));
+            ty[n] = concrete;
+            if base_name(concrete) != 0 {
+                instantiate(concrete, location(n));
+            }
+        } else if tag[n] == E_CALL && base_name(val[n]) != 0 {
+            let call = specialize_type(val[n], left[t], args, location(n));
+            val[n] = call;
+            instantiate(call, location(n));
+        }
+        n = n + 1;
+    }
+    instance_depth = instance_depth - 1;
+}
+
+fn specialize_program() {
+    if templates == 0 && requests == 0 {
+        return;
+    }
+    index_templates();
+    var t = templates;
+    while t != 0 {
+        check_template(t);
+        t = link[t];
+    }
+    var use = requests;
+    while use != 0 {
+        check_type_args(left[use], 0);
+        instantiate(val[use], location(use));
+        use = link[use];
+    }
+}
+
+// Inferred calls may still copy an unbound template during type checking.
+// Whole-tree optimizations must visit only concrete expressions.
+fn hide_templates() {
+    var t = templates;
+    while t != 0 {
+        var n = extra[t];
+        while n < t {
+            tag[n] = 0;
+            n = n + 1;
+        }
+        t = link[t];
+    }
+}
