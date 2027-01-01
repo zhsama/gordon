@@ -63,6 +63,11 @@ class Quantifiers(QuantifiedProgram):
                 assert(!exists(i in -1..-1, 2/0 == 0));
                 assert(forall(i in -3..2, i >= -3 && i < 2));
                 let hi = 9223372036854775807;
+                assert(forall(i in -hi..hi, 1 < 2));
+                assert(!exists(i in -hi..hi, false));
+                assert(count_if(i in -hi..hi, true) == -2);
+                assert(!fold_left(i in 0..1, b=true, false));
+                assert(fold_left(i in 1..1, b=true, false));
                 assert(exists(i in hi-2..hi, i == hi-1));
                 assert(!forall(i in -hi..hi, i == 0));
                 assert(exists(i in 0..4, i == 0 || 1/(i-1) > 0));

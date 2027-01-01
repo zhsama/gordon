@@ -200,6 +200,12 @@ fn ll_quantifier(n: i64) -> i64 {
     var acc = right[item];
     let lo = ll_eval(left[n]);
     let hi = ll_eval(right[n]);
+    if identity_quantifier(n) {
+        return ll_const(bit(k == K_FORALL));
+    }
+    if counts_entire_range(n) {
+        return ll_select_const(ll_pair("icmp sge i64 ", lo, hi), 0, ll_pair("sub i64 ", hi, lo));
+    }
     if acc != 0 {
         let seed = ll_eval(left[acc]);
         if plan_series(n) {

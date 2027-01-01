@@ -155,6 +155,23 @@ fn c_quantifier(n: i64) {
         json_integer(bit(k == K_FORALL));
     }
     append(";\n");
+    if identity_quantifier(n) {
+        return;
+    }
+    if counts_entire_range(n) {
+        append("if (");
+        c_operand(left[n], "gi");
+        byte('<');
+        c_operand(right[n], "gi");
+        append(") ");
+        c_temp(n);
+        byte('=');
+        c_temp(right[n]);
+        byte('-');
+        c_temp(left[n]);
+        append(";\n");
+        return;
+    }
     if acc != 0 && plan_series(n) {
         c_series('t', left[n], right[n], n);
         return;

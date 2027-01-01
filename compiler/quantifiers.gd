@@ -125,20 +125,31 @@ fn other_operand(pred: i64, access: i64) -> i64 {
     return left[pred];
 }
 
+// Evaluate both bounds before using these shortcuts. A folded predicate
+// equal to the empty result cannot change it, regardless of the range.
+fn identity_quantifier(n: i64) -> bool {
+    let k = val[n];
+    let pred = left[extra[n]];
+    return k != K_FOLD_LEFT && tag[pred] == E_BOOL && val[pred] == bit(k == K_FORALL);
+}
+
+fn counts_entire_range(n: i64) -> bool {
+    let pred = left[extra[n]];
+    return val[n] == K_COUNT_IF && tag[pred] == E_BOOL && val[pred] != 0;
+}
+
 fn generate_count(n: i64, item: i64) {
-    let pred = left[item];
-    if tag[pred] == E_BOOL {
+    if counts_entire_range(n) {
         // SUB sets signed comparison flags even if the difference wraps.
         // The count limit is stack-resident, so its assignment leaves it in RAX.
         imm(DX, 0);
-        if val[pred] != 0 {
-            read_value(item, CX);
-            pair(0x29, AX, CX);
-            cmov_ax(DX, CC_GT);
-        }
+        read_value(item, CX);
+        pair(0x29, AX, CX);
+        cmov_ax(DX, CC_GT);
         mov(AX, DX);
         return;
     }
+    let pred = left[item];
     let access = byte_comparison(item);
     if access == 0 {
         imm(AX, 0);
@@ -191,6 +202,10 @@ fn generate_quantifier(n: i64, seed_fold: bool) {
     let witness = val[n] == K_EXISTS;
     assign_value(item, left[n]);
     assign_value(n, right[n]);
+    if identity_quantifier(n) {
+        imm(AX, bit(val[n] == K_FORALL));
+        return;
+    }
     if val[n] == K_COUNT_IF {
         generate_count(n, item);
         return;

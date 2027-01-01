@@ -231,6 +231,16 @@ fn main() -> i64 {
         var unsigned = u64(n);
         for j in n..7 { unsigned = unsigned - u64(j*j); }
         println(unsigned);
+        assert(forall(i in n..7, true) && !exists(i in n..7, false));
+        assert(forall(i in n..7, false) == (n >= 7));
+        assert(exists(i in n..7, true) == (n < 7));
+        assert(count_if(i in n..7, false) == 0);
+        println(count_if(i in n..7, true));
+    } else if mode == "bounds" {
+        let a = vec(1);
+        println(forall(i in 1/n..a[if n < 0 { 0 } else { 1 }], true));
+        println(exists(i in 2..1/(n+1), false));
+        println(count_if(i in 2..1/(n+2), false));
     } else if mode == "typed_fold" {
         if fold_left(i in 0..n, state=false, !state) {
             println("odd");
@@ -408,7 +418,8 @@ class Codegen(unittest.TestCase):
                       n - (squares - count) * n, n + 13 + cubes - 2 * squares)
             unsigned = ((cubes - squares - 1) % (1 << 64), (n - squares) % (1 << 64))
             checked = [(v + (1 << 63)) % (1 << 64) - (1 << 63) for v in values]
-            check("series", n, lines(*checked, *unsigned))
+            wrapped_count = (count + (1 << 63)) % (1 << 64) - (1 << 63)
+            check("series", n, lines(*checked, *unsigned, wrapped_count))
 
         # Each addition rounds back to 2^53. Combining the ones first changes the result.
         for n in (-1, 0, 1, 2, 19):
@@ -451,6 +462,10 @@ class Codegen(unittest.TestCase):
         check("quantify", 1, b"12\n71\nfalse\n", trap=b"index out of bounds")
         check("quantify", 0, trap=b"division by zero")
         check("quantify", -1, trap=b"invalid allocation size")
+        check("bounds", 0, trap=b"division by zero")
+        check("bounds", 1, trap=b"index out of bounds")
+        check("bounds", -1, b"true\n", trap=b"division by zero")
+        check("bounds", -2, b"true\nfalse\n", trap=b"division by zero")
         check("snapshot", 0, b"r\0" + lines(8, 0, 0xffffffff, 11))
         check("snapshot", 1, trap=b"precondition failed")
         check("snapshot", 2, b"r\0", trap=b"postcondition failed")

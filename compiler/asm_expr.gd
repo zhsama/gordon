@@ -168,6 +168,14 @@ fn asm_quantifier(n: i64, done: i64, hit: i64) {
     asm_write(item, 0);
     asm_eval(right[n]);
     asm_write(n, 0);
+    if identity_quantifier(n) {
+        if k == K_COUNT_IF {
+            asm_push(true);
+        } else {
+            asm_jump(done);
+        }
+        return;
+    }
     if acc != 0 {
         asm_eval(left[acc]);
         asm_write(acc, 0);
@@ -182,6 +190,14 @@ fn asm_quantifier(n: i64, done: i64, hit: i64) {
         }
     } else if k == K_COUNT_IF {
         asm_push(true);
+        if counts_entire_range(n) {
+            asm_read(n, 0);
+            asm_read(item, 1);
+            asm_unless('<', 1, 0, done);
+            asm_binary('-', I64);
+            asm_store(0, ASM_SP, 0);
+            return;
+        }
         if asm_can_reduce() {
             let access = byte_comparison(item);
             if access != 0 {

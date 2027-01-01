@@ -123,6 +123,20 @@ fn wm_quantifier(n: i64) {
     wm_eval(right[n]);
     wm_set(top);
     wm_assign(item);
+    if identity_quantifier(n) {
+        wm_const(bit(k == K_FORALL));
+        return;
+    }
+    if counts_entire_range(n) {
+        wm_get(top);
+        wm_read(item);
+        byte(0x7d);  // i64.sub
+        wm_const(0);
+        wm_read(item);
+        wm_get(top);
+        append("\x53\x1b");  // i64.lt_s, select
+        return;
+    }
     if acc != 0 {
         wm_eval(left[acc]);
     } else {

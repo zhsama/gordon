@@ -201,6 +201,9 @@ class Wasm(unittest.TestCase):
             fn main() {
                 let lo = parse_int(arg(1));
                 let hi = parse_int(arg(2));
+                assert(forall(i in lo..hi, true) && !exists(i in lo..hi, false));
+                assert(count_if(i in lo..hi, false) == 0);
+                println(count_if(i in lo..hi, true));
                 var total = lo;
                 for i in total..hi { total = total - (3 * i + 1); }
                 println(total + fold_left(j in lo..hi, x=hi, x + (2 * j + 1)));
@@ -216,7 +219,8 @@ class Wasm(unittest.TestCase):
             squares = (hi * (hi - 1) * (2 * hi - 1) - lower * (lower - 1) * (2 * lower - 1)) // 6
             cubes = (hi * (hi - 1) // 2) ** 2 - (lower * (lower - 1) // 2) ** 2
             second = (squares - cubes - MIN) % (1 << 64) + MIN
-            self.check(lo, hi, out=f"{want}\n{second}\n".encode())
+            count = (max(0, hi - lo) - MIN) % (1 << 64) + MIN
+            self.check(lo, hi, out=f"{count}\n{want}\n{second}\n".encode())
 
     def test_evaluation_order_and_wide_store_index(self):
         self.build("""
