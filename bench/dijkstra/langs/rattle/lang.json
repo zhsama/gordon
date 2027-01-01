@@ -1,0 +1,15 @@
+{
+  "id": "rattle",
+  "display_name": "Rattle",
+  "description": "Rattle 3237c1496 -O3 --whole-program, packed u64 binary min-heap",
+  "clock_mode": "absolute",
+  "theme": {
+    "title": [124, 58, 237],
+    "accent": [124, 58, 237],
+    "explored": [139, 92, 246],
+    "frontier": [59, 7, 100],
+    "route": [109, 40, 217],
+    "route_outline": [59, 7, 100],
+    "dot": [124, 58, 237]
+  }
+}

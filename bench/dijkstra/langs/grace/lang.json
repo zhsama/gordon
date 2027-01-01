@@ -1,0 +1,15 @@
+{
+  "id": "grace",
+  "display_name": "Grace",
+  "description": "Grace v0.5.2 (zero-LLVM native --release), packed i64 binary min-heap",
+  "clock_mode": "absolute",
+  "theme": {
+    "title": [21, 128, 61],
+    "accent": [22, 163, 74],
+    "explored": [34, 197, 94],
+    "frontier": [20, 83, 45],
+    "route": [21, 128, 61],
+    "route_outline": [20, 83, 45],
+    "dot": [22, 163, 74]
+  }
+}

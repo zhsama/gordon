@@ -1,0 +1,600 @@
+// London road-network Dijkstra solver in Blood 0.0.26
+// Packed u64 binary min-heap: (dist << 32) | node, dist[u] == 0 unvisited, dist[src] = 1
+// Modes:
+//   spawn <graph> <src> <dst> <cp_interval> <t_spawn_ns>
+//   bench <graph> <src> <dst> <warmups> <runs> <warm|alloc>
+//   dump  <graph> <src> <dst> <out_path>
+namespace dijkstra
+
+priv const GRAPH_MAGIC: u32 = 0x31465247u32
+priv const INIT_HEAP_CAP: u64 = 4096u64
+
+priv struct Graph {
+    n_nodes: u64,
+    n_edges: u64,
+    offsets: Vec<u32>,
+    targets: Vec<u32>,
+    weights: Vec<u32>,
+}
+
+@derive(Copy)
+priv struct SolveStats {
+    dist: u32,
+    settled: u64,
+    path_len: u64,
+    t0: i64,
+    t_search: i64,
+    t_done: i64,
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn mono_ns() -> i64 {
+    std.perf.now_ns().to_i64()
+}
+
+@inline
+@overflow(wrap)
+priv fn copy_u32_le(mut dst: [u32], src: [u8], count: u64) {
+    if count == 0u64 || count > dst.len || (count << 2u64) > src.len { return }
+    let i: u64 = 0u64
+    while i < count {
+        dst[i] = std.bytes.load_u32_le(src, i << 2u64)
+        i += 1u64
+    }
+}
+
+@overflow(wrap)
+priv fn load_graph(path: str) -> Graph needs { std.sys.Fs } fails { std.sys.IoError } {
+    let rm = std.sys.Fs.mmap_ro_os(std.path.OsPath.from_str(path))?
+    defer {
+        let _ = try { rm.close()? } catch { std.os.Errno { code: _ } => () }
+    }
+
+    let r: [u8] = rm.view_of()
+    assert r.len >= 16u64
+    let magic = std.bytes.load_u32_le(r, 0u64)
+    assert magic == GRAPH_MAGIC
+    let n_nodes = std.bytes.load_u32_le(r, 4u64).to_u64()
+    let n_edges = std.bytes.load_u32_le(r, 8u64).to_u64()
+
+    let off_start: u64 = 16u64
+    let tgt_start: u64 = off_start + ((n_nodes + 1u64) << 2u64)
+    let wgt_start: u64 = tgt_start + (n_edges << 2u64)
+    let total_bytes: u64 = wgt_start + (n_edges << 2u64)
+    assert r.len >= total_bytes
+
+    let offsets = Vec.filled<u32>(n_nodes + 1u64, 0u32)
+    let targets = Vec.filled<u32>(n_edges, 0u32)
+    let weights = Vec.filled<u32>(n_edges, 0u32)
+
+    copy_u32_le(mut offsets.slice_mut(0u64, n_nodes + 1u64), r[off_start..tgt_start], n_nodes + 1u64)
+    copy_u32_le(mut targets.slice_mut(0u64, n_edges), r[tgt_start..wgt_start], n_edges)
+    copy_u32_le(mut weights.slice_mut(0u64, n_edges), r[wgt_start..total_bytes], n_edges)
+
+    Graph { n_nodes, n_edges, offsets, targets, weights }
+}
+
+// Guarded bottom-tested countdown so LLVM lowers the zero-fill cleanly to memset.
+@inline
+@overflow(wrap)
+priv fn zero_u32_slice(mut dst: [u32], n: u64) {
+    if n == 0u64 || n > dst.len { return }
+    loop (i: u64 = n - 1u64) {
+        dst[i] = 0u32
+        if i == 0u64 { break }
+        continue(i - 1u64)
+    }
+}
+
+@cold
+@overflow(wrap)
+priv fn record_cp(settled: u64, t_origin: i64, mut cp_counts: Vec<u64>, mut cp_times: Vec<i64>) {
+    cp_counts.push(settled)
+    cp_times.push(mono_ns() - t_origin)
+}
+
+// Cold path when the binary heap exceeds its initial backing buffer (never hit on road graphs).
+@cold
+@overflow(wrap)
+priv fn grow_and_relax(
+    u: u64,
+    n: u64,
+    m: u64,
+    offsets: [u32],
+    targets: [u32],
+    weights: [u32],
+    mut dist_s: [u32],
+    mut prev_s: [u32],
+    mut heap: Vec<u64>,
+    hlen_in: u64,
+) -> u64 {
+    let e = offsets[u].to_u64()
+    let e_end = offsets[u + 1u64].to_u64()
+    let want = hlen_in + (e_end - e)
+    let new_cap = heap.len() * 2u64
+    if new_cap < want { new_cap = want }
+    if new_cap < 64u64 { new_cap = 64u64 }
+    let next = Vec.filled<u64>(new_cap, 0u64)
+    if hlen_in > 0u64 {
+        let src = heap.view_of()
+        let dst = next.slice_mut(0u64, hlen_in)
+        let _ = std.slice.copy_from<u64>(mut dst, src[0u64..hlen_in])
+    }
+    heap = move next
+
+    let hlen = hlen_in
+    let d = dist_s[u]
+    let hcap = heap.len()
+    let heap_s = heap.slice_mut(0u64, hcap)
+    if e_end <= m {
+        while e < e_end {
+            let v = targets[e].to_u64()
+            let nd = d + weights[e]
+            if v < n {
+                let cur = dist_s[v]
+                if cur == 0u32 || nd < cur {
+                    dist_s[v] = nd
+                    prev_s[v] = u.to_u32()
+                    let key = (nd.to_u64() << 32u64) | v
+                    if hlen < hcap {
+                        let pos = hlen
+                        hlen += 1u64
+                        while pos > 0u64 {
+                            let parent = (pos - 1u64) >> 1u64
+                            let pval = heap_s[parent]
+                            if pval <= key { break }
+                            heap_s[pos] = pval
+                            pos = parent
+                        }
+                        heap_s[pos] = key
+                    }
+                }
+            }
+            e += 1u64
+        }
+    }
+    hlen
+}
+
+@overflow(wrap)
+priv fn solve_dijkstra(
+    g: Graph,
+    src: u64,
+    dst: u64,
+    mut dist: Vec<u32>,
+    mut prev: Vec<u32>,
+    mut heap: Vec<u64>,
+    clear_dist: bool,
+    cp_interval: u64,
+    t_origin: i64,
+    mut cp_counts: Vec<u64>,
+    mut cp_times: Vec<i64>,
+) -> SolveStats {
+    cp_counts.clear()
+    cp_times.clear()
+
+    let n = g.n_nodes
+    let m = g.n_edges
+    let offsets = g.offsets.view_of()
+    let targets = g.targets.view_of()
+    let weights = g.weights.view_of()
+    let dist_s = dist.slice_mut(0u64, n)
+    let prev_s = prev.slice_mut(0u64, n)
+
+    assert offsets.len == n + 1u64 && targets.len == m && weights.len == m
+    assert dist_s.len == n && prev_s.len == n
+    assert heap.len() > 0u64 && src < n && dst < n
+
+    let t0 = mono_ns()
+    if clear_dist {
+        zero_u32_slice(mut dist_s, n)
+    }
+
+    dist_s[src] = 1u32
+    prev_s[src] = src.to_u32()
+    heap[0u64] = (1u64 << 32u64) | src
+    let hlen: u64 = 1u64
+
+    let settled: u64 = 0u64
+    let found_dist: u32 = 0u32
+    let next_cp: u64 = cp_interval
+
+    let t_search = mono_ns()
+
+    while hlen > 0u64 {
+        let pending_u: u64 = n
+        {
+            let hcap = heap.len()
+            let heap_s = heap.slice_mut(0u64, hcap)
+
+            while hlen > 0u64 {
+                let top = heap_s[0u64]
+                hlen -= 1u64
+                if hlen > 0u64 && hlen < hcap {
+                    let last = heap_s[hlen]
+                    let idx: u64 = 0u64
+                    let half: u64 = hlen >> 1u64
+                    while idx < half {
+                        let left = (idx << 1u64) + 1u64
+                        let right = left + 1u64
+                        let lv = heap_s[left]
+                        let child = left
+                        let cval = lv
+                        if right < hlen {
+                            let rv = heap_s[right]
+                            if rv < lv {
+                                child = right
+                                cval = rv
+                            }
+                        }
+                        if last <= cval {
+                            break
+                        }
+                        heap_s[idx] = cval
+                        idx = child
+                    }
+                    heap_s[idx] = last
+                }
+
+                let d = (top >> 32u64).to_u32()
+                let u = top & 0xffff_ffffu64
+                if u >= n || d != dist_s[u] {
+                    continue
+                }
+
+                settled += 1u64
+                if settled == next_cp {
+                    record_cp(settled, t_origin, mut cp_counts, mut cp_times)
+                    next_cp += cp_interval
+                }
+
+                if u == dst {
+                    found_dist = d - 1u32
+                    break
+                }
+
+                let e = offsets[u].to_u64()
+                let e_end = offsets[u + 1u64].to_u64()
+                if e <= e_end && e_end <= m {
+                    if hlen + (e_end - e) > hcap {
+                        pending_u = u
+                        break
+                    }
+                    while e < e_end {
+                        let v = targets[e].to_u64()
+                        let nd = d + weights[e]
+                        if v < n {
+                            let cur = dist_s[v]
+                            if cur == 0u32 || nd < cur {
+                                dist_s[v] = nd
+                                prev_s[v] = u.to_u32()
+                                let key = (nd.to_u64() << 32u64) | v
+                                if hlen < hcap {
+                                    let pos = hlen
+                                    hlen += 1u64
+                                    while pos > 0u64 {
+                                        let parent = (pos - 1u64) >> 1u64
+                                        let pval = heap_s[parent]
+                                        if pval <= key {
+                                            break
+                                        }
+                                        heap_s[pos] = pval
+                                        pos = parent
+                                    }
+                                    heap_s[pos] = key
+                                }
+                            }
+                        }
+                        e += 1u64
+                    }
+                }
+            }
+        }
+        if pending_u < n {
+            hlen = grow_and_relax(pending_u, n, m, offsets, targets, weights, mut dist_s, mut prev_s, mut heap, hlen)
+        } else {
+            break
+        }
+    }
+
+    let path_len: u64 = 0u64
+    if dist_s[dst] != 0u32 {
+        let cur = dst
+        path_len = 1u64
+        while cur != src {
+            cur = prev_s[cur].to_u64()
+            path_len += 1u64
+        }
+    }
+
+    let t_done = mono_ns()
+    SolveStats { dist: found_dist, settled, path_len, t0, t_search, t_done }
+}
+
+@overflow(wrap)
+priv fn dump_trace(g: Graph, src: u64, dst: u64, out_path: str) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let n = g.n_nodes
+    let m = g.n_edges
+    let offsets = g.offsets.view_of()
+    let targets = g.targets.view_of()
+    let weights = g.weights.view_of()
+
+    let dist = Vec.filled<u32>(n, 0u32)
+    let prev = Vec.filled<u32>(n, 0u32)
+    let hcap = m + 16u64
+    let heap = Vec.filled<u64>(hcap, 0u64)
+    let settled_p = Vec.with_capacity<u32>(n)
+    let settled_u = Vec.with_capacity<u32>(n)
+
+    let found_dist: u32 = 0u32
+    {
+        let dist_s = dist.slice_mut(0u64, n)
+        let prev_s = prev.slice_mut(0u64, n)
+        let heap_s = heap.slice_mut(0u64, hcap)
+
+        dist_s[src] = 1u32
+        prev_s[src] = src.to_u32()
+        heap_s[0u64] = (1u64 << 32u64) | src
+        let hlen: u64 = 1u64
+
+        while hlen > 0u64 {
+            let top = heap_s[0u64]
+            hlen -= 1u64
+            if hlen > 0u64 && hlen < hcap {
+                let last = heap_s[hlen]
+                let idx: u64 = 0u64
+                let half: u64 = hlen >> 1u64
+                while idx < half {
+                    let left = (idx << 1u64) + 1u64
+                    let right = left + 1u64
+                    let lv = heap_s[left]
+                    let child = left
+                    let cval = lv
+                    if right < hlen {
+                        let rv = heap_s[right]
+                        if rv < lv {
+                            child = right
+                            cval = rv
+                        }
+                    }
+                    if last <= cval {
+                        break
+                    }
+                    heap_s[idx] = cval
+                    idx = child
+                }
+                heap_s[idx] = last
+            }
+
+            let d = (top >> 32u64).to_u32()
+            let u = top & 0xffff_ffffu64
+            if u >= n || d != dist_s[u] {
+                continue
+            }
+
+            settled_p.push(prev_s[u])
+            settled_u.push(u.to_u32())
+
+            if u == dst {
+                found_dist = d - 1u32
+                break
+            }
+
+            let e = offsets[u].to_u64()
+            let e_end = offsets[u + 1u64].to_u64()
+            if e_end <= m {
+                while e < e_end {
+                    let v = targets[e].to_u64()
+                    let nd = d + weights[e]
+                    if v < n {
+                        let cur = dist_s[v]
+                        if cur == 0u32 || nd < cur {
+                            dist_s[v] = nd
+                            prev_s[v] = u.to_u32()
+                            let key = (nd.to_u64() << 32u64) | v
+                            if hlen < hcap {
+                                let pos = hlen
+                                hlen += 1u64
+                                while pos > 0u64 {
+                                    let parent = (pos - 1u64) >> 1u64
+                                    let pval = heap_s[parent]
+                                    if pval <= key {
+                                        break
+                                    }
+                                    heap_s[pos] = pval
+                                    pos = parent
+                                }
+                                heap_s[pos] = key
+                            }
+                        }
+                    }
+                    e += 1u64
+                }
+            }
+        }
+    }
+
+    let path = Vec.new<u32>()
+    if dist[dst] != 0u32 {
+        let cur = dst
+        while true {
+            path.push(cur.to_u32())
+            if cur == src {
+                break
+            }
+            cur = prev[cur].to_u64()
+        }
+        path.reverse()
+    }
+
+    let settled = settled_u.len()
+    let plen = path.len()
+    let out = std.bytes.Bytes.with_capacity((3u64 + settled * 2u64 + plen) * 4u64)
+    out.push_u32_le(found_dist)
+    out.push_u32_le(settled.to_u32())
+    out.push_u32_le(plen.to_u32())
+    for i in 0u64..settled {
+        out.push_u32_le(settled_p[i])
+        out.push_u32_le(settled_u[i])
+    }
+    for i in 0u64..plen {
+        out.push_u32_le(path[i])
+    }
+
+    std.sys.Fs.write_atomic(out_path, out.view_of())?
+    std.sys.Stdio.write_out("DUMPED dist=${found_dist} settled=${settled} path_len=${plen}\n")?
+}
+
+@overflow(wrap)
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let t_main = mono_ns()
+
+    let mode = std.sys.Env.arg(0u64) ?? ""
+    let graph_path = std.sys.Env.arg(1u64) ?? ""
+    let src = std.num.parse_u64(std.sys.Env.arg(2u64) ?? "0") ?? 0u64
+    let dst = std.num.parse_u64(std.sys.Env.arg(3u64) ?? "0") ?? 0u64
+
+    let g = load_graph(graph_path)?
+    let t_loaded = mono_ns()
+
+    if mode == "dump" {
+        let out_path = std.sys.Env.arg(4u64) ?? ""
+        dump_trace(g, src, dst, out_path)?
+        return
+    }
+
+    let cp_counts = Vec.with_capacity<u64>(4096u64)
+    let cp_times = Vec.with_capacity<i64>(4096u64)
+
+    if mode == "spawn" {
+        let cp_interval = std.num.parse_u64(std.sys.Env.arg(4u64) ?? "0") ?? 0u64
+        let t_spawn = std.num.parse_i64(std.sys.Env.arg(5u64) ?? "0") ?? 0i64
+
+        let dist = Vec.filled<u32>(g.n_nodes, 0u32)
+        let prev = Vec.filled<u32>(g.n_nodes, 0u32)
+        let heap = Vec.filled<u64>(INIT_HEAP_CAP, 0u64)
+
+        let st = solve_dijkstra(
+            g, src, dst, mut dist, mut prev, mut heap, false, cp_interval, t_spawn, mut cp_counts, mut cp_times,
+        )
+
+        let out = std.bytes.Bytes.with_capacity(256u64 + cp_counts.len() * 32u64)
+        out.push_bytes("RESULT dist=")
+        out.push_u64(st.dist.to_u64())
+        out.push_bytes(" settled=")
+        out.push_u64(st.settled)
+        out.push_bytes(" path_len=")
+        out.push_u64(st.path_len)
+        out.push_bytes(" startup_ns=")
+        out.push_i64(t_main - t_spawn)
+        out.push_bytes(" load_ns=")
+        out.push_i64(t_loaded - t_main)
+        out.push_bytes(" setup_ns=")
+        out.push_i64(st.t_search - t_loaded)
+        out.push_bytes(" search_start_ns=")
+        out.push_i64(st.t_search - t_spawn)
+        out.push_bytes(" search_ns=")
+        out.push_i64(st.t_done - st.t_search)
+        out.push_bytes(" found_ns=")
+        out.push_i64(st.t_done - t_spawn)
+        out.push_byte(10u8)
+
+        let n_cp = cp_counts.len()
+        for i in 0u64..n_cp {
+            out.push_bytes("CP ")
+            out.push_u64(cp_counts[i])
+            out.push_byte(32u8)
+            out.push_i64(cp_times[i])
+            out.push_byte(10u8)
+        }
+        std.sys.Stdio.write_out(out.view_of())?
+        return
+    }
+
+    if mode == "bench" {
+        let warmups = std.num.parse_u64(std.sys.Env.arg(4u64) ?? "0") ?? 0u64
+        let runs = std.num.parse_u64(std.sys.Env.arg(5u64) ?? "1") ?? 1u64
+        let submode = std.sys.Env.arg(6u64) ?? ""
+
+        let out = std.bytes.Bytes.with_capacity(runs * 128u64)
+
+        if submode == "warm" {
+            let dist = Vec.filled<u32>(g.n_nodes, 0u32)
+            let prev = Vec.filled<u32>(g.n_nodes, 0u32)
+            let heap = Vec.filled<u64>(INIT_HEAP_CAP, 0u64)
+
+            for _ in 0u64..warmups {
+                let _ = solve_dijkstra(
+                    g, src, dst, mut dist, mut prev, mut heap, true, 0u64, 0i64, mut cp_counts, mut cp_times,
+                )
+            }
+            for r in 0u64..runs {
+                let st = solve_dijkstra(
+                    g, src, dst, mut dist, mut prev, mut heap, true, 0u64, 0i64, mut cp_counts, mut cp_times,
+                )
+                out.push_bytes("RUN ")
+                out.push_u64(r)
+                out.push_bytes(" dist=")
+                out.push_u64(st.dist.to_u64())
+                out.push_bytes(" settled=")
+                out.push_u64(st.settled)
+                out.push_bytes(" path_len=")
+                out.push_u64(st.path_len)
+                out.push_bytes(" setup_ns=")
+                out.push_i64(st.t_search - st.t0)
+                out.push_bytes(" search_ns=")
+                out.push_i64(st.t_done - st.t_search)
+                out.push_bytes(" total_ns=")
+                out.push_i64(st.t_done - st.t0)
+                out.push_byte(10u8)
+            }
+            std.sys.Stdio.write_out(out.view_of())?
+            return
+        }
+
+        if submode == "alloc" {
+            for _ in 0u64..warmups {
+                let dist = Vec.filled<u32>(g.n_nodes, 0u32)
+                let prev = Vec.filled<u32>(g.n_nodes, 0u32)
+                let heap = Vec.filled<u64>(INIT_HEAP_CAP, 0u64)
+                let _ = solve_dijkstra(
+                    g, src, dst, mut dist, mut prev, mut heap, false, 0u64, 0i64, mut cp_counts, mut cp_times,
+                )
+            }
+            for r in 0u64..runs {
+                let t0 = mono_ns()
+                let st = {
+                    let dist = Vec.filled<u32>(g.n_nodes, 0u32)
+                    let prev = Vec.filled<u32>(g.n_nodes, 0u32)
+                    let heap = Vec.filled<u64>(INIT_HEAP_CAP, 0u64)
+                    solve_dijkstra(
+                        g, src, dst, mut dist, mut prev, mut heap, false, 0u64, 0i64, mut cp_counts, mut cp_times,
+                    )
+                }
+                let t_end = mono_ns()
+                out.push_bytes("RUN ")
+                out.push_u64(r)
+                out.push_bytes(" dist=")
+                out.push_u64(st.dist.to_u64())
+                out.push_bytes(" settled=")
+                out.push_u64(st.settled)
+                out.push_bytes(" path_len=")
+                out.push_u64(st.path_len)
+                out.push_bytes(" setup_ns=")
+                out.push_i64(st.t_search - t0)
+                out.push_bytes(" search_ns=")
+                out.push_i64(t_end - st.t_search)
+                out.push_bytes(" total_ns=")
+                out.push_i64(t_end - t0)
+                out.push_byte(10u8)
+            }
+            std.sys.Stdio.write_out(out.view_of())?
+            return
+        }
+
+        assert false
+    }
+
+    assert false
+}

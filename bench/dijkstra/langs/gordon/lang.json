@@ -1,0 +1,15 @@
+{
+  "id": "gordon",
+  "display_name": "Gordon",
+  "description": "Gordon 0.1 native x86-64 (zero-LLVM, zero-libc static ELF), packed i64 binary min-heap",
+  "clock_mode": "absolute",
+  "theme": {
+    "title": [13, 148, 136],
+    "accent": [13, 148, 136],
+    "explored": [16, 152, 138],
+    "frontier": [5, 76, 68],
+    "route": [11, 138, 126],
+    "route_outline": [5, 86, 78],
+    "dot": [13, 148, 136]
+  }
+}

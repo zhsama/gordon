@@ -1,0 +1,15 @@
+{
+  "id": "c",
+  "display_name": "C (Clang)",
+  "description": "Clang 19 -O3 -march=x86-64-v3, packed u64 binary min-heap",
+  "clock_mode": "absolute",
+  "theme": {
+    "title": [29, 78, 216],
+    "accent": [37, 99, 235],
+    "explored": [59, 130, 246],
+    "frontier": [23, 37, 84],
+    "route": [29, 78, 216],
+    "route_outline": [23, 37, 84],
+    "dot": [37, 99, 235]
+  }
+}

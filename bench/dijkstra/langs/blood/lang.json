@@ -1,0 +1,15 @@
+{
+  "id": "blood",
+  "display_name": "Blood",
+  "description": "Blood 0.0.26 --release --opt 3, packed u64 binary min-heap",
+  "clock_mode": "absolute",
+  "theme": {
+    "title": [185, 18, 70],
+    "accent": [191, 19, 84],
+    "explored": [219, 39, 119],
+    "frontier": [112, 12, 46],
+    "route": [198, 16, 82],
+    "route_outline": [122, 10, 48],
+    "dot": [198, 16, 82]
+  }
+}
