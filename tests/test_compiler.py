@@ -742,6 +742,7 @@ class Native(unittest.TestCase):
             ("struct S { x:i64 } fn a(){ let s=S(1); s.x=1; }", "assignment"),
             ("const X:i64=Y; const Y:i64=X;", "cyclic constant"),
             ("fn a() ensures result; {}", "no result"),
+            ("fn unused[T](x:T) { result(x); }", "unknown function: result"),
             ("fn a(x:vec,y:vec) modifies x,y,x; {}", "duplicate modifies parameter"),
             ("fn a(x:buf,y:i64) modifies x,y; {}", "modifies requires"),
             ("fn a(x:buf,y:buf) modifies x; modifies y; {}", "duplicate modifies clause"),

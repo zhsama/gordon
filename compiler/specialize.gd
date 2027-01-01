@@ -70,7 +70,7 @@ fn check_template(t: i64) {
         if tag[n] == E_CALL && val[n] != K_IF {
             if val[n] >= USER_NAME {
                 check_template_call(n, left[t]);
-            } else if val[n] < RESULT_ID {
+            } else {
                 check_builtin(n, 0, false);
             }
         }
