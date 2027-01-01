@@ -118,3 +118,40 @@ fn test_vec_radix_sort_local_inversions_and_sparse_ranges() {
     }
     _check_vec_radix_sort(values);
 }
+
+fn test_vec_radix_sort_wide_and_skewed() {
+    let v = vec(65539);
+    var x = 19;
+    for i in 0..len(v) {
+        x = x * 6364136223846793005 + 1442695040888963407;
+        v[i] = x;
+    }
+    v[0] = I64_MAX;
+    v[1] = I64_MIN;
+    _check_vec_radix_sort(v);
+    for i in 0..len(v) {
+        v[i] = v[i] & 0xffffff;
+    }
+    _check_vec_radix_sort(v);
+    // A single outlier leaves almost the entire input in one bucket.
+    v[0] = I64_MAX;
+    v[len(v) - 1] = 0;
+    _check_vec_radix_sort(v);
+}
+
+fn test_vec_radix_sort_shared_high_bits_and_late_outlier() {
+    let v = vec(65543);
+    for i in 0..len(v) {
+        v[i] = -1;
+    }
+    vec_radix_sort(v);
+    assert(v[0] == -1 && v[len(v) - 1] == -1);
+    for i in 0..len(v) {
+        v[i] = ((i * 1103515245 + 12345) & 0x7fffffff) - 2147483648;
+    }
+    _check_vec_radix_sort(v);
+    // The outlier invalidates the shared prefix in the final partial block.
+    v[0] = -1;
+    v[len(v) - 1] = I64_MIN;
+    _check_vec_radix_sort(v);
+}

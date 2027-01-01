@@ -61,6 +61,9 @@ __part_\name:
 .include "flags.s"
 .global rt_parallel
 .include "parallel.s"
+.global rt_radix_sort, rt_int_heap_push, rt_int_heap_pop
+.include "sort.s"
+.include "heap.s"
 
 part rt_monotonic_ns
 rt_monotonic_ns:
