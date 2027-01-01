@@ -152,6 +152,43 @@ class LocalValues(unittest.TestCase):
         self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
                          b"id3onerow1\nid4fourrow1\n")
 
+    def test_branches_and_patterns_preserve_the_reference_lifetime(self):
+        binary, _ = self.build("""
+            enum Item { Some(str), None }
+            fn run(input:Item) -> str {
+                let seed = Some(concat("seed", str_int(1)));
+                var first = "";
+                var second = "";
+                for i in 0..4096 {
+                    let scratch = vec32(1024+i%2);
+                    scratch[0] = i;
+                    match input {
+                        Some(s) => { first = s; }
+                        None => { first = "none"; }
+                    }
+                    let selected = if scratch[0]%2 == 0 { input } else { seed };
+                    second = match selected { Some(t)=>{t}, None=>{first} };
+                }
+                var kept = "";
+                for j in 0..3 {
+                    let fresh = Some(concat("item", str_int(j)));
+                    if j == 1 {
+                        let choice = if len(first)>0 { fresh } else { input };
+                        kept = match choice { Some(v)=>{v}, None=>{second} };
+                    }
+                }
+                return concat(concat(first, second), kept);
+            }
+            fn main() {
+                let a = run(Some("one"));
+                let b = run(None());
+                println(a);
+                println(b);
+            }
+        """)
+        self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
+                         b"oneseed1item1\nnoneseed1item1\n")
+
     def test_loop_results_and_pattern_payloads_survive_later_allocations(self):
         self.check_both("""
             enum Item { Some(str), None }

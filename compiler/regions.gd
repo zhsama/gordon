@@ -276,16 +276,42 @@ fn reference_owner(f: i64, n: i64, loop: i64) -> i64 {
     }
     if tag[base] == E_NAME {
         let d = binding[base];
-        if tag[d] == S_LET || tag[d] == S_VAR {
+        if tag[d] == S_LET || tag[d] == S_VAR || tag[d] == D_PARAM {
             return region_of[d];
         }
-        if tag[d] == D_GLOBAL || tag[d] == D_CONST || (
-            tag[d] == D_PARAM && binding[d] < region_of[f]
-        ) {
+        if tag[d] == D_GLOBAL || tag[d] == D_CONST {
             return f;
         }
+    } else if tag[base] == E_MATCH || (tag[base] == E_CALL && val[base] == K_IF) {
+        return region_of[base];
     }
     return loop;
+}
+
+fn set_parameter_owners(first: i64, owner: i64) {
+    var p = first;
+    while p != 0 {
+        if ty[p] >= STR {
+            region_of[p] = owner;
+        }
+        p = link[p];
+    }
+}
+
+// Both alternatives come from enclosing scopes. The result must use the
+// shorter lifetime even if that branch does not run on every iteration.
+fn branch_owner(f: i64, loop: i64, a: i64, b: i64) -> i64 {
+    if a == b || b == f {
+        return a;
+    }
+    if a == f {
+        return b;
+    }
+    var cursor = loop;
+    while cursor != a && cursor != b {
+        cursor = region_of[cursor];
+    }
+    return cursor;
 }
 
 fn retain_assignment(f: i64, n: i64, loop: i64) {
@@ -349,7 +375,24 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
                 slot[n] = 0;
                 effects = effects | body;
             }
+        } else if k == S_MATCH || k == E_MATCH {
+            effects = effects | scope_effects(f, a, loop);
+            let owner = reference_owner(f, a, loop);
+            var result = f;
+            var arm = right[n];
+            while arm != 0 {
+                set_parameter_owners(left[arm], owner);
+                let body = right[arm];
+                effects = effects | scope_effects(f, body, loop);
+                if k == E_MATCH && ty[n] >= STR {
+                    result = branch_owner(f, loop, result, reference_owner(f, body, loop));
+                }
+                arm = link[arm];
+            }
+            region_of[n] = result;
         } else if k > E_NAME {
+            // Resolve child expressions before their enclosing alias or assignment.
+            effects = effects | scope_effects(f, a, loop) | scope_effects(f, right[n], loop);
             if k == S_VAR && ty[n] >= STR {
                 // Lexical arena checking is complete. Record the owning loop.
                 region_of[n] = loop;
@@ -365,6 +408,11 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
                     retain_through(loop, 0);
                     effects = effects | tail_effect(f, a);
                 }
+            } else if k == E_CALL && val[n] == K_IF && ty[n] >= STR {
+                let yes = link[a];
+                let yes_owner = reference_owner(f, yes, loop);
+                let no_owner = reference_owner(f, link[yes], loop);
+                region_of[n] = branch_owner(f, loop, yes_owner, no_owner);
             } else if k == E_CALL {
                 if loop != 0 && tag[binding[n]] == D_FN && function_publishes(binding[n]) {
                     retain_through(loop, 0);
@@ -376,7 +424,6 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
             if k == S_IF {
                 effects = effects | scope_effects(f, extra[n], loop);
             }
-            effects = effects | scope_effects(f, a, loop) | scope_effects(f, right[n], loop);
         }
         n = link[n];
     }
@@ -397,9 +444,7 @@ fn plan_scopes(f: i64, effect: i64) -> i64 {
         return 0;
     }
     ensure_regions();
-    // Pattern bindings also use D_PARAM. Only the leading local IDs belong
-    // to the caller, so record the exclusive end of the formal parameters.
-    region_of[f] = binding[left[f]] + list_size(left[f]);
+    set_parameter_owners(left[f], f);
     var first = right[f];
     let stream = extra[left[f]];
     if stream != 0 {
