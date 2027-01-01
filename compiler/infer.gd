@@ -40,11 +40,8 @@ fn template_declaration(n: i64, t: i64) -> i64 {
     if tag[decl] == D_ENUM {
         let base = base_name(val[n]);
         let variant = if base == 0 { val[n] } else { base };
-        decl = left[decl];
-        while decl != 0 && val[decl] != variant {
-            decl = link[decl];
-        }
-        if decl == 0 {
+        decl = template_items[variant];
+        if tag[decl] != D_VARIANT {
             named_error(n, "expected a variant constructor of ", val[n]);
         }
     }

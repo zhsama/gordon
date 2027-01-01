@@ -1,6 +1,7 @@
 // Templates are contiguous runs of unbound syntax nodes. Each requested
 // instance gets its own run before its signature and body are checked.
 var instance_depth: i64 = 0;
+var template_items: vec32 = vec32(0);
 
 fn index_templates() {
     items = vec32(next_name);
@@ -31,6 +32,9 @@ fn index_templates() {
         }
         t = link[t];
     }
+    // Inference still needs the original variant declarations after the
+    // checker replaces items with its concrete namespace.
+    template_items = items;
 }
 
 fn check_template_call(n: i64, params: i64) {

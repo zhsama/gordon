@@ -432,6 +432,23 @@ class Generics(unittest.TestCase):
         self.invoke(COMPILER, self.source, "-o", self.binary)
         self.assertEqual(self.invoke(self.binary), "last\nlast\n")
 
+    def test_inferred_variant_uses_its_own_payload_after_explicit_specialization(self):
+        variants = ",".join(f"V{i}(T)" for i in range(256))
+        self.source.write_text(f"""
+            use data::Last as End;
+            enum Many[T] {{ {variants}, data::Last(bool,T) }}
+            fn wrap[T](x:T)->Many[T] {{ return End[T](true,x); }}
+            fn main() {{
+                let a = wrap[str]("hello");
+                let b = End(false,42);
+                let End(flag,n) = b else {{ panic("unexpected variant"); }};
+                assert(!flag && a == End(true,"hello"));
+                println(n);
+            }}
+        """)
+        self.invoke(COMPILER, self.source, "-o", self.binary)
+        self.assertEqual(self.invoke(self.binary), "42\n")
+
     def test_type_identity_arity_scopes_and_unbounded_specialization_diagnostics(self):
         for source, message in (
             ("fn f[T,T](){}", "duplicate type parameter"),
@@ -441,6 +458,8 @@ class Generics(unittest.TestCase):
             ("fn unused[T](){id[T]();} fn id[A](x:A){}", "wrong number of arguments to id[T]"),
             ("struct Q[T]{x:T} fn unused[T](){Q[T]();}", "wrong number of arguments to Q[T]"),
             ("enum M[T]{Some(T),None} fn unused[T](){None[T](1);}", "wrong number of arguments to None[T]"),
+            ("enum M[T]{Some(T)} fn main(){M(1);}", "expected a variant constructor of M"),
+            ("enum M[T]{Some(T)} fn unused[T](){M[T](1);}", "expected a variant constructor of M[T]"),
             ("fn unused[T](){plain();} fn plain(x:i64){}", "wrong number of arguments to plain"),
             ("fn f[](){}", "nonempty type argument"),
             ("fn f[T](a:Missing)->T{return a;}", "unknown type"),
