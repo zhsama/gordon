@@ -1,0 +1,34 @@
+name: Gordon Dijkstra
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  performance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: candidate
+          persist-credentials: false
+      - name: Check out PR base or previous main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || (github.event.created && github.sha) || github.event.before }}
+          path: baseline
+          persist-credentials: false
+      - name: Test regression checks
+        run: python3 -B -m unittest discover -s candidate/bench/dijkstra
+      - name: Bootstrap both compilers
+        run: |
+          python3 -B baseline/build.py
+          python3 -B candidate/build.py
+      - name: Verify routes and compare performance
+        run: python3 -B candidate/bench/dijkstra/check_performance.py --baseline baseline

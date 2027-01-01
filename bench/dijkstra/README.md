@@ -39,6 +39,47 @@ python3 bench/dijkstra/render_video.py --left rattle --right gordon
 python3 bench/dijkstra/render_video.py --left grace  --right ichor
 ```
 
+## Gordon performance check
+
+[Gordon Dijkstra](../../.github/workflows/dijkstra.yml) compares each PR merge with
+its base commit and each push to `main` with the previous tip. When `main` is
+created, both builds use its initial tip. The job uses the
+[frozen London inputs](data/README.md) offline. It leaves the formal results and
+the data used by the video renderer untouched.
+
+Run the same check on Linux x86-64 with Python 3.12, GCC, binutils and `taskset`.
+Each tree must contain the Gordon solver. From the candidate checkout, use a
+base revision such as `origin/main` on a feature branch.
+
+```bash
+base=$(mktemp -d)
+git archive origin/main | tar -x -C "$base"
+python3 -B "$base/build.py"
+python3 -B build.py
+python3 -B bench/dijkstra/check_performance.py --baseline "$base"
+```
+
+Each compiler builds its own version of the solver on the same CPU (select with
+`--cpu`). The check validates distances, settled counts and path lengths for all
+three routes and compares each path and exploration trace byte for byte with
+the C implementation. Build failures, incorrect results and missing samples
+fail the check. Identical solver executables still get a build-time comparison
+and one correctness pass through every mode.
+
+| Metric | Graphs | Warmups + samples per batch | Allowed increase |
+| --- | --- | --- | --- |
+| Clean `gordon build` of the solver | — | 1 + 5 | 20% |
+| `spawn` time to solution, separately for `cp=0` and `cp=128` | Contracted | 1 + 5 | 15% |
+| `warm` and `alloc` total time per query | Both | 3 + 7 | 10% |
+| `alloc` minor page faults per process, including graph load and warmups | Both | Same `alloc` batch | 10% |
+
+For each route and mode, five pairs of batches alternate which version runs
+first. The check takes the median of the five candidate/base ratios, using each
+batch's median time or its process fault count. It repeats an over-limit case
+with the initial order reversed and fails only if the same metric exceeds the
+limit twice. Minor faults track page allocation pressure and do not measure
+peak resident memory directly.
+
 ## Benchmark Methodology & Modes
 
 - **Dataset**: Real Central London drivable OpenStreetMap road network (`51.430..-0.260` to `51.595..0.020`), largest connected component:

@@ -214,7 +214,14 @@ def build_language(lang_id: str, meta: dict, tools: dict[str, Path | None], buil
     return out_bin, info
 
 
-def verify_dump_parity(binaries: dict[str, Path], routes: list[dict], csr_path: Path, data_dir: Path, build_dir: Path) -> None:
+def check_result(result: dict, route: dict) -> None:
+    for field, key in (("dist", "dist_dm"), ("settled", "settled"), ("path_len", "path_len")):
+        if int(result[field]) != route[key]:
+            raise ValueError(f"{route['src']} -> {route['dst']} {field}: {result[field]} != {route[key]}")
+
+
+def verify_dump_parity(binaries: dict[str, Path], routes: list[dict], csr_path: Path,
+                       data_dir: Path, build_dir: Path, *, require_exact: bool = False) -> None:
     print("\n=== Verifying shortest-path & trace parity across all languages ===")
     for r_idx, r in enumerate(routes, 1):
         canonical_bytes = None
@@ -223,18 +230,20 @@ def verify_dump_parity(binaries: dict[str, Path], routes: list[dict], csr_path: 
             p = subprocess.run([str(exe), "dump", str(csr_path), str(r["src"]), str(r["dst"]), str(out_t)], capture_output=True, text=True, check=True)
             raw = out_t.read_bytes()
             d, s, pl = struct.unpack_from("<3I", raw, 0)
-            assert d == r["dist_dm"], f"{lid} r{r_idx} dist mismatch: {d} != {r['dist_dm']}"
-            assert s == r["settled"], f"{lid} r{r_idx} settled mismatch: {s} != {r['settled']}"
-            assert pl == r["path_len"], f"{lid} r{r_idx} path_len mismatch: {pl} != {r['path_len']}"
+            check_result({"dist": d, "settled": s, "path_len": pl}, r)
             expected_size = (3 + s * 2 + pl) * 4
-            assert len(raw) == expected_size, f"{lid} r{r_idx} trace size {len(raw)} != {expected_size}"
+            if len(raw) != expected_size:
+                raise ValueError(f"{lid} r{r_idx} trace size {len(raw)} != {expected_size}")
             path_start = 12 + s * 8
             p_src, p_dst = struct.unpack_from("<I", raw, path_start)[0], struct.unpack_from("<I", raw, len(raw) - 4)[0]
-            assert p_src == r["src"] and p_dst == r["dst"], f"{lid} r{r_idx} path endpoints {p_src}..{p_dst}"
+            if p_src != r["src"] or p_dst != r["dst"]:
+                raise ValueError(f"{lid} r{r_idx} path endpoints {p_src}..{p_dst}")
             if canonical_bytes is None:
                 canonical_bytes = raw
                 (data_dir / f"canonical_trace_r{r_idx}.bin").write_bytes(raw)
             same = (raw == canonical_bytes)
+            if require_exact and not same:
+                raise ValueError(f"{lid} r{r_idx} trace or path differs from reference")
             print(f"  r{r_idx} {lid:8s}: dist={d} dm ({d/10000:.2f} km) settled={s} path={pl} exact_trace_match={same}")
 
 
@@ -284,7 +293,9 @@ def bench_spawn_interleaved(launcher: Path, cpu: str, routes: list[dict], csr_pa
             order = names[it % len(names):] + names[:it % len(names)]
             for lid in order:
                 s = run_spawn_once(launcher, cpu, binaries[lid], csr_path, r["src"], r["dst"], cp_interval, lang_metas[lid].get("clock_mode", "absolute"))
-                assert s["dist"] == r["dist_dm"], f"{lid} dist mismatch"
+                check_result(s, r)
+                if s["found_ns"] <= 0:
+                    raise ValueError(f"{lid} invalid spawn time")
                 if it >= 0:
                     per_lang[lid].append(s)
         row = {"route": r, "tools": {}}
@@ -337,7 +348,9 @@ def bench_inproc(launcher: Path, cpu: str, routes: list[dict], csr_path: Path,
             for line in p.stdout.strip().splitlines():
                 if line.startswith("RUN "):
                     kv = dict(tok.split("=") for tok in line.split()[2:])
-                    assert int(kv["dist"]) == r["dist_dm"]
+                    check_result(kv, r)
+                    if int(kv["total_ns"]) <= 0:
+                        raise ValueError(f"{lid} invalid {submode} time")
                     setups.append(int(kv["setup_ns"]) / 1e6)
                     searches.append(int(kv["search_ns"]) / 1e6)
                     totals.append(int(kv["total_ns"]) / 1e6)
@@ -345,6 +358,8 @@ def bench_inproc(launcher: Path, cpu: str, routes: list[dict], csr_path: Path,
                     kv = dict(tok.split("=") for tok in line.split()[1:])
                     maxrss_kib = int(kv["maxrss_kib"])
                     minflt = int(kv["minflt"])
+            if len(totals) != runs:
+                raise ValueError(f"{lid} expected {runs} {submode} samples, got {len(totals)}")
             row["tools"][lid] = {
                 "median_setup_ms": statistics.median(setups),
                 "median_search_ms": statistics.median(searches),

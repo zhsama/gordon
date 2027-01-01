@@ -1,0 +1,60 @@
+{
+  "n_nodes": 261086,
+  "n_edges": 480453,
+  "routes": [
+    {
+      "start_name": "Priory Road",
+      "end_name": "Trafalgar Square",
+      "src": 5683,
+      "dst": 112354,
+      "src_latlon": [
+        51.5441254,
+        -0.1889438
+      ],
+      "dst_latlon": [
+        51.5075334,
+        -0.1280206
+      ],
+      "dist_dm": 70231,
+      "dist_km": 7.02,
+      "settled": 63807,
+      "path_len": 532
+    },
+    {
+      "start_name": "Studholme Street",
+      "end_name": "St Paul's",
+      "src": 38187,
+      "dst": 95178,
+      "src_latlon": [
+        51.4778292,
+        -0.0603785
+      ],
+      "dst_latlon": [
+        51.5136556,
+        -0.1002281
+      ],
+      "dist_dm": 58979,
+      "dist_km": 5.9,
+      "settled": 52104,
+      "path_len": 445
+    },
+    {
+      "start_name": "Richmond Road",
+      "end_name": "Westminster Bridge",
+      "src": 166548,
+      "dst": 175822,
+      "src_latlon": [
+        51.5435834,
+        -0.0592018
+      ],
+      "dst_latlon": [
+        51.5008527,
+        -0.1219813
+      ],
+      "dist_dm": 89625,
+      "dist_km": 8.96,
+      "settled": 115530,
+      "path_len": 774
+    }
+  ]
+}
