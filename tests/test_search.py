@@ -397,6 +397,24 @@ class Search(unittest.TestCase):
                 expected = [data.find(pattern, i) for i in range(len(data)+1)]
                 self.assertEqual(list(map(int, output.splitlines())), expected)
 
+    def test_periodic_candidates_with_the_same_probe_frequency(self):
+        source = """
+            fn main() {
+                let s = read_stdin();
+                let cut = parse_int(arg(1));
+                let needle = slice(s, cut, len(s));
+                println(str_find(slice(s, 0, cut), needle, 0));
+                println(str_find(s, needle, 1));
+            }
+        """
+        # Both phases have equally frequent pairs. Only one has a long
+        # matching prefix. Rescanning it at every hit would read 500 GiB.
+        data = b"abac" * (1 << 19)
+        needle = b"abac" * ((1 << 18) - 1) + b"acac"
+        for binary in self.programs(source, library=True):
+            out = subprocess.check_output([*binary, str(len(data))], input=data+needle, timeout=10)
+            self.assertEqual(out.splitlines(), [b"-1", str(len(data)).encode()])
+
     def test_wide_block_boundaries_and_proven_byte_keys(self):
         # Cover every 16/32/64/128/256-byte lane boundary, aligned quad-block
         # hit resolution, same-base constant/register biases, and proven vs

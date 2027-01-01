@@ -216,12 +216,18 @@ fn _str_find_pair(s: str, first: i64, probe: i64, key: i64, lo: i64, hi: i64) ->
     return -1;
 }
 
-fn _str_mismatch_at(s: str, needle: str, start: i64) -> i64
+// A late mismatch can recur at every period even when changing the sampled
+// probe would give the same hit count. Check that byte before rescanning.
+fn _str_mismatch_at(s: str, needle: str, start: i64, guard: i64) -> i64
     ghost requires 0 <= start && len(needle) <= len(s) - start;
+    ghost requires 0 <= guard && guard < len(needle);
     ghost ensures 0 <= result && result <= len(needle);
     ghost ensures (result == len(needle)) == forall(k in 0..len(needle), s[start + k] == needle[k]);
     ghost ensures result == len(needle) || s[start + result] != needle[result];
 {
+    if s[start + guard] != needle[guard] {
+        return guard;
+    }
     for i in 0..len(needle)
         ghost invariant forall(k in 0..i, s[start + k] == needle[k]);
     {
@@ -404,19 +410,21 @@ fn str_find(s: str, needle: str, start: i64) -> i64
     let limit = len(s) - len(needle) + 1;
     var bad = 0;
     if s[start] == first && s[start + last] == needle[last] {
-        if _str_mismatch_at(s, needle, start) == len(needle) {
+        if _str_mismatch_at(s, needle, start, 0) == len(needle) {
             return start;
         }
         bad = 1;
     }
     var pos = start + 1;
     var probe = last;
+    var guard = 0;
     var last_fp = start;
     var next_probe = start;
     var backoff = 64;
     while pos < limit
         ghost invariant start <= pos && pos <= limit;
         ghost invariant 0 <= probe && probe < len(needle);
+        ghost invariant 0 <= guard && guard < len(needle);
         ghost invariant start <= last_fp && last_fp <= pos;
         ghost invariant backoff >= 64;
         ghost invariant forall(
@@ -431,7 +439,7 @@ fn str_find(s: str, needle: str, start: i64) -> i64
         if hit < 0 {
             return -1;
         }
-        let mis = _str_mismatch_at(s, needle, hit);
+        let mis = _str_mismatch_at(s, needle, hit, guard);
         if mis == len(needle) {
             return hit;
         }
@@ -461,7 +469,7 @@ fn str_find(s: str, needle: str, start: i64) -> i64
                 backoff = backoff + backoff;
             }
             pos = hit + 1;
-        } else if bad >= 2 && mis > 0 {
+        } else if bad >= 2 && mis > 0 && mis != guard {
             let end = hit + mis;
             let sb = s[end];
             let next_pos = if limit - hit > mis { end + 1 } else { limit };
@@ -476,6 +484,11 @@ fn str_find(s: str, needle: str, start: i64) -> i64
             }
         } else {
             pos = hit + 1;
+        }
+        // An early miss at a different phase must not displace the guard.
+        // A rejection by the guard itself never needs a second prefix scan.
+        if mis >= 64 {
+            guard = mis;
         }
     }
     return -1;
