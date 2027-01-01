@@ -18,7 +18,8 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 SNAPSHOT = HERE / "x86.json"
 ASSEMBLY = ("runtime.s", "arena.s", "snapshots.s", "strings.s", "io.s", "streams.s",
-            "scan.s", "strides.s", "madd.s", "rows.s", "flag_queue.s", "flags.s", "parallel.s")
+            "scan.s", "strides.s", "madd.s", "rows.s", "flag_queue.s", "flags.s", "parallel.s",
+            "sort.s", "heap.s")
 SOURCES = (*ASSEMBLY, "x86.py")
 
 
