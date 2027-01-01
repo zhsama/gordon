@@ -79,7 +79,7 @@ fn emit_leaf(f: i64) -> bool {
 fn inline_leaf(call: i64, cc: i64, head: i64) -> i64 {
     let f = binding[call];
     let body = right[f];
-    if scalar_only || tag[f] != D_FN || extra[f] != 0 {
+    if scalar_only || debug_info || tag[f] != D_FN || extra[f] != 0 {
         return -1;
     }
     if tag[body] == S_VAR && cc == 0 && inline_parity(call, f) {
