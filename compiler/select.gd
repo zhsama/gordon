@@ -327,7 +327,7 @@ fn comparison_register(test: i64, value: i64) -> i64 {
     }
     let a = left[test];
     let b = right[test];
-    if compare_code(val[test]) == 0 || ty[a] != I64 {
+    if compare_code(val[test]) == 0 || ty[a] != I64 || low_bit_test(test) {
         return -1;
     }
     if same_local_value(b, value) {
@@ -472,5 +472,77 @@ fn select_index(item: i64, limit: i64, best: i64, step: i64, next: i64, entered:
     resolve(branch(CC_LT, 0), body);
     save_value(best, index);
     resolve(empty, offset);
+    return true;
+}
+
+fn scaled_product(n: i64, dest: i64) -> bool {
+    var mul = n;
+    var bias = 0;
+    if val[n] == '+' {
+        if tag[right[n]] != E_INT || !fits32(val[right[n]]) {
+            return false;
+        }
+        bias = val[right[n]];
+        mul = left[n];
+    }
+    let factor = if tag[left[mul]] == E_INT { left[mul] } else { right[mul] };
+    if tag[factor] != E_INT {
+        return false;
+    }
+    let scale = val[factor] - 1;
+    if scale != 2 && scale != 4 && scale != 8 {
+        return false;
+    }
+    let input = other_operand(mul, factor);
+    let src = local_register(input);
+    if src == 0 {
+        generate(input);
+    }
+    scaled_regs(dest, src, src, scale, bias);
+    return true;
+}
+
+// These operands can be evaluated after the test using only MOV and LEA.
+// In particular, zero must not use the usual flag-clobbering XOR idiom.
+fn choice_source(e: i64, scratch: i64) -> i64 {
+    let reg = local_register(e);
+    if reg != 0 {
+        return reg;
+    }
+    if tag[e] == E_BINARY {
+        emit_sum(left[e], right[e], scratch);
+    } else if tag[e] != E_NAME && val[e] == 0 {
+        byte(0xb8 + scratch);
+        emit32(0);
+    } else {
+        atom(e, scratch);
+    }
+    return scratch;
+}
+
+fn select_assignment(n: i64) -> bool {
+    let yes = right[n];
+    let no = extra[n];
+    let test = left[n];
+    if scalar_only || tag[test] != E_BINARY || compare_code(val[test]) == 0 || tag[yes] != S_SET || tag[
+        no
+    ] != S_SET || link[yes] != 0 || link[no] != 0 {
+        return false;
+    }
+    let d = local_binding(left[yes]);
+    if d == 0 || !refers(left[no], d) || (!word_type(ty[d]) && ty[d] != BOOL) {
+        return false;
+    }
+    let a = right[yes];
+    let b = right[no];
+    if (tag[a] > E_NAME && !selectable(yes)) || (tag[b] > E_NAME && !selectable(no)) {
+        return false;
+    }
+    let cc = compare(test);
+    let x = choice_source(a, AX);
+    let y = choice_source(b, CX);
+    mov(AX, x);
+    cmov(AX, y, cc ^ 1);
+    save_value(d, AX);
     return true;
 }

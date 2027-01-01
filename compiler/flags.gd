@@ -111,6 +111,10 @@ fn fits_dword(n: i64, previous: i64, depth: i64) -> bool {
         }
     }
     if tag[n] == E_BINARY {
+        if val[n] == '%' {
+            let upper = index_max(n, depth);
+            return upper >= 0 && upper <= 0xffffffff;
+        }
         if val[n] == '&' {
             return fits_dword(right[n], previous, depth - 1) || fits_dword(
                 left[n],

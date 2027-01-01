@@ -50,6 +50,251 @@ class ScalarLoops(unittest.TestCase):
             else:
                 self.assertEqual(got, ref, (name, args, ref, got))
 
+    def test_signed_parity_reuse_and_nonnegative_quotients(self):
+        built = self.build_modes("""
+            fn check(x: i64) {
+                var answer = 0;
+                if x % 2 == 0 { answer = x * 3 + 1; } else { answer = x * 5; }
+                if (x & 1) != 0 { answer = answer + 7; } else { answer = 0; }
+                println(answer);
+                println(if x % 2 != 0 { x % 2 } else { x });
+                var total = 0;
+                for i in 0..17 {
+                    total = total + i / 8 + i % 4 + (x & 127) / 2 + x / 8 + x % 4;
+                }
+                println(total);
+                while true {
+                    if x % 2 == 0 { break; }
+                    let r = x % 2;
+                    println(r);
+                    break;
+                }
+            }
+            fn main() {
+                check(-9223372036854775807 - 1);
+                check(-11);
+                check(0);
+                check(65);
+                check(9223372036854775807);
+            }
+        """)
+        self.assert_all_match(built, ())
+
+    def test_affine_skip_masks_and_loop_dependencies(self):
+        built = self.build_modes("""
+            fn jump(n: i64, s: i64, a: i64, b: i64) -> i64 {
+                if n <= 0 { return s; }
+                let t = (s * a + b) & 0x1ffffffff;
+                return jump(n - 1, t, a, b);
+            }
+            fn main() {
+                let a = parse_int(arg(1));
+                let b = parse_int(arg(2));
+                for trips in -1..39 {
+                    var s = -9223372036854775807;
+                    println(jump(trips, s, a, b));
+                    var n = trips;
+                    while n > 0 { s = (s * a + b) & 0x1ffffffff; n = n - 1; }
+                    println(s); println(n);
+                    for i in -1..trips { s = s * a + b; }
+                    println(s);
+                    for i in 0..trips { s = s * i + b; }
+                    for i in 0..trips { s = (s * a + b) & 0x567; }
+                    println(s);
+                }
+            }
+        """)
+        for args in [(0, -1), (1, 0), (-1, 9223372036854775807), (1103515245, 12345)]:
+            self.assert_all_match(built, args)
+
+    def test_repeated_sum_with_tails_wrapping_and_mutation(self):
+        built = self.build_modes("""
+            fn main() {
+                let a = vec(333);
+                for i in 0..333 { a[i] = (i * 7 + 15) % 39; }
+                for i in 0..333 { println(a[i]); }
+                for size in 0..34 {
+                    let v = vec(size);
+                    for i in 0..size { v[i] = i * 9223372036854775807; }
+                    for passes in -1..4 {
+                        var p = 0;
+                        var s = -17;
+                        while p < passes {
+                            for i in 0..len(v) { s = s - v[i]; }
+                            p = p + 1;
+                        }
+                        println(p); println(s);
+                        var u = 1u64;
+                        for j in 0..passes {
+                            for i in 0..len(v) { u = u + u64(v[i]); }
+                        }
+                        println(i64(u));
+                        for j in 0..passes {
+                            for i in 0..len(v) { s = s + v[i]; v[i] = i; }
+                        }
+                        println(s);
+                    }
+                }
+            }
+        """)
+        self.assert_all_match(built, ())
+
+    def test_parity_signed_overflow_and_wrapped_counter(self):
+        built = self.build_modes("""
+            fn steps(start: i64) -> i64 {
+                var n = start;
+                var s = 0;
+                while n != 1 {
+                    if n % 2 == 0 { n = n / 2; } else { n = n * 3 + 1; }
+                    s = s + 1;
+                }
+                return s;
+            }
+            fn stop(start: i64) {
+                var n = start;
+                var s = 9223372036854775806;
+                while n > 1 {
+                    if (n & 1) == 0 { n = n / 2; s = s + 1; }
+                    else { n = n * 3 + 1; s = s + 1; }
+                }
+                println(n); println(s);
+            }
+            fn main() {
+                // The first odd update wraps from a negative input to 2.
+                for i in 0..513 { println(steps(if i == 0 { -6148914691236517205 } else { i })); }
+                stop(-9223372036854775807 - 1); stop(-7); stop(0); stop(1); stop(27);
+                stop(3074457345618258603); stop(6148914691236517205);
+                stop(6148914691236517207);
+            }
+        """)
+        self.assert_all_match(built, ())
+
+    def test_adjacent_checked_stores_and_forwarded_loop_exit(self):
+        built = self.build_modes("""
+            fn main() {
+                let n = parse_int(arg(1));
+                let m = parse_int(arg(2));
+                let a = vec(n);
+                let b = vec(n);
+                let c = vec32(m);
+                var k = n - 1;
+                b[k] = -9223372036854775807 - 1;
+                while k >= 0 {
+                    a[k] = 9;
+                    b[k] = b[k] - 1;
+                    if b[k] > 0 { break; }
+                    k = k - 1;
+                }
+                println(k);
+                for i in 0..n {
+                    a[i] = 1;
+                    c[i] = c[i] - 1;
+                    if c[i] > 0 { continue; }
+                    println(i);
+                }
+                println(c[k]);
+            }
+        """)
+        for sizes in [(4, 4), (4, 5), (4, 3), (0, 0)]:
+            self.assert_all_match(built, sizes)
+
+    def test_fannkuch_small_permutations(self):
+        source = ROOT / "bench/upstream/gordon/clbg/fannkuch-redux/main.gd"
+        if not source.is_file():
+            self.skipTest("upstream ports are excluded from the release archive")
+        built = self.build_modes(source.read_text(encoding="utf-8"))
+        for n in (0, 1, 2, 5, 7, 8):
+            self.assert_all_match(built, (n,))
+
+    def test_prefix_swaps_copy_and_shift_boundaries(self):
+        source = """
+            fn run(n: i64, bound: i64) {
+                let a = vec(n);
+                let b = vec(n);
+                for i in 0..n { b[i] = (i + 1) % n; }
+                for i in 0..n { a[i] = b[i]; }
+                var flips = 0;
+                while true {
+                    let k = a[0];
+                    if k == 0 { break; }
+                    let half = (k + 1) >> 1;
+                    for i in 0..half {
+                        let tmp = a[i]; a[i] = a[k - i]; a[k - i] = tmp;
+                    }
+                    flips = flips + 1;
+                }
+                println(flips);
+                for i in 0..n { println(a[i]); }
+                var i = 0;
+                while i < bound {
+                    let j = i + 1;
+                    a[i] = a[j];
+                    i = j;
+                }
+                println(i);
+                for j in 0..n { println(a[j]); }
+                for j in 0..n {
+                    let tmp = b[j]; b[j] = b[bound - j]; b[bound - j] = tmp;
+                }
+                for j in 0..n { println(b[j]); }
+            }
+            fn main() { run(parse_int(arg(1)), parse_int(arg(2))); }
+        """
+        for kind in ("vec", "vec32"):
+            built = self.build_modes(source.replace("vec(", kind + "("))
+            for n in (0, 1, 2, 7, 8, 9, 10, 15, 16, 17, 31):
+                self.assert_all_match(built, (n, n - 1))
+            for bound in (-1, 3, 8):
+                self.assert_all_match(built, (8, bound))
+
+    def test_checked_recursive_sort_and_visible_partition_effects(self):
+        sort = """
+            fn sort(a: vec, lo: i64, hi: i64) {
+                if lo >= hi { return; }
+                let pivot = a[lo + ((hi - lo) >> 1)];
+                var l = lo;
+                var r = hi;
+                while l <= r {
+                    while a[l] < pivot { l = l + 1; }
+                    while a[r] > pivot { r = r - 1; }
+                    if l <= r {
+                        let t = a[l]; a[l] = a[r]; a[r] = t;
+                        l = l + 1; r = r - 1;
+                    }
+                }
+                if lo < r { sort(a, lo, r); }
+                if l < hi { sort(a, l, hi); }
+            }
+        """
+        main = """
+            fn main() {
+                let n = parse_int(arg(1));
+                let a = vec(n + 2);
+                for mode in 0..6 {
+                    for i in 0..len(a) {
+                        var x = 7;
+                        if mode == 1 { x = i; }
+                        if mode == 2 { x = n - i; }
+                        if mode == 3 { x = i % 5; }
+                        if mode == 4 { x = i * 0x9e3779b97f4a7c15; }
+                        if mode == 5 { x = (i & 1) + 9223372036854775807; }
+                        a[i] = x;
+                    }
+                    sort(a, 1, n);
+                    for i in 0..len(a) { println(a[i]); }
+                }
+                sort(a, parse_int(arg(2)), parse_int(arg(3)));
+            }
+        """
+        for program in [sort + main, sort + main.replace("a[i] = x;", "a[i] = x & 0xffffffff;")]:
+            built = self.build_modes(program)
+            for n in (0, 1, 64, 65, 66, 79, 80, 81, 127, 255, 511, 2049):
+                self.assert_all_match(built, (n, n, 0))
+            self.assert_all_match(built, (100, -1, 99))
+            self.assert_all_match(built, (100, 0, 102))
+        visible = sort.replace("if lo < r", "println(r); if lo < r")
+        self.assert_all_match(self.build_modes(visible + main), (83, 0, 82))
+
     def test_scaled_lea_direct_dest_all_registers_and_u64_boundaries(self):
         # Exercises scaled_regs (*2/4/8, <<1/2/3, with/without base, disp8/disp32)
         # across >8 live registers including R12/R13, self-referential updates, and u64 ops.

@@ -31,9 +31,27 @@ fn index_max(n: i64, depth: i64) -> i64 {
         if ty[a] == VEC32 {
             return 0xffffffff;
         }
-    } else if k == E_NAME && block_let(binding[n]) {
-        return index_max(left[binding[n]], depth - 1);
+    } else if k == E_NAME {
+        let d = binding[n];
+        if block_let(d) {
+            return index_max(left[d], depth - 1);
+        }
+        // A range item is an immutable copy of a signed, increasing cursor.
+        if range_alias(d) && tag[extra[d]] == S_WHILE && val[extra[d]] == d {
+            let test = left[extra[d]];
+            let start = left[binding[left[test]]];
+            if tag[start] == E_INT && val[start] >= 0 {
+                let limit = left[binding[right[test]]];
+                if tag[limit] == E_INT && val[limit] > 0 {
+                    return val[limit] - 1;
+                }
+                return 0x7fffffffffffffff;
+            }
+        }
     } else if k == E_CALL {
+        if op == B_LEN {
+            return 0x7fffffffffffffff;
+        }
         if word_type(op) {
             return index_max(a, depth - 1);
         }
@@ -49,6 +67,18 @@ fn index_max(n: i64, depth: i64) -> i64 {
             let c = val[b];
             if op == '&' && c >= 0 {
                 return c;
+            }
+            if (op == '+' || op == '*') && c >= 0 {
+                let upper = index_max(a, depth - 1);
+                if upper < 0 {
+                    return -1;
+                }
+                if op == '+' && upper <= 0x7fffffffffffffff - c {
+                    return upper + c;
+                }
+                if op == '*' && (c == 0 || upper <= 0x7fffffffffffffff / c) {
+                    return upper * c;
+                }
             }
             if op == '%' && c > 0 && (ty[a] == U64 || index_max(a, depth - 1) >= 0) {
                 return c - 1;
@@ -845,4 +875,27 @@ fn version_range(loop: i64) -> bool {
     }
     versioned_ranges = versioned_ranges + 1;
     return true;
+}
+
+// A completed store proves its local index valid for any immutable array
+// with at least the same captured length. A call on the RHS cannot rebind
+// either local. Do not reuse an index read through an alias or a global.
+fn prior_store_covers(previous: i64, array: i64, key: i64) -> bool {
+    let index = local_binding(key);
+    if previous == 0 || index == 0 || !refers(right[previous], index) {
+        return false;
+    }
+    let a = local_binding(left[previous]);
+    let b = local_binding(array);
+    if a == b && a != 0 {
+        return true;
+    }
+    if tag[a] != S_LET || tag[b] != S_LET {
+        return false;
+    }
+    let first = left[a];
+    let second = left[b];
+    return tag[first] == E_CALL && array_type(val[first]) && tag[second] == E_CALL && array_type(
+        val[second]
+    ) && covered_by_size(left[first], left[second]);
 }

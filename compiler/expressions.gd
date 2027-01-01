@@ -170,6 +170,15 @@ fn compare(n: i64) -> i64 {
         pair(0x85, AX, AX);
         return cc ^ 1;
     }
+    if low_bit_test(n) {
+        let input = left[a];
+        let reg = local_register(input);
+        if reg == 0 {
+            generate(input);
+        }
+        test_odd(reg);
+        return cc;
+    }
     var lhs = local_register(a);
     if is_literal(b) && fits32(val[b]) {
         if lhs == 0 {
@@ -333,6 +342,12 @@ fn generate_binary(n: i64, dest: i64) {
             combine_name(group, dest, b);
             return;
         }
+    }
+    if !scalar_only && (op == '*' || (op == '+' && tag[a] == E_BINARY && val[a] == '*')) && scaled_product(
+        n,
+        dest
+    ) {
+        return;
     }
     if op == '+' && simple_sum(a, b) {
         emit_sum(a, b, dest);

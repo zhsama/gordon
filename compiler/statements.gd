@@ -45,6 +45,13 @@ fn generate_loop(n: i64) {
     }
     // A bulk prefix cannot skip a checked header or backedge.
     if extra[n] == 0 {
+        if !scalar_only && slot[n] == 0 && (
+            affine_loop(n) || repeated_sum(n) || modulo_fill(n) || parity_loop(n) || reverse_range(
+                n
+            ) || reverse_prefixes(n, 0) || shift_elements(n)
+        ) {
+            return;
+        }
         if emit_series(n) || masked_recurrence(n) {
             return;
         }
@@ -177,7 +184,7 @@ fn generate_if(n: i64) -> i64 {
         }
         return next;
     }
-    if no == 0 && select_updates(n) {
+    if (no == 0 && select_updates(n)) || (no != 0 && select_assignment(n)) {
         return next;
     }
     let skip = condition(left[n], false, 0);
@@ -260,13 +267,21 @@ fn stable_after_store(n: i64, t: i64) -> bool {
 }
 
 // A memory-destination ADD or SUB hides the new value. Keep it in RDX
-// when the very next statement captures or accumulates that element.
-fn forward_update(stmt: i64) -> bool {
+// when the next statement captures, accumulates or tests that element.
+fn forward_update(stmt: i64, previous: i64) -> bool {
     let next = link[stmt];
     let kind = tag[next];
     var use = left[next];
     if kind == S_SET {
         use = addend(next);
+    } else if kind == S_IF {
+        let action = right[next];
+        if extra[next] != 0 || link[action] != 0 || loop_region != arena_top || (
+            tag[action] != S_BREAK && tag[action] != S_CONTINUE
+        ) || tag[use] != E_BINARY || compare_code(val[use]) == 0 || !zero_literal(right[use]) {
+            return false;
+        }
+        use = left[use];
     } else if kind != S_LET && kind != S_VAR {
         return false;
     }
@@ -288,7 +303,11 @@ fn forward_update(stmt: i64) -> bool {
     if index == 0 {
         generate(key);
     }
-    check_index(target, base, index);
+    if prior_store_covers(previous, array, key) {
+        proven_indices = proven_indices + 1;
+    } else {
+        check_index(target, base, index);
+    }
     let width = storage_width(ty[array]);
     read_element(DX, base, index, width);
     let group = arithmetic_group(val[right[stmt]]);
@@ -310,6 +329,15 @@ fn forward_update(stmt: i64) -> bool {
     }
     if kind == S_SET {
         accumulate(binding[left[next]], DX);
+    } else if kind == S_IF {
+        // SUB's overflow flag describes the arithmetic, not the wrapped result.
+        pair(0x85, DX, DX);
+        let cc = compare_code(val[left[next]]);
+        if tag[right[next]] == S_BREAK {
+            break_jumps = branch(cc, break_jumps);
+        } else {
+            continue_jumps = branch(cc, continue_jumps);
+        }
     } else {
         save_value(next, DX);
         keep_register(next);
@@ -320,7 +348,10 @@ fn forward_update(stmt: i64) -> bool {
 fn generate_block(first: i64) {
     let outer = live_registers;
     var n = first;
+    var last_store = 0;
     while n != 0 {
+        let previous = last_store;
+        last_store = 0;
         dbg_note(n);
         let k = tag[n];
         let a = left[n];
@@ -353,11 +384,12 @@ fn generate_block(first: i64) {
                         continue;
                     }
                 }
-                if !scalar_only && forward_update(n) {
+                if !scalar_only && forward_update(n, previous) {
                     n = link[link[n]];
                     continue;
                 }
                 access_element(a, right[n], false);
+                last_store = a;
             } else {
                 if tag[link[n]] == S_SET && binding[left[link[n]]] == binding[a] {
                     let next = reroll(n);
@@ -371,6 +403,14 @@ fn generate_block(first: i64) {
         } else if k == S_EXPR {
             generate(a);
         } else if k == S_IF {
+            let next = link[n];
+            if !scalar_only && tag[next] == S_VAR && tag[link[next]] == S_WHILE && reverse_prefixes(
+                link[next],
+                n
+            ) {
+                n = link[link[next]];
+                continue;
+            }
             n = generate_if(n);
             continue;
         } else if k == S_MATCH {
@@ -428,6 +468,7 @@ fn generate_fn(f: i64) {
         current_fn = 0;
         return;
     }
+    sort_dispatch(f);
     return_jumps = 0;
     slot[f] = frame_sizes[val[f]];
     let mark = plan_scopes(f);
@@ -470,7 +511,9 @@ fn generate_fn(f: i64) {
         first = stream_body(param, first, extra[param]);
         frame_mark(mark);
     }
-    generate_block(first);
+    if !affine_tail(f) {
+        generate_block(first);
+    }
     resolve(return_jumps, offset);
     if extra[f] != 0 {
         if ty[f] != VOID {

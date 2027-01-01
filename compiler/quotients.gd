@@ -142,7 +142,8 @@ fn divide_unsigned_constant(a: i64, d: i64, remainder: bool) {
 
 fn emit_division(a: i64, b: i64, remainder: bool) {
     if !scalar_only && tag[b] == E_INT && val[b] != 0 {
-        if ty[a] == U64 {
+        let d = val[b];
+        if ty[a] == U64 || (d > 0 && (d & (d - 1)) == 0 && index_max(a, 8) >= 0) {
             divide_unsigned_constant(a, val[b], remainder);
         } else {
             divide_constant(a, val[b], remainder);
@@ -157,4 +158,27 @@ fn emit_division(a: i64, b: i64, remainder: bool) {
     } else {
         signed_division(rhs, remainder);
     }
+}
+
+// A signed remainder can be negative, but divisibility depends only on the
+// low bits. This comparison produces flags without materializing either arm.
+fn low_bit_test(n: i64) -> bool {
+    let a = left[n];
+    if scalar_only || tag[a] != E_BINARY || !zero_literal(right[n]) || (
+        val[n] != T_EQ && val[n] != T_NE
+    ) {
+        return false;
+    }
+    let b = right[a];
+    return (val[a] == '%' && tag[b] == E_INT && val[b] == 2) || (val[a] == '&' && one_literal(b));
+}
+
+fn test_odd(reg: i64) {
+    // A REX prefix selects SIL/DIL/SPL/BPL instead of the high-byte registers.
+    if reg >= 4 {
+        byte(0x40 | (reg >> 3));
+    }
+    byte(0xf6);
+    byte(0xc0 | (reg & 7));
+    byte(1);
 }

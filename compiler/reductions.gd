@@ -175,6 +175,11 @@ fn vector_prefix(n: i64, assembly: bool) {
     emit_reduction(data, cursor_decl, count, sum, source_array, predicate);
 }
 
+fn integer_sum_handler(width: i64) -> i64 {
+    imm(CX, bit(avx2_limit));
+    return if width == 8 { RT_WORD_SUM } else { RT_DWORD_SUM };
+}
+
 // DX holds the exclusive limit. The runtime returns the first unprocessed
 // index in SI, leaving invalid ranges to the original checked loop.
 fn emit_reduction(
@@ -193,10 +198,8 @@ fn emit_reduction(
         read_value(source_array, CX);
         imm(8, storage_width(ty[data]));
         handler = RT_COPY_ELEMENTS;
-    } else if storage_width(ty[data]) == 8 {
-        handler = RT_WORD_SUM;
-    } else if storage_width(ty[data]) == 4 {
-        handler = RT_DWORD_SUM;
+    } else if storage_width(ty[data]) >= 4 {
+        handler = integer_sum_handler(storage_width(ty[data]));
     } else if predicate != 0 {
         atom(byte_key(predicate), CX);
         imm(8, bit(val[predicate] == T_NE));
