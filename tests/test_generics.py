@@ -508,6 +508,30 @@ class Generics(unittest.TestCase):
         self.invoke(COMPILER, self.source, "-o", self.binary)
         self.assertEqual(self.invoke(self.binary), "42\n")
 
+    def test_known_constructors_and_patterns_use_their_own_nested_instances(self):
+        self.source.write_text("""
+            use reply::Done as Done;
+            struct Box[T] { value:T }
+            enum Reply[V,E] { Pending, Retry(Box[E],i64), reply::Done(Box[Box[V]]) }
+            fn done[V,E](v:V)->Reply[V,E] { return Done(Box(Box(v))); }
+            fn main() {
+                var a:Reply[str,i64] = Pending();
+                var b:Reply[i64,str] = Pending();
+                a = done("ready");
+                b = Retry(Box("wait"), 3);
+                let Done(saved) = a else { panic("missing result"); };
+                let Retry(reason,n) = b else { panic("missing error"); };
+                a = Retry(Box(n), 4);
+                b = done(42);
+                assert(a == Retry(Box(3), 4) && b == Done(Box(Box(42))));
+                println(saved.value.value);
+                println(reason.value);
+                println(match b { Done(x)=>{x.value.value}, else=>{0} });
+            }
+        """)
+        self.invoke(COMPILER, self.source, "-o", self.binary)
+        self.assertEqual(self.invoke(self.binary), "ready\nwait\n42\n")
+
     def test_unused_templates_check_builtin_arity_but_defer_argument_types(self):
         for call in ("len()", "checked_add(x)", "str_int(x,x)", "parse_int()", "str_float()",
                      "argc(x)", "read_stdin(x)", "print()", "slice(x,x,x,x)", "text(x)",

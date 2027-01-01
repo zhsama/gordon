@@ -151,9 +151,7 @@ fn bind_variant(arm: i64, t: i64, match_id: i64) {
     let id = val[arm];
     let base = base_name(t);
     if base != 0 && is_template(id) && id != base && template_of[id] == template_of[base] {
-        // Instantiating the enum registered every variant under the same arguments.
-        let variant = applied_name(id, supplied[t], location(arm));
-        val[arm] = variant;
+        val[arm] = concrete_constructor(template_of[id], template_items[id], t);
     }
     let v = items[val[arm]];
     if tag[v] != D_VARIANT || ty[v] != t {

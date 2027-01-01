@@ -48,6 +48,12 @@ fn template_declaration(n: i64, t: i64) -> i64 {
     return decl;
 }
 
+// A concrete copy preserves the relative positions of its constructors.
+// For a struct the constructor is the declaration itself, with offset zero.
+fn concrete_constructor(t: i64, decl: i64, owner: i64) -> i64 {
+    return val[items[owner] + (decl - right[t])];
+}
+
 fn missing_argument(n: i64, p: i64) {
     let head = concat("missing type arguments for ", spelling(val[n]));
     bad(n, concat(head, concat(": cannot infer ", spelling(val[p]))));
@@ -166,7 +172,7 @@ fn infer_arguments(n: i64, t: i64, concrete: bool, expected: i64) -> i64 {
             return 0;
         }
         if base_name(expected) == val[t] {
-            return applied_name(val[n], supplied[expected], location(n));
+            return concrete_constructor(t, decl, expected);
         }
     }
     let params = left[t];
