@@ -49,13 +49,16 @@ fn bind_modifiers(f: i64) {
     }
 }
 
-fn check_old(n: i64) -> i64 {
-    if contract_kind != S_ENSURES && contract_kind != S_INVARIANT {
+fn check_old(n: i64, concrete: bool) -> i64 {
+    if concrete && contract_kind != S_ENSURES && contract_kind != S_INVARIANT {
         bad(n, "old is only valid in ensures or invariant");
     }
     let a = left[n];
     if a == 0 || link[a] != 0 {
         arity_error(n);
+    }
+    if !concrete {
+        return 0;
     }
     if tag[a] != E_NAME || !modified_parameter(locals[val[a]]) {
         bad(n, "old expects a parameter declared by modifies");

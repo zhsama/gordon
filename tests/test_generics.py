@@ -449,6 +449,30 @@ class Generics(unittest.TestCase):
         self.invoke(COMPILER, self.source, "-o", self.binary)
         self.assertEqual(self.invoke(self.binary), "42\n")
 
+    def test_unused_templates_check_builtin_arity_but_defer_argument_types(self):
+        for call in ("len()", "checked_add(x)", "str_int(x,x)", "parse_int()", "str_float()",
+                     "argc(x)", "read_stdin(x)", "print()", "slice(x,x,x,x)", "text(x)",
+                     "vec32(x,x)", "u64()", "rotl(x)", "count_ones(x,x)", "old()", "permutation(x)"):
+            with self.subTest(call=call):
+                self.source.write_text(f"fn unused[T](x:T) {{\n    {call};\n}}\nfn main() {{}}")
+                error = self.invoke(COMPILER, "--check", self.source, status=1)
+                name = call.split("(")[0]
+                self.assertIn(f"app.gd:2:5: error: wrong number of arguments to {name}", error)
+        template = """
+            fn size[T](x:T)->i64 { return len(if true { x } else { x }); }
+            fn preserve[T](x:T) modifies x; ghost ensures permutation(old(x),x); {}
+            fn twice[T](x:T)->T { return checked_add(x,x); }
+        """
+        self.source.write_text(template + """
+            fn main() {
+                preserve(buf(1));
+                assert(size("ab") == twice(1) && twice(2u64) == 4u64);
+            }
+        """)
+        self.invoke(COMPILER, "--check", self.source)
+        self.source.write_text(template + "fn main() { size(42); }")
+        self.assertIn("len expects", self.invoke(COMPILER, "--check", self.source, status=1))
+
     def test_type_identity_arity_scopes_and_unbounded_specialization_diagnostics(self):
         for source, message in (
             ("fn f[T,T](){}", "duplicate type parameter"),

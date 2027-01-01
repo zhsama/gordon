@@ -70,12 +70,15 @@ fn check_argument(a: i64, expected: i64) {
     }
 }
 
-fn builtin_type(n: i64, a: i64, b: i64, c: i64, ret: i64) -> i64 {
+fn builtin_type(n: i64, concrete: bool, a: i64, b: i64, c: i64, ret: i64) -> i64 {
     let x = left[n];
     let y = link[x];
     let z = link[y];
     if (x == 0) != (a == 0) || (y == 0) != (b == 0) || (z == 0) != (c == 0) || link[z] != 0 {
         arity_error(n);
+    }
+    if !concrete {
+        return ret;
     }
     if a != 0 {
         check_argument(x, a);
@@ -110,28 +113,77 @@ fn count_payload_use(d: i64, delta: i64) {
     }
 }
 
-fn check_builtin(n: i64) -> i64 {
+// The template pass checks only the argument count. Argument types,
+// borrowing and code generation flags belong to concrete calls.
+fn check_builtin(n: i64, expected: i64, concrete: bool) -> i64 {
     let id = val[n];
+    if id == B_OLD {
+        return check_old(n, concrete);
+    }
+    if bit_intrinsic(id) {
+        if concrete {
+            uses_bits = true;
+        }
+        if !rotation(id) {
+            let x = left[n];
+            if x == 0 || link[x] != 0 {
+                arity_error(n);
+            }
+            if !concrete {
+                return 0;
+            }
+            let hint = if !bit_counting(id) && word_type(expected) { expected } else { 0 };
+            let t = argument_type(x, hint);
+            if !word_type(t) {
+                type_mismatch(x, I64);
+            }
+            return if bit_counting(id) { I64 } else { t };
+        }
+    }
+    if integer_intrinsic(id) || rotation(id) {
+        let x = left[n];
+        let y = link[x];
+        if y == 0 || link[y] != 0 {
+            arity_error(n);
+        }
+        if !concrete {
+            return 0;
+        }
+        let hint = if !fit_test(id) && word_type(expected) { expected } else { 0 };
+        let t = check_pair(x, y, hint);
+        if !word_type(t) {
+            type_mismatch(x, I64);
+        }
+        return if fit_test(id) { BOOL } else { t };
+    }
     if word_type(id) {
-        return builtin_type(n, if id == U64 { I64 } else { U64 }, 0, 0, id);
+        return builtin_type(n, concrete, if id == U64 { I64 } else { U64 }, 0, 0, id);
     }
     if id == B_PERMUTATION {
-        if !proof_clause || quantifier_depth != 0 {
+        if concrete && (!proof_clause || quantifier_depth != 0) {
             bad(n, "permutation requires a ghost clause outside quantifiers");
         }
-        if left[n] == 0 {
+        let y = link[left[n]];
+        if y == 0 || link[y] != 0 {
             arity_error(n);
+        }
+        if !concrete {
+            return BOOL;
         }
         let t = check_expr(left[n], 0);
         if !array_type(t) {
             bad(n, "permutation expects two arrays of the same type");
         }
-        return builtin_type(n, t, t, 0, BOOL);
+        check_argument(y, t);
+        return BOOL;
     }
     if id == B_LEN || (id >= B_PRINT && id <= B_EPRINTLN) {
         let x = left[n];
         if x == 0 || link[x] != 0 {
             arity_error(n);
+        }
+        if !concrete {
+            return 0;
         }
         let t = check_expr(x, 0);
         if id == B_LEN {
@@ -152,79 +204,85 @@ fn check_builtin(n: i64) -> i64 {
         return VOID;
     }
     if id == B_EXIT {
-        return builtin_type(n, I64, 0, 0, VOID);
+        return builtin_type(n, concrete, I64, 0, 0, VOID);
     }
     if id == B_PANIC {
-        return builtin_type(n, STR, 0, 0, VOID);
+        return builtin_type(n, concrete, STR, 0, 0, VOID);
     }
     if id == B_ASSERT {
-        return builtin_type(n, BOOL, 0, 0, VOID);
+        return builtin_type(n, concrete, BOOL, 0, 0, VOID);
     }
     if id == B_ARGC || id == B_MONOTONIC {
-        return builtin_type(n, 0, 0, 0, I64);
+        return builtin_type(n, concrete, 0, 0, 0, I64);
     }
     if id == B_ARG {
-        return builtin_type(n, I64, 0, 0, STR);
+        return builtin_type(n, concrete, I64, 0, 0, STR);
     }
     if id == B_READ {
-        has_stream_inputs = true;
-        return builtin_type(n, STR, 0, 0, STR);
+        if concrete {
+            has_stream_inputs = true;
+        }
+        return builtin_type(n, concrete, STR, 0, 0, STR);
     }
     if id == B_STDIN {
-        has_stream_inputs = true;
-        return builtin_type(n, 0, 0, 0, STR);
+        if concrete {
+            has_stream_inputs = true;
+        }
+        return builtin_type(n, concrete, 0, 0, 0, STR);
     }
     if id == B_WRITE || id == B_EXE {
-        return builtin_type(n, STR, STR, 0, VOID);
+        return builtin_type(n, concrete, STR, STR, 0, VOID);
     }
     if array_type(id) {
-        if id == BUF {
+        if concrete && id == BUF {
             may_have_flags = true;
-        } else if id == VEC {
+        } else if concrete && id == VEC {
             uses_vec = true;
         }
-        return builtin_type(n, I64, 0, 0, id);
+        return builtin_type(n, concrete, I64, 0, 0, id);
     }
     if id == B_TEXT {
-        builtin_type(n, BUF, I64, 0, STR);
-        borrow_array(left[n]);
+        builtin_type(n, concrete, BUF, I64, 0, STR);
+        if concrete {
+            borrow_array(left[n]);
+        }
         return STR;
     }
     if id == B_SLICE {
-        return builtin_type(n, STR, I64, I64, STR);
+        return builtin_type(n, concrete, STR, I64, I64, STR);
     }
     if id == B_CONCAT {
-        return builtin_type(n, STR, STR, 0, STR);
+        return builtin_type(n, concrete, STR, STR, 0, STR);
     }
     if id == B_STR_UINT {
-        return builtin_type(n, U64, 0, 0, STR);
+        return builtin_type(n, concrete, U64, 0, 0, STR);
     }
     if id == B_PARSE_UINT {
-        return builtin_type(n, STR, 0, 0, U64);
+        return builtin_type(n, concrete, STR, 0, 0, U64);
     }
     if id == B_STR_INT {
-        return builtin_type(n, I64, 0, 0, STR);
+        return builtin_type(n, concrete, I64, 0, 0, STR);
     }
     if id == B_PARSE {
-        return builtin_type(n, STR, 0, 0, I64);
+        return builtin_type(n, concrete, STR, 0, 0, I64);
     }
     if id == B_TO_F64 || id == B_F64_FROM_BITS {
-        return builtin_type(n, I64, 0, 0, F64);
+        return builtin_type(n, concrete, I64, 0, 0, F64);
     }
     if id == B_TO_I64 || id == B_F64_BITS {
-        return builtin_type(n, F64, 0, 0, I64);
+        return builtin_type(n, concrete, F64, 0, 0, I64);
     }
     if id == B_SQRT {
-        return builtin_type(n, F64, 0, 0, F64);
+        return builtin_type(n, concrete, F64, 0, 0, F64);
     }
     if id == B_STR_FLOAT {
-        return builtin_type(n, F64, 0, 0, STR);
+        return builtin_type(n, concrete, F64, 0, 0, STR);
     }
     if id == B_PARSE_FLOAT {
-        return builtin_type(n, STR, 0, 0, F64);
+        return builtin_type(n, concrete, STR, 0, 0, F64);
     }
     if id == B_SAME_FILE {
-        return builtin_type(n, STR, STR, 0, BOOL);
+        return builtin_type(n, concrete, STR, STR, 0, BOOL);
     }
     named_error(n, "unknown function: ", id);
     return 0;
@@ -248,11 +306,8 @@ fn check_call(n: i64, expected: i64) -> i64 {
         }
         return t;
     }
-    if id == B_OLD {
-        return check_old(n);
-    }
     var d = items[id];
-    if contract_kind != 0 || quantifier_depth != 0 || in_pure_fn {
+    if id != B_OLD && (contract_kind != 0 || quantifier_depth != 0 || in_pure_fn) {
         var callee = d;
         if callee == 0 && templates != 0 && is_template(id) {
             callee = right[template_of[id]];
@@ -267,35 +322,7 @@ fn check_call(n: i64, expected: i64) -> i64 {
         }
     }
     if id < USER_NAME {
-        if bit_intrinsic(id) {
-            uses_bits = true;
-            if !rotation(id) {
-                let x = left[n];
-                if x == 0 || link[x] != 0 {
-                    arity_error(n);
-                }
-                let hint = if !bit_counting(id) && word_type(expected) { expected } else { 0 };
-                let t = argument_type(x, hint);
-                if !word_type(t) {
-                    type_mismatch(x, I64);
-                }
-                return if bit_counting(id) { I64 } else { t };
-            }
-        }
-        if integer_intrinsic(id) || rotation(id) {
-            let x = left[n];
-            let y = link[x];
-            if y == 0 || link[y] != 0 {
-                arity_error(n);
-            }
-            let hint = if !fit_test(id) && word_type(expected) { expected } else { 0 };
-            let t = check_pair(x, y, hint);
-            if !word_type(t) {
-                type_mismatch(x, I64);
-            }
-            return if fit_test(id) { BOOL } else { t };
-        }
-        return check_builtin(n);
+        return check_builtin(n, expected, true);
     }
     if d == 0 && templates != 0 && is_template(id) {
         id = infer_call(n, template_of[id], expected);

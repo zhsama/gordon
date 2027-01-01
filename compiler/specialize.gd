@@ -67,8 +67,12 @@ fn check_template(t: i64) {
             }
             check_type_arg(ty[n], left[t], location(n));
         }
-        if tag[n] == E_CALL && val[n] >= USER_NAME {
-            check_template_call(n, left[t]);
+        if tag[n] == E_CALL && val[n] != K_IF {
+            if val[n] >= USER_NAME {
+                check_template_call(n, left[t]);
+            } else if val[n] < RESULT_ID {
+                check_builtin(n, 0, false);
+            }
         }
         n = n + 1;
     }
