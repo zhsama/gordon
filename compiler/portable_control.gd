@@ -257,7 +257,9 @@ fn c_return(a: i64) {
             append(";\n");
         }
     }
-    c_unwind(0);
+    if should_reset_on_return(a) {
+        c_unwind(0);
+    }
     append("goto g_return;\n");
 }
 

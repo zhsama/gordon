@@ -260,7 +260,9 @@ fn wm_return(a: i64) {
             byte(0x1a);
         }
     }
-    wm_unwind(0);
+    if should_reset_on_return(a) {
+        wm_unwind(0);
+    }
     wm_branch(0x0c, wm_return_label);
 }
 

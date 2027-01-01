@@ -274,6 +274,12 @@ fn borrowed_input(f: i64, n: i64) -> bool {
     return tag[d] == D_GLOBAL || (tag[d] == D_PARAM && binding[d] < region_of[f]);
 }
 
+// A returned reference may own storage from any active loop. Preserve it
+// only on that exit. Explicit arenas already prohibit returning references.
+fn should_reset_on_return(a: i64) -> bool {
+    return arena_top != 0 && (ty[current_fn] < STR || borrowed_input(current_fn, a));
+}
+
 var allow_tail_calls: bool = false;
 const SCOPE_ALLOC: i64 = 1;
 const TAIL_BORROWS: i64 = 2;
@@ -328,8 +334,6 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
                     // calls have their own frame and do not rebind parameters.
                     retain_through(loop, 0);
                     effects = effects | tail_effect(f, a);
-                } else if ty[f] >= STR && !borrowed_input(f, a) {
-                    retain_through(loop, 0);
                 }
             } else if k == E_CALL {
                 if loop != 0 && tag[binding[n]] == D_FN && function_publishes(binding[n]) {

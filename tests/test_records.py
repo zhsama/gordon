@@ -153,6 +153,32 @@ class LocalValues(unittest.TestCase):
             }
         """, b"pick0\nsave3\nsave6\n")
 
+    def test_early_return_keeps_only_the_iterations_that_produce_the_result(self):
+        binary, _ = self.build("""
+            struct Hit { row:vec32, label:str }
+            fn find(stop:i64) -> Hit ensures len(result.label)>0; {
+                for i in 0..16000 {
+                    let row = vec32(1024 + i%2);
+                    row[0] = i;
+                    if i%2 == 0 { continue; }
+                    for j in 0..2 {
+                        let label = concat("id", str_int(row[0]+j));
+                        if i == stop && j == 1 { return Hit(row, label); }
+                    }
+                }
+                return Hit(vec32(1), "end");
+            }
+            fn main() {
+                let a = find(15999);
+                let b = find(-1);
+                println(a.row[0]);
+                println(a.label);
+                println(b.label);
+            }
+        """)
+        self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
+                         b"15999\nid16000\nend\n")
+
     def test_only_loops_publishing_new_objects_retain_their_storage(self):
         binary, _ = self.build("""
             var first: str = "";

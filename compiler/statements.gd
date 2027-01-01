@@ -459,7 +459,7 @@ fn generate_block(first: i64) {
             } else if a != 0 {
                 generate(a);
             }
-            if arena_top != 0 {
+            if should_reset_on_return(a) {
                 push(AX);
                 unwind_to(0);
                 pop(AX);

@@ -287,7 +287,9 @@ fn ll_return(a: i64) {
             ll_assign(current_fn, value);
         }
     }
-    ll_unwind(0);
+    if should_reset_on_return(a) {
+        ll_unwind(0);
+    }
     ll_jump(ll_return_block);
 }
 

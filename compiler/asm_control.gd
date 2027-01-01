@@ -104,7 +104,7 @@ fn asm_enter(n: i64) {
 
 // Temporaries balance at every statement boundary. Only active marks
 // remain below the fixed frame, so one reset can unwind multiple scopes.
-fn asm_unwind(stop: i64) {
+fn asm_unwind(stop: i64, reclaim: bool) {
     if arena_top != stop {
         var n = arena_top;
         var skip = 0;
@@ -112,14 +112,19 @@ fn asm_unwind(stop: i64) {
             n = region_of[n];
             skip = skip + 16;
         }
-        asm_stack(skip);
-        asm_reset();
-        asm_stack(16);
+        if reclaim {
+            asm_stack(skip);
+            asm_reset();
+            asm_stack(16);
+        } else {
+            // The result keeps the allocations, never the stack marks.
+            asm_stack(skip + 16);
+        }
     }
 }
 
 fn asm_leave(n: i64) {
-    asm_unwind(region_of[n]);
+    asm_unwind(region_of[n], true);
     arena_top = region_of[n];
 }
 
@@ -353,7 +358,7 @@ fn asm_return(a: i64) {
             asm_write(current_fn, 0);
         }
     }
-    asm_unwind(0);
+    asm_unwind(0, should_reset_on_return(a));
     asm_jump(asm_return_label);
 }
 
@@ -402,7 +407,7 @@ fn asm_block(first: i64, step: i64, stop: i64) {
             asm_block(a, step, stop);
             asm_leave(n);
         } else if k == S_BREAK || k == S_CONTINUE {
-            asm_unwind(loop_region);
+            asm_unwind(loop_region, true);
             if k == S_BREAK {
                 asm_jump(stop);
             } else {
