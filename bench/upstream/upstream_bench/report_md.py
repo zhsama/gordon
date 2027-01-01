@@ -43,21 +43,21 @@ def _fmt_verdict(vs: dict[str, Any] | None) -> str:
     v = vs.get("verdict")
     mapping = {
         "baseline": "Baseline (1.00x)",
-        "tie_3pct_and_noise": "持平 (≤3% & 噪声内)",
-        "tie_within_3pct": "持平 (≤3%)",
-        "tie_within_noise": "持平 (双侧噪声内)",
-        "inconclusive_high_noise": "不确定 (单侧高噪声)",
-        "suppressed_work_differs": "— (工作量不同)",
-        "suppressed_hw_sw_mismatch": "— (软/硬件异类)",
-        "suppressed_non_comparable_work": "— (结构/机制不同)",
-        "suppressed_startup_dominated": "— (短任务/启动主导)",
+        "tie_3pct_and_noise": "Tie (≤3% & within noise)",
+        "tie_within_3pct": "Tie (≤3%)",
+        "tie_within_noise": "Tie (within both noise floors)",
+        "inconclusive_high_noise": "Inconclusive (one-sided high noise)",
+        "suppressed_work_differs": "— (work differs)",
+        "suppressed_hw_sw_mismatch": "— (HW/SW mismatch)",
+        "suppressed_non_comparable_work": "— (non-comparable work)",
+        "suppressed_startup_dominated": "— (startup-dominated)",
     }
     if v in mapping:
         return mapping[v]
     if v == "faster":
-        return f"更快 ({_fmt_ratio(vs.get('speedup_a_over_b'))})"
+        return f"Faster ({_fmt_ratio(vs.get('speedup_a_over_b'))})"
     if v == "slower":
-        return f"更慢 ({_fmt_ratio(vs.get('ratio'))})"
+        return f"Slower ({_fmt_ratio(vs.get('ratio'))})"
     return str(v or "—")
 
 
