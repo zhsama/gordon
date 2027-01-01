@@ -1,4 +1,4 @@
-"""Catch repeated work proportional to the full width of an existing type."""
+"""Catch repeated scans of shared types and immutable strings."""
 
 import os
 from pathlib import Path
@@ -51,9 +51,36 @@ def pure(distinct):
     return "".join(parts) + "fn main() {}"
 
 
-def check_time(source):
+def commands(directory):
+    paths = [directory / name for name in ("control.gd", "stress.gd")]
+    for name, control, stress in cases():
+        paths[0].write_text(control)
+        paths[1].write_text(stress)
+        yield name, [[COMPILER, "--check", path] for path in paths]
+
+    # Build once. Both runs compare two references to the same string.
+    source = directory / "strings.gd"
+    binary = directory / "strings"
+    source.write_text("""
+        fn count(a: str, b: str) -> i64 {
+            var matches = 0;
+            for i in 0..32768 {
+                if a == b { matches = matches + 1; }
+            }
+            return matches;
+        }
+        fn main() {
+            let s = text(buf(32768), parse_int(arg(1)));
+            assert(count(s, s) == 32768);
+        }
+    """)
+    subprocess.run([COMPILER, source, "-o", binary], check=True, timeout=30)
+    yield "shared string equality", [[binary, "16"], [binary, "32768"]]
+
+
+def cpu_time(command):
     before = resource.getrusage(resource.RUSAGE_CHILDREN)
-    subprocess.run([COMPILER, "--check", source], check=True, timeout=30)
+    subprocess.run(command, check=True, timeout=30)
     after = resource.getrusage(resource.RUSAGE_CHILDREN)
     return after.ru_utime - before.ru_utime + after.ru_stime - before.ru_stime
 
@@ -62,15 +89,12 @@ def main():
     os.sched_setaffinity(0, {max(os.sched_getaffinity(0))})
     failures = []
     with tempfile.TemporaryDirectory() as directory:
-        paths = [Path(directory) / name for name in ("control.gd", "stress.gd")]
-        for name, control, stress in cases():
-            paths[0].write_text(control)
-            paths[1].write_text(stress)
+        for name, pair in commands(Path(directory)):
             # Discard the warm-up pair and alternate the order of the measured pairs.
             samples = [[], []]
             for i in range(6):
                 for j in (i % 2, 1 - i % 2):
-                    samples[j].append(check_time(paths[j]))
+                    samples[j].append(cpu_time(pair[j]))
             normal, heavy = (row[1:] for row in samples)
             ratio = median(h / n for n, h in zip(normal, heavy))
             print(f"{name} CPU medians {median(normal) * 1000:.2f} ms -> {median(heavy) * 1000:.2f} ms "
@@ -78,7 +102,7 @@ def main():
             if ratio > LIMIT:
                 failures.append(name)
     if failures:
-        raise SystemExit("Excessive type-checking cost in " + ", ".join(failures))
+        raise SystemExit("Excessive cost in " + ", ".join(failures))
 
 
 if __name__ == "__main__":
