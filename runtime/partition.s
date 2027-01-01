@@ -76,3 +76,123 @@ rt_prefix_reverse:
     ret
 .indices:
     .byte 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+
+# Split one loaded block. Equal keys consume no output space until the
+# final gap fill, so a run of duplicates is retired in one partition.
+.macro split src, width, compare, compress, mask
+    \compare k1\mask, \src, zmm7, 1
+    \compare k2\mask, \src, zmm7, 6
+    kmovw eax, k1
+    kmovw ecx, k2
+    popcnt eax, eax
+    popcnt ecx, ecx
+    \compress [rdi + r10 * \width + 8]{k1}, \src
+    sub r11, rcx
+    add r10, rax
+    \compress [rdi + r11 * \width + 8]{k2}, \src
+.endm
+
+# RDI = vector, RSI..RDX = inclusive checked range. Return i in R11 and
+# j in R10, preserving the arguments. Both strict halves shrink because
+# the pivot is a member of the range. No rank stability is assumed.
+.macro partition name, width, lanes, load, broadcast, compare, compress, value
+part \name
+\name:
+    lea rax, [rsi + rdx]
+    shr rax, 1
+    \broadcast zmm7, [rdi + rax * \width + 8]
+    mov r10, rsi
+    lea r11, [rdx + 1]
+    # Keep two blocks in registers. At each step the two gaps between
+    # output and unread input total at least two vectors. Read from the
+    # left whenever that side has less than one full vector of slack.
+    \load zmm5, [rdi + rsi * \width + 8]
+    lea r8, [rsi + \lanes]
+    lea r9, [r11 - \lanes]
+    \load zmm6, [rdi + r9 * \width + 8]
+1:  lea rax, [r8 + \lanes]
+    cmp rax, r9
+    ja 4f
+    lea rcx, [r10 + \lanes]
+    cmp r8, rcx
+    jae 2f
+    \load zmm0, [rdi + r8 * \width + 8]
+    mov r8, rax
+    jmp 3f
+2:  sub r9, \lanes
+    \load zmm0, [rdi + r9 * \width + 8]
+3:  split zmm0, \width, \compare, \compress
+    jmp 1b
+4:  mov rcx, r9
+    sub rcx, r8
+    jz 5f
+    mov eax, 1
+    shl eax, cl
+    dec eax
+    kmovw k3, eax
+    \load zmm0{k3}{z}, [rdi + r8 * \width + 8]
+    split zmm0, \width, \compare, \compress, {k3}
+5:  split zmm5, \width, \compare, \compress
+    split zmm6, \width, \compare, \compress
+    mov rcx, r10
+    vmovq rax, xmm7
+6:  mov [rdi + rcx * \width + 8], \value
+    inc rcx
+    cmp rcx, r11
+    jb 6b
+    dec r10
+    ret
+.endm
+
+# Only the smaller half recurses, bounding stack use even for skewed splits.
+.macro sort name, partition_name, width, val, prev, ordered
+part \name
+\name:
+    mov rax, rdx
+    sub rax, rsi
+    jle 9f
+    cmp rax, 31
+    jl 4f
+    call \partition_name
+    mov rax, r10
+    sub rax, rsi
+    mov rcx, rdx
+    sub rcx, r11
+    cmp rax, rcx
+    jg 2f
+    push rdx
+    push r11
+    mov rdx, r10
+    call \name
+    pop rsi
+    pop rdx
+    jmp \name
+2:  push rsi
+    push r10
+    mov rsi, r11
+    call \name
+    pop rdx
+    pop rsi
+    jmp \name
+4:  mov r8, rsi
+5:  inc r8
+    mov rcx, r8
+    mov \val, [rdi + r8 * \width + 8]
+6:  mov \prev, [rdi + rcx * \width + 8 - \width]
+    cmp \prev, \val
+    \ordered 7f
+    mov [rdi + rcx * \width + 8], \prev
+    dec rcx
+    cmp rcx, rsi
+    jne 6b
+7:  mov [rdi + rcx * \width + 8], \val
+    cmp r8, rdx
+    jl 5b
+9:  vzeroupper
+    ret
+.endm
+
+partition rt_hoare_partition32, 4, 16, vmovdqu32, vpbroadcastd, vpcmpud, vpcompressd, eax
+partition rt_hoare_partition64, 8, 8, vmovdqu64, vpbroadcastq, vpcmpq, vpcompressq, rax
+sort rt_sort32, rt_hoare_partition32, 4, eax, r9d, jbe
+sort rt_sort64, rt_hoare_partition64, 8, rax, r9, jle

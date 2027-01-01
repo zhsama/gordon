@@ -209,6 +209,54 @@ class ScalarLoops(unittest.TestCase):
             for bound in (-1, 3, 8):
                 self.assert_all_match(built, (8, bound))
 
+    def test_checked_recursive_sort_and_visible_partition_effects(self):
+        sort = """
+            fn sort(a: vec, lo: i64, hi: i64) {
+                if lo >= hi { return; }
+                let pivot = a[lo + ((hi - lo) >> 1)];
+                var l = lo;
+                var r = hi;
+                while l <= r {
+                    while a[l] < pivot { l = l + 1; }
+                    while a[r] > pivot { r = r - 1; }
+                    if l <= r {
+                        let t = a[l]; a[l] = a[r]; a[r] = t;
+                        l = l + 1; r = r - 1;
+                    }
+                }
+                if lo < r { sort(a, lo, r); }
+                if l < hi { sort(a, l, hi); }
+            }
+        """
+        main = """
+            fn main() {
+                let n = parse_int(arg(1));
+                let a = vec(n + 2);
+                for mode in 0..6 {
+                    for i in 0..len(a) {
+                        var x = 7;
+                        if mode == 1 { x = i; }
+                        if mode == 2 { x = n - i; }
+                        if mode == 3 { x = i % 5; }
+                        if mode == 4 { x = i * 0x9e3779b97f4a7c15; }
+                        if mode == 5 { x = (i & 1) + 9223372036854775807; }
+                        a[i] = x;
+                    }
+                    sort(a, 1, n);
+                    for i in 0..len(a) { println(a[i]); }
+                }
+                sort(a, parse_int(arg(2)), parse_int(arg(3)));
+            }
+        """
+        for program in [sort + main, sort + main.replace("a[i] = x;", "a[i] = x & 0xffffffff;")]:
+            built = self.build_modes(program)
+            for n in (0, 1, 64, 65, 66, 79, 80, 81, 127, 255, 511, 2049):
+                self.assert_all_match(built, (n, n, 0))
+            self.assert_all_match(built, (100, -1, 99))
+            self.assert_all_match(built, (100, 0, 102))
+        visible = sort.replace("if lo < r", "println(r); if lo < r")
+        self.assert_all_match(self.build_modes(visible + main), (83, 0, 82))
+
     def test_scaled_lea_direct_dest_all_registers_and_u64_boundaries(self):
         # Exercises scaled_regs (*2/4/8, <<1/2/3, with/without base, disp8/disp32)
         # across >8 live registers including R12/R13, self-referential updates, and u64 ops.

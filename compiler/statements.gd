@@ -443,6 +443,7 @@ fn generate_fn(f: i64) {
         current_fn = 0;
         return;
     }
+    sort_dispatch(f);
     return_jumps = 0;
     slot[f] = frame_sizes[val[f]];
     let mark = plan_scopes(f);

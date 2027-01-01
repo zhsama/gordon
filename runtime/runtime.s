@@ -49,6 +49,7 @@ __part_\name:
 .global rt_stride_bytes, rt_stride_dwords, rt_stride_words, rt_copy_elements
 .include "strides.s"
 .global rt_prefix_reverse
+.global rt_sort32, rt_sort64, rt_hoare_partition32, rt_hoare_partition64
 .include "partition.s"
 .global rt_madd32, rt_madd32_capped, rt_maddf, rt_maddf_capped
 .include "madd.s"
