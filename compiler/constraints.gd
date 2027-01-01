@@ -225,7 +225,9 @@ fn collect_call(n: i64, term: i64) {
 
 fn collect_projection(n: i64, term: i64) {
     let receiver = new_terms(1);
-    collect_expr(left[n], receiver);
+    // accepts_context already followed the entire projection to its base.
+    // Repeating that walk for each nested field would be quadratic.
+    collect_context(left[n], receiver);
     let root = term_root(receiver);
     // A concrete struct already stores substituted field types. Going back to
     // its template would expand every type argument for each field access.
@@ -255,6 +257,10 @@ fn collect_expr(n: i64, term: i64) {
         unify(term, shape_term(id, 0, 0), n, 0);
         return;
     }
+    collect_context(n, term);
+}
+
+fn collect_context(n: i64, term: i64) {
     if expr_depth >= 768 {
         bad(n, "expression too deep");
     }

@@ -41,6 +41,17 @@ def cases():
 
     yield "immutable return types", pure(False), pure(True)
 
+    # Split a field chain below the per-expression parser limit. Projecting
+    # directly from a match should only visit each field a constant number of times.
+    depth = 704
+    layers = "".join(f"struct L{i + 1} {{ v:L{i} }}\n" for i in range(depth - 1))
+    prefix = ("struct L0 { v:i64 }\n" + layers + "enum Opt[T] { Some(T), None }\n"
+              f"fn read(x:L{depth - 1}, m:Opt[L{depth - 1}]) {{ var y=0;\n")
+    half = ".v" * (depth // 2)
+    direct = f"y=(x{half}){half};\n"
+    matched = f"y=((match m {{ Some(v)=>{{v}} None=>{{x}} }}){half}){half};\n"
+    yield "nested projections", prefix + direct * 64 + "} fn main() {}", prefix + matched * 64 + "} fn main() {}"
+
 
 def pure(distinct):
     parts = []
