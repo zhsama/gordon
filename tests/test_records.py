@@ -92,6 +92,67 @@ class LocalValues(unittest.TestCase):
         result = subprocess.check_output([binary, str(n)], preexec_fn=limit_memory, timeout=5)
         self.assertEqual(result, f"{257*n}\n{257*n + n//2}\n".encode())
 
+    def test_loop_scratch_is_independent_of_the_result_and_borrowed_assignments(self):
+        source = """
+            fn compute(n:i64, initial:str) -> str {
+                var header = initial;
+                var total = 0;
+                for i in 0..n {
+                    if i % 3 == 0 { header = header; }
+                    else if i % 3 == 1 { header = "start"; }
+                    else { header = initial; }
+                    let tmp = vec32(1024 + i%2);
+                    tmp[0] = i;
+                    total = total + tmp[0];
+                }
+                return concat(header, str_int(total));
+            }
+            fn main() {
+                let result = compute(16000, "first");
+                let other = compute(16001, "again");
+                println(result);
+                println(other);
+            }
+        """
+        binary, _ = self.build(source)
+        self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
+                         b"first127992000\nstart128008000\n")
+
+    def test_loop_results_and_pattern_payloads_survive_later_allocations(self):
+        self.check_both("""
+            enum Item { Some(str), None }
+            fn pick(n:i64) -> str {
+                for i in 0..n {
+                    let value = Some(concat("pick", str_int(i)));
+                    for j in 0..n {
+                        match value {
+                            Some(s) => { if j == 1 { return s; } }
+                            None => {}
+                        }
+                    }
+                }
+                return "";
+            }
+            fn carry(n:i64) -> str {
+                var last = "";
+                for i in 0..n {
+                    match Some(concat("save", str_int(i))) {
+                        Some(s) => { last = s; }
+                        None => {}
+                    }
+                }
+                return last;
+            }
+            fn main() {
+                let a = pick(3);
+                let b = carry(4);
+                let c = carry(7);
+                println(a);
+                println(b);
+                println(c);
+            }
+        """, b"pick0\nsave3\nsave6\n")
+
     def test_borrowed_and_stack_returns_need_no_arena(self):
         binary, marks = self.build("""
             struct Box { x: i64 }

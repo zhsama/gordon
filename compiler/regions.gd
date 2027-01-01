@@ -247,6 +247,14 @@ fn retain_through(loop: i64, owner: i64) {
     }
 }
 
+fn borrowed_input(f: i64, n: i64) -> bool {
+    if tag[n] != E_NAME {
+        return tag[n] == E_STR;
+    }
+    let d = binding[n];
+    return tag[d] == D_GLOBAL || (tag[d] == D_PARAM && binding[d] < region_of[f]);
+}
+
 fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
     var effects = 0;
     var n = first;
@@ -270,9 +278,14 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
                 // Lexical arena checking is complete. Record the owning loop.
                 region_of[n] = loop;
             } else if k == S_SET && tag[a] == E_NAME && ty[a] >= STR {
-                retain_through(loop, region_of[binding[a]]);
-            } else if k == S_RETURN && tag[a] == E_CALL && binding[a] == f {
-                // The next activation can consume a value from this frame.
+                let b = right[n];
+                if !borrowed_input(f, b) && !(tag[b] == E_NAME && binding[b] == binding[a]) {
+                    retain_through(loop, region_of[binding[a]]);
+                }
+            } else if k == S_RETURN && (
+                (ty[f] >= STR && !borrowed_input(f, a)) || (tag[a] == E_CALL && binding[a] == f)
+            ) {
+                // A result or the next tail activation can use loop storage.
                 retain_through(loop, 0);
             } else if k == E_CALL && ty[n] >= STR && allocates(n) {
                 effects = 1;
@@ -296,9 +309,7 @@ fn borrows_tail_inputs(f: i64) -> bool {
         if caller[edge] == f {
             var a = left[call_site[edge]];
             while a != 0 {
-                if ty[a] >= STR && tag[a] != E_STR && (
-                    tag[a] != E_NAME || (tag[binding[a]] != D_PARAM && tag[binding[a]] != D_GLOBAL)
-                ) {
+                if ty[a] >= STR && !borrowed_input(f, a) {
                     return false;
                 }
                 a = link[a];
@@ -310,17 +321,21 @@ fn borrows_tail_inputs(f: i64) -> bool {
 }
 
 fn plan_scopes(f: i64) -> i64 {
-    if scalar_only || ty[f] >= STR || function_publishes(f) || allocations[val[f]] == 0 {
+    if scalar_only || function_publishes(f) || allocations[val[f]] == 0 {
         return 0;
     }
     ensure_regions();
+    // Pattern bindings also use D_PARAM. Only the leading local IDs belong
+    // to the caller, so record the exclusive end of the formal parameters.
+    region_of[f] = binding[left[f]] + list_size(left[f]);
     var first = right[f];
     let stream = extra[left[f]];
     if stream != 0 {
         // The caller opened the stream. Start after its storage is released.
         first = link[stream];
     }
-    if scope_effects(f, first, 0) != 0 && incoming[val[f]] != 0 {
+    // A reference result can outlive this frame even when all loops rewind.
+    if scope_effects(f, first, 0) != 0 && ty[f] < STR && incoming[val[f]] != 0 {
         return mark_slot(f);
     }
     return 0;
