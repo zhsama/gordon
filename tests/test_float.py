@@ -262,6 +262,53 @@ class Binary64(unittest.TestCase):
                     want = want * 3 + (i if 4 <= i <= 12 else -1)
                 self.assertEqual(self.run_values(n), [str(want)], (flags, n))
 
+    def test_fixed_pair_sweep_preserves_per_element_order_and_writeback(self):
+        source = """
+            fn main() {
+                let x=vecf(SIZE);
+                let y=vecf(SIZE);
+                let v=vecf(SIZE);
+                let seed=f64_from_bits(parse_int(arg(1)));
+                let n=parse_int(arg(2));
+                for i in 0..SIZE {
+                    x[i]=to_f64(i)*0.125;
+                    v[i]=seed;
+                    y[i]=to_f64(i-1)/3.0;
+                }
+                var step=1;
+                while step<n {
+                    for i in 0..SIZE {
+                        let xi=x[i];
+                        for j in i+1..SIZE {
+                            let d=xi-x[j];
+                            let q=d/sqrt(d*d+1.0);
+                            UPDATES
+                        }
+                    }
+                    for i in 0..SIZE {
+                        x[i]=x[i]+v[i]*0.125;
+                    }
+                    step=step+1;
+                }
+                println(step);
+                for i in 0..SIZE { println(f64_bits(v[i])); println(f64_bits(x[i])); }
+            }
+        """
+        for size, updates in (
+            (4, "v[j]=v[j]-y[i]*q; v[i]=v[i]+y[j]*q;"),
+            (6, "v[j]=v[j]+q; v[i]=v[i]-d;"),
+            (5, "v[j]=v[j]-d*(y[i]*q); v[i]=v[i]+d*(y[j]*q);"),
+            (6, "v[j]=v[j]+d*(y[i]*q); v[i]=v[i]-d*(y[j]*q);"),
+        ):
+            program = source.replace("SIZE", str(size)).replace("UPDATES", updates)
+            for flags in (("--scalar",), (), ("--avx2",), ("--sse2",)):
+                self.compile(program, *flags)
+                outputs = [self.run_values(signed(x), steps) for steps in (0, 2, 19)
+                           for x in (0, SIGN, 1, 0xfff000000000002a, 0x7ff0000000000000)]
+                if flags == ("--scalar",):
+                    reference = outputs
+                self.assertEqual(outputs, reference, (size, flags))
+
     def test_casts_and_short_circuit(self):
         text = """
         fn main() {
