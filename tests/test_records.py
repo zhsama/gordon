@@ -100,7 +100,7 @@ class LocalValues(unittest.TestCase):
                 for i in 0..n {
                     if i % 3 == 0 { header = header; }
                     else if i % 3 == 1 { header = "start"; }
-                    else { header = initial; }
+                    else { var alias = initial; header = alias; }
                     let tmp = vec32(1024 + i%2);
                     tmp[0] = i;
                     total = total + tmp[0];
@@ -117,6 +117,32 @@ class LocalValues(unittest.TestCase):
         binary, _ = self.build(source)
         self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
                          b"first127992000\nstart128008000\n")
+
+    def test_rebound_references_survive_loop_and_tail_backedges(self):
+        self.check_both("""
+            var published:str = "";
+            fn publish(seed:str) {
+                for i in 0..3 {
+                    var row = seed;
+                    for j in 0..2 {
+                        if i == 1 && j == 1 { published = row; }
+                        if j == 0 { row = concat("row", str_int(i)); }
+                    }
+                }
+            }
+            fn carry(n:i64, seed:str) -> str {
+                let fresh = concat("item", str_int(n));
+                var next = seed;
+                if n == 2 { next = fresh; }
+                if n == 0 { return concat(next, fresh); }
+                return carry(n-1, next);
+            }
+            fn main() {
+                publish("initial");
+                println(carry(4, "initial"));
+                println(published);
+            }
+        """, b"item2item0\nrow1\n")
 
     def test_assigning_older_references_keeps_only_their_owning_iteration(self):
         binary, _ = self.build("""
@@ -528,7 +554,7 @@ class LocalValues(unittest.TestCase):
                 let data = vec32(1024 + n%2);
                 data[0] = n;
                 let saved = s;
-                let alias = saved;
+                var alias = saved;
                 if n%2==0 { return label(n-1,alias,total+data[0]); }
                 return label(n-1,s,total+data[0]);
             }

@@ -418,12 +418,13 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
         } else if k > E_NAME {
             // Resolve child expressions before their enclosing alias or assignment.
             effects = effects | scope_effects(f, a, loop) | scope_effects(f, right[n], loop);
-            if k == S_VAR && ty[n] >= STR {
-                // Lexical arena checking is complete. Record the owning loop.
-                region_of[n] = loop;
-            } else if k == S_LET && ty[n] >= STR {
-                // Classify aliases once in declaration order, even for long chains.
-                region_of[n] = reference_owner(f, a, loop);
+            if (k == S_VAR || k == S_LET) && ty[n] >= STR {
+                // Only rebound variables need their declaration's loop as owner.
+                if k == S_VAR && extra[n] != 0 {
+                    region_of[n] = loop;
+                } else {
+                    region_of[n] = reference_owner(f, a, loop);
+                }
             } else if k == S_SET && loop != 0 && tag[a] == E_NAME && ty[a] >= STR {
                 retain_assignment(f, n, loop);
             } else if k == S_RETURN && allow_tail_calls && direct_tail_call(f, a) {

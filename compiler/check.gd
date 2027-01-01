@@ -117,6 +117,10 @@ fn check_assignment(n: i64) {
             }
             if tag[d] == D_GLOBAL {
                 mark_publisher(current_fn);
+            } else {
+                // A later assignment can reach an earlier read via a loop backedge.
+                // Record any rebinding before inferring reference lifetimes.
+                extra[d] = n;
             }
         }
     } else if tag[target] != E_INDEX || ty[left[target]] == STR {
