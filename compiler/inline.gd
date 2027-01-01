@@ -79,7 +79,13 @@ fn emit_leaf(f: i64) -> bool {
 fn inline_leaf(call: i64, cc: i64, head: i64) -> i64 {
     let f = binding[call];
     let body = right[f];
-    if scalar_only || tag[f] != D_FN || extra[f] != 0 || tag[body] != S_RETURN || link[body] != 0 {
+    if scalar_only || tag[f] != D_FN || extra[f] != 0 {
+        return -1;
+    }
+    if tag[body] != S_RETURN || link[body] != 0 {
+        if cc == 0 && inline_parity(call, f) {
+            return 0;
+        }
         return -1;
     }
     let e = left[body];
@@ -156,4 +162,30 @@ fn inline_leaf(call: i64, cc: i64, head: i64) -> i64 {
     }
     inlined_calls = inlined_calls + 1;
     return result_head;
+}
+
+// A counted parity leaf has a fixed scratch convention and no frame.
+// Avoid duplicating its bounded suffix table across multiple call sites.
+fn inline_parity(call: i64, f: i64) -> bool {
+    let state = right[f];
+    if tag[state] != S_VAR || link[left[f]] != 0 || !refers(left[state], left[f]) || prev_call[
+        incoming[val[f]]
+    ] != 0 {
+        return false;
+    }
+    let count = link[state];
+    let loop = link[count];
+    let ret = link[loop];
+    if tag[count] != S_VAR || !zero_literal(left[count]) || tag[ret] != S_RETURN || link[ret] != 0 || !refers(
+        left[ret],
+        count
+    ) || parity_counter(loop) != count || !refers(left[left[loop]], state) {
+        return false;
+    }
+    generate(left[call]);
+    imm(DX, 0);
+    emit_parity(loop);
+    mov(AX, DX);
+    inlined_calls = inlined_calls + 1;
+    return true;
 }

@@ -80,6 +80,94 @@ class ScalarLoops(unittest.TestCase):
         """)
         self.assert_all_match(built, ())
 
+    def test_affine_skip_masks_and_loop_dependencies(self):
+        built = self.build_modes("""
+            fn jump(n: i64, s: i64, a: i64, b: i64) -> i64 {
+                if n <= 0 { return s; }
+                let t = (s * a + b) & 0x1ffffffff;
+                return jump(n - 1, t, a, b);
+            }
+            fn main() {
+                let a = parse_int(arg(1));
+                let b = parse_int(arg(2));
+                for trips in -1..39 {
+                    var s = -9223372036854775807;
+                    println(jump(trips, s, a, b));
+                    var n = trips;
+                    while n > 0 { s = (s * a + b) & 0x1ffffffff; n = n - 1; }
+                    println(s); println(n);
+                    for i in -1..trips { s = s * a + b; }
+                    println(s);
+                    for i in 0..trips { s = s * i + b; }
+                    for i in 0..trips { s = (s * a + b) & 0x567; }
+                    println(s);
+                }
+            }
+        """)
+        for args in [(0, -1), (1, 0), (-1, 9223372036854775807), (1103515245, 12345)]:
+            self.assert_all_match(built, args)
+
+    def test_repeated_sum_with_tails_wrapping_and_mutation(self):
+        built = self.build_modes("""
+            fn main() {
+                let a = vec(333);
+                for i in 0..333 { a[i] = (i * 7 + 15) % 39; }
+                for i in 0..333 { println(a[i]); }
+                for size in 0..34 {
+                    let v = vec(size);
+                    for i in 0..size { v[i] = i * 9223372036854775807; }
+                    for passes in -1..4 {
+                        var p = 0;
+                        var s = -17;
+                        while p < passes {
+                            for i in 0..len(v) { s = s - v[i]; }
+                            p = p + 1;
+                        }
+                        println(p); println(s);
+                        var u = 1u64;
+                        for j in 0..passes {
+                            for i in 0..len(v) { u = u + u64(v[i]); }
+                        }
+                        println(i64(u));
+                        for j in 0..passes {
+                            for i in 0..len(v) { s = s + v[i]; v[i] = i; }
+                        }
+                        println(s);
+                    }
+                }
+            }
+        """)
+        self.assert_all_match(built, ())
+
+    def test_parity_signed_overflow_and_wrapped_counter(self):
+        built = self.build_modes("""
+            fn steps(start: i64) -> i64 {
+                var n = start;
+                var s = 0;
+                while n != 1 {
+                    if n % 2 == 0 { n = n / 2; } else { n = n * 3 + 1; }
+                    s = s + 1;
+                }
+                return s;
+            }
+            fn stop(start: i64) {
+                var n = start;
+                var s = 9223372036854775806;
+                while n > 1 {
+                    if (n & 1) == 0 { n = n / 2; s = s + 1; }
+                    else { n = n * 3 + 1; s = s + 1; }
+                }
+                println(n); println(s);
+            }
+            fn main() {
+                for i in 1..513 { println(steps(i)); }
+                stop(-9223372036854775807 - 1); stop(-7); stop(0); stop(1); stop(27);
+                stop(3074457345618258603); stop(6148914691236517205);
+                stop(6148914691236517207);
+            }
+        """)
+        self.assert_all_match(built, ())
+
     def test_scaled_lea_direct_dest_all_registers_and_u64_boundaries(self):
         # Exercises scaled_regs (*2/4/8, <<1/2/3, with/without base, disp8/disp32)
         # across >8 live registers including R12/R13, self-referential updates, and u64 ops.

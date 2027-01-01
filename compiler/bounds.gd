@@ -68,6 +68,18 @@ fn index_max(n: i64, depth: i64) -> i64 {
             if op == '&' && c >= 0 {
                 return c;
             }
+            if (op == '+' || op == '*') && c >= 0 {
+                let upper = index_max(a, depth - 1);
+                if upper < 0 {
+                    return -1;
+                }
+                if op == '+' && upper <= 0x7fffffffffffffff - c {
+                    return upper + c;
+                }
+                if op == '*' && (c == 0 || upper <= 0x7fffffffffffffff / c) {
+                    return upper * c;
+                }
+            }
             if op == '%' && c > 0 && (ty[a] == U64 || index_max(a, depth - 1) >= 0) {
                 return c - 1;
             }

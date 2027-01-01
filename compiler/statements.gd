@@ -45,6 +45,11 @@ fn generate_loop(n: i64) {
     }
     // A bulk prefix cannot skip a checked header or backedge.
     if extra[n] == 0 {
+        if !scalar_only && slot[n] == 0 && (
+            affine_loop(n) || repeated_sum(n) || modulo_fill(n) || parity_loop(n)
+        ) {
+            return;
+        }
         if emit_series(n) || masked_recurrence(n) {
             return;
         }
@@ -470,7 +475,9 @@ fn generate_fn(f: i64) {
         first = stream_body(param, first, extra[param]);
         frame_mark(mark);
     }
-    generate_block(first);
+    if !affine_tail(f) {
+        generate_block(first);
+    }
     resolve(return_jumps, offset);
     if extra[f] != 0 {
         if ty[f] != VOID {
