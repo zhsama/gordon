@@ -44,6 +44,6 @@ jobs:
             test_compiler.Native.test_reject_invalid_programs_during_check \
             test_compiler.Native.test_type_argument_diagnostics_use_the_current_file_and_scope
       - name: Check type-checking costs against matched controls
-        run: python3 -B candidate/bench/check_compiler.py
+        run: python3 -B candidate/bench/compiler/check_performance.py
       - name: Verify routes and compare performance
         run: python3 -B candidate/bench/dijkstra/check_performance.py --baseline baseline

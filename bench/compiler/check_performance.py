@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 
-COMPILER = Path(__file__).resolve().parents[1] / "bin/gordonc"
+COMPILER = Path(__file__).resolve().parents[2] / "bin/gordonc"
 LIMIT = 4.0
 
 
