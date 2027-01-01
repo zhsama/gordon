@@ -422,5 +422,5 @@ fn float_prefix(loop: i64) -> bool {
     if scalar_only || sse2_only || !uses_float || slot[loop] != 0 || histogram_call != 0 {
         return false;
     }
-    return val[loop] != 0 && (fp_rows(loop) || ordered_prefix(loop));
+    return val[loop] != 0 && (fp_rows(loop) || ordered_prefix(loop) || recurrence_prefix(loop));
 }

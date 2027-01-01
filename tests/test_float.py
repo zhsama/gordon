@@ -233,6 +233,35 @@ class Binary64(unittest.TestCase):
                 self.assertEqual(r.returncode, 101)
                 self.assertIn(b"index out of bounds", r.stderr)
 
+    def test_bounded_recurrence_never_reactivates_failed_lanes(self):
+        # The sign alternates so a failed lane would become true again if
+        # only the final comparison were observed. Exercise both the initial
+        # test and the test after the last allowed iteration.
+        source = """
+            fn main() {
+                let n=parse_int(arg(1));
+                var r=0;
+                for i in 1..n {
+                    var x=to_f64(i)-8.0;
+                    var j=0;
+                    while j<4 && x<=4.0 {
+                        x=0.0-x;
+                        j=j+1;
+                    }
+                    r=r*3;
+                    if x<=4.0 { r=r+i; } else { r=r-1; }
+                }
+                println(r);
+            }
+        """
+        for flags in ((), ("--avx2",), ("--sse2",), ("--scalar",)):
+            self.compile(source, *flags)
+            for n in (0, 1, 8, 9, 10, 17, 21):
+                want = 0
+                for i in range(1, n):
+                    want = want * 3 + (i if 4 <= i <= 12 else -1)
+                self.assertEqual(self.run_values(n), [str(want)], (flags, n))
+
     def test_casts_and_short_circuit(self):
         text = """
         fn main() {
