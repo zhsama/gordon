@@ -100,6 +100,21 @@ class FoldLeft(unittest.TestCase):
                 for lo, hi in (("-1", "16"), ("0", "258")):
                     self.assertIn("index out of bounds", self.invoke(self.binary, lo, hi, status=101))
 
+    def test_float_output_preserves_compact_unsigned_vec_sums(self):
+        self.source.write_text("""
+            fn main() {
+                let v=vec(129);
+                for i in 0..len(v) { v[i]=0xffffffff; }
+                println(f64_from_bits(1));
+                println(fold_left(i in 0..len(v), x=0, x+v[i]));
+                println(str_float(f64_from_bits(0x7fefffffffffffff)));
+            }
+        """)
+        for flags in ([], ["--scalar"]):
+            self.build(*flags, compact_vec=1)
+            self.assertEqual(self.invoke(self.binary).splitlines(),
+                             ["5e-324", str(129 * (2**32 - 1)), "1.7976931348623157e+308"])
+
     def test_fold_reads_deferred_flags_before_arena_reuse(self):
         self.source.write_text("""
             fn main() {

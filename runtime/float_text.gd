@@ -2,9 +2,10 @@ const float_text_base: i64 = 1_000_000_000;
 
 // For negative binary exponents use 2^-k = 5^k * 10^-k. Padding with
 // decimal zeros makes the later division an integral number of limbs.
-fn float_text_power(exponent: i64, padding: i64) -> vec {
+fn float_text_power(exponent: i64, padding: i64) -> vec32 {
     // 5^1076 * 10^8 takes at most 85 limbs. Leave one zero limb above it.
-    let power = vec(86);
+    // Base-10^9 limbs fit in 32 bits and must not force a wide user vec layout.
+    let power = vec32(86);
     var first = 1;
     for i in 0..padding {
         first = first * 10;
@@ -45,7 +46,7 @@ fn float_text_power(exponent: i64, padding: i64) -> vec {
 
 // Return twice floor(m * power / base^skip), plus one for a nonzero
 // remainder. Splitting m keeps each limb product within signed i64.
-fn float_text_scaled(power: vec, skip: i64, m: i64) -> i64 {
+fn float_text_scaled(power: vec32, skip: i64, m: i64) -> i64 {
     let high = m / float_text_base;
     let low = m - high * float_text_base;
     var carry = 0;
