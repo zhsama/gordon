@@ -72,6 +72,7 @@ def generate(*, frozen_x86: bool = False) -> str:
                          (SOURCE / "float_io.gd").read_text(encoding="utf-8")))
     word_math = (SOURCE / "uint_math.gd").read_bytes()
     lines.append(literal("RT_FLOAT_IO", library.encode("utf-8")))
+    lines.append(literal("RT_EQUALITY", (SOURCE / "equality.gd").read_bytes()))
     lines.append(literal("RT_UINT_MATH", word_math))
     lines.append(literal("RT_UINT_IO", (SOURCE / "uint_io.gd").read_bytes()))
     # Compile the same rounding and unsigned division algorithms into gordonc.

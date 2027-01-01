@@ -269,15 +269,17 @@ var has_stream_inputs: bool = false;
 var has_allocations: bool = false;
 
 fn optimize(portable: bool) {
+    if len(equality_workers) != 0 {
+        lower_equality();
+    }
     if has_ghost_steps {
         erase_ghost_steps();
     }
     var previous = 0;
     var found = false;
     var wide = scalar_only || portable || !uses_vec;
-    var compared = vec32(0);
-    var tags = tag;
-    var lefts = left;
+    let tags = tag;
+    let lefts = left;
     var n = 1;
     while n <= nodes {
         let k = tags[n];
@@ -293,13 +295,6 @@ fn optimize(portable: bool) {
             let ak = tags[a];
             if ak >= E_INT && ak <= E_FLOAT {
                 fold_literal(n, k, a);
-            } else if has_equality && k == E_BINARY && extra[n] != 0 && !scalar_only {
-                if len(compared) == 0 {
-                    compared = vec32(next_name);
-                }
-                reuse_equal_fields(n, extra[n], compared);
-                tags = tag;
-                lefts = left;
             }
         } else if has_ghost_rules && (k == D_FN || k == S_WHILE) {
             if extra[n] != 0 {
@@ -318,9 +313,6 @@ fn optimize(portable: bool) {
             previous = n;
         }
         n = n + 1;
-    }
-    if len(compared) != 0 {
-        checker_tables(len(sizes), len(tag));
     }
     compact_vec = found && !wide;
     if !portable {

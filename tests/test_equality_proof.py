@@ -33,14 +33,18 @@ class EqualityProofs(unittest.TestCase):
                 for i in range(1, depth + 1):
                     code.append(f"let {arg}{i}=T{i}({arg}{i - 1},{arg}{i - 1});")
             code.append(f"assert((a{depth}==b{depth})==(a==b)); }}")
+        code.append("fn main() { check3(0,1); check8(1,1); }")
         self.source.write_text("\n".join(code))
-        self.cli("verify", self.source, "--total", "--emit-smt", self.trace)
+        executable = self.source.with_suffix("")
+        self.cli("verify", self.source, "--total", "--emit-smt", self.trace,
+                 "--erase-contracts", "-o", executable)
+        subprocess.run([executable], check=True, timeout=15)
         small, = self.trace.glob("*-check3.smt2")
         large, = self.trace.glob("*-check8.smt2")
         # Five more levels multiply the field count by 32. A shared value
         # should require only one new comparison per level in the caller.
         self.assertLess(large.stat().st_size, 4 * small.stat().st_size)
-        self.cli("replay", self.trace, "--jobs", "2", "--source", self.source)
+        self.cli("replay", self.trace, "--jobs", "2", "--source", self.source, "--binary", executable)
 
     def test_guarded_comparison_reinstates_visible_byte_witness(self):
         source = """

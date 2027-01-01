@@ -126,9 +126,46 @@ class Equality(unittest.TestCase):
                 prev = f"{v}{depth - 1}"
                 body.append(f"let {v}{depth}={name}({prev},{depth},{prev});")
         body.append("assert(n42!=n42); println(a42==b42);")
-        self.source.write_text("\n".join(code + ["fn main(){", *body, "}"]))
-        self.invoke(CC, self.source, "-o", self.exe)
-        self.assertEqual(self.invoke(self.exe), "true\n")
+        self.check("\n".join(code + ["fn main(){", *body, "}"]), "true\n")
+
+    def test_crossed_sharing_through_records_and_variants(self):
+        # No siblings share a child. Each grandchild pair is reached via
+        # both parents, giving 2**42 paths but only two pairs per level.
+        types = ["struct L0 { value:f64 }"]
+        body = ["let a0=L0(0.0); let b0=L0(1.0); let c0=L0(-0.0); let d0=L0(1.0);",
+                "let n0=L0(0.0/0.0);"]
+        for depth in range(1, 43):
+            prev = depth - 1
+            if depth % 2:
+                ctor = f"L{depth}"
+                types.append(f"struct {ctor} {{ l:L{prev}, r:L{prev} }}")
+            else:
+                ctor = f"Pair{depth}"
+                types.append(f"enum L{depth} {{ {ctor}(L{prev}, L{prev}), Empty{depth} }}")
+            for name, other in ("ab", "ba", "cd", "dc"):
+                body.append(f"let {name}{depth}={ctor}({name}{prev},{other}{prev});")
+            # The only NaN lies at the very end of the traversal.
+            body.append(f"let n{depth}={ctor}(a{prev},n{prev});")
+        source = "\n".join(types) + """
+            var calls:i64=0;
+            fn step(x:L42, n:i64)->L42 { calls=calls*10+n; return x; }
+            pure fn same[T](x:T,y:T)->bool { return x==y; }
+            fn main(){
+        """ + "\n".join(body) + """
+                assert(step(a42,1)==step(c42,2));
+                assert(calls==12);
+                arena { assert(same(a41,c41) && same(a42,c42)); }
+                assert(a42!=Pair42(c41,c41));
+                assert(Pair42(a41,a41)!=c42);
+                assert(a42!=Empty42());
+                assert(n42!=n42);
+                println(calls);
+            }
+        """
+        self.check(source, "12\n")
+        self.assertEqual(self.invoke(CC, "--dump-ir", self.source),
+                         self.invoke(CC, "--emit-ir", self.source, "-o", self.exe))
+        self.assertEqual(self.invoke(self.exe), "12\n")
 
     def test_errors_identify_incompatible_anonymous_and_mutable_values(self):
         for source, message in (
@@ -175,9 +212,8 @@ class Equality(unittest.TestCase):
         self.assertIn("postcondition", why)
 
     def test_equality_growth_in_arena_and_constructor_only_scopes(self):
-        # Trigger reuse_equal_fields growing the AST inside fold.gd while an
-        # arena exists, plus constructor-only allocation propagation and
-        # transitive global publication without any explicit arena.
+        # Exercise constructors in an arena, constructor-only allocation
+        # propagation and transitive global publication outside the arena.
         fields = ", ".join(f"f{i}: i64" for i in range(24))
         vals = ", ".join(str(i) for i in range(24))
         compares = "".join(

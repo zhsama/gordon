@@ -160,6 +160,9 @@ fn check_pure_calls() {
         }
         named_error(unresolved, "pure fn depends on a recursive call: ", val[unresolved]);
     }
+    if has_equality && emit_code {
+        plan_equality(queue);
+    }
 }
 
 fn check_regions() {
