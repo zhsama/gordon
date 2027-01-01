@@ -162,6 +162,34 @@ class QuantifiedDivision(QuantifiedProgram):
         bad = source.replace("len(a) == 1", "len(a) == 2 && x == -3")
         self.assertIn("x=-3", self.check_failure(bad, "cannot prove assertion"))
 
+    def test_remainder_with_a_self_inverse_permutation(self):
+        source = """
+            fn index(keys: vec, key: i64)
+                requires len(keys) > 0 && len(keys) <= 2 && key >= 0;
+                requires forall(i in 0..len(keys), keys[i] >= 0);
+                requires forall(i in 0..len(keys), keys[i] < len(keys));
+                requires forall(i in 0..len(keys), forall(j in 0..len(keys),
+                    i == j || keys[i] != keys[j]));
+                requires forall(i in 0..len(keys), keys[keys[i]] == i);
+            {
+                let p = key % len(keys);
+                assert(p >= 0 && p < len(keys));
+            }
+            fn main() {
+                let keys = vec(2);
+                keys[1] = 1;
+                index(keys, 1);
+            }
+        """
+        self.file.write_text(source)
+        self.cli("verify", self.file, "--total")
+        trace = self.directory / "trace"
+        self.cli("verify", self.file, "--total", "--emit-smt", trace)
+        self.cli("replay", trace, "--source", self.file)
+        bad = source.replace("p >= 0 && p < len(keys)", "p == 0")
+        error = self.check_failure(bad, "cannot prove assertion", trap="assertion")
+        self.assertIn("len(keys)=2", error)
+
     def test_previous_array_model_cannot_rule_out_a_loop_entry(self):
         # The first branch supplies a feasible zero cell, but a different
         # input can still enter the loop. A failed hint must fall back.

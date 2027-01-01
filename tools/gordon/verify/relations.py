@@ -189,9 +189,12 @@ def short_models(solver, active, formula, witness, indexed):
         # A paired predicate can admit a single cell or require the
         # smallest nontrivial odd size when an even size is impossible.
         divisors = (1, 2, 3) if chain else (2 if paired else 1,)
+        # Propagate fixed divisors through larger conjunctions. Recorded
+        # proofs must retain the original tactic for byte-for-byte replay.
+        tactic = pinned if solver.trace is None and len(active) >= 4 else ground
         for divisor in divisors:
             units = " ".join(f"(= {d} {integer(divisor)})" for _, _, d in solver.remainders)
-            yield f"divisor {divisor}", f"(and {units} {formula} {narrow})", ground, remember
+            yield f"divisor {divisor}", f"(and {units} {formula} {narrow})", tactic, remember
     # Larger models can still reuse the cached cells before the
     # unpinned expansion and the full quantified fallback.
     if remember and prior and narrow != short:
