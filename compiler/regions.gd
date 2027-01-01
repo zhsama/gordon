@@ -274,14 +274,19 @@ fn borrows_result(n: i64) -> bool {
     return allocations[val[d]] == 0 && !returns_constructor(d) && !function_publishes(d);
 }
 
-// The function ID denotes storage borrowed across a tail jump. Zero means
-// local to this invocation, and a loop ID means local to that iteration.
-fn reference_owner(f: i64, n: i64, loop: i64) -> i64 {
+fn reference_base(n: i64) -> i64 {
     var base = n;
     while tag[base] == E_FIELD {
         // Record fields are immutable and live at least as long as the record.
         base = left[base];
     }
+    return base;
+}
+
+// The function ID denotes storage borrowed across a tail jump. Zero means
+// local to this invocation, and a loop ID means local to that iteration.
+fn reference_owner(f: i64, n: i64, loop: i64) -> i64 {
+    let base = reference_base(n);
     if tag[base] == E_STR {
         return f;
     }
@@ -323,6 +328,29 @@ fn branch_owner(f: i64, loop: i64, a: i64, b: i64) -> i64 {
         cursor = region_of[cursor];
     }
     return cursor;
+}
+
+fn variable_owner(f: i64, d: i64, loop: i64) -> i64 {
+    var owner = reference_owner(f, left[d], loop);
+    var update = extra[d];
+    while update != 0 && owner != loop {
+        let base = reference_base(right[update]);
+        if tag[base] == E_NAME {
+            let src = binding[base];
+            if src != d && tag[src] != D_GLOBAL && tag[src] != D_CONST {
+                // Local IDs follow declaration order. A later binding may
+                // borrow from a nested iteration we have not visited yet.
+                if binding[src] >= binding[d] {
+                    return loop;
+                }
+                owner = branch_owner(f, loop, owner, reference_owner(f, base, loop));
+            }
+        } else if tag[base] != E_STR {
+            return loop;
+        }
+        update = extra[update];
+    }
+    return owner;
 }
 
 fn retain_assignment(f: i64, n: i64, loop: i64) {
@@ -418,13 +446,10 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
         } else if k > E_NAME {
             // Resolve child expressions before their enclosing alias or assignment.
             effects = effects | scope_effects(f, a, loop) | scope_effects(f, right[n], loop);
-            if (k == S_VAR || k == S_LET) && ty[n] >= STR {
-                // Only rebound variables need their declaration's loop as owner.
-                if k == S_VAR && extra[n] != 0 {
-                    region_of[n] = loop;
-                } else {
-                    region_of[n] = reference_owner(f, a, loop);
-                }
+            if k == S_VAR && ty[n] >= STR {
+                region_of[n] = variable_owner(f, n, loop);
+            } else if k == S_LET && ty[n] >= STR {
+                region_of[n] = reference_owner(f, a, loop);
             } else if k == S_SET && loop != 0 && tag[a] == E_NAME && ty[a] >= STR {
                 retain_assignment(f, n, loop);
             } else if k == S_RETURN && allow_tail_calls && direct_tail_call(f, a) {

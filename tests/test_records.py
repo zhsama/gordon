@@ -126,7 +126,11 @@ class LocalValues(unittest.TestCase):
                     var row = seed;
                     for j in 0..2 {
                         if i == 1 && j == 1 { published = row; }
-                        if j == 0 { row = concat("row", str_int(i)); }
+                        if j == 0 {
+                            let fresh = concat("row", str_int(i));
+                            row = fresh;
+                        }
+                        if i == 2 { row = seed; }
                     }
                 }
             }
@@ -159,7 +163,9 @@ class LocalValues(unittest.TestCase):
                         let scratch = vec32(1024+j%2);
                         scratch[0] = j;
                         copy = seed;
-                        let alias = input.name;
+                        var alias = input.name;
+                        if j%2 == 0 { alias = row.name; }
+                        if j == 1 { alias = seed; }
                         field = alias;
                         inner = copy;
                         if i == 1 && scratch[0] == 2 { kept = row.name; }

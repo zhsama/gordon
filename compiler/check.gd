@@ -119,7 +119,8 @@ fn check_assignment(n: i64) {
                 mark_publisher(current_fn);
             } else {
                 // A later assignment can reach an earlier read via a loop backedge.
-                // Record any rebinding before inferring reference lifetimes.
+                // Link all rebindings before inferring reference lifetimes.
+                extra[n] = extra[d];
                 extra[d] = n;
             }
         }
