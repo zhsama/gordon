@@ -50,6 +50,36 @@ class ScalarLoops(unittest.TestCase):
             else:
                 self.assertEqual(got, ref, (name, args, ref, got))
 
+    def test_signed_parity_reuse_and_nonnegative_quotients(self):
+        built = self.build_modes("""
+            fn check(x: i64) {
+                var answer = 0;
+                if x % 2 == 0 { answer = x * 3 + 1; } else { answer = x * 5; }
+                if (x & 1) != 0 { answer = answer + 7; } else { answer = 0; }
+                println(answer);
+                println(if x % 2 != 0 { x % 2 } else { x });
+                var total = 0;
+                for i in 0..17 {
+                    total = total + i / 8 + i % 4 + (x & 127) / 2 + x / 8 + x % 4;
+                }
+                println(total);
+                while true {
+                    if x % 2 == 0 { break; }
+                    let r = x % 2;
+                    println(r);
+                    break;
+                }
+            }
+            fn main() {
+                check(-9223372036854775807 - 1);
+                check(-11);
+                check(0);
+                check(65);
+                check(9223372036854775807);
+            }
+        """)
+        self.assert_all_match(built, ())
+
     def test_scaled_lea_direct_dest_all_registers_and_u64_boundaries(self):
         # Exercises scaled_regs (*2/4/8, <<1/2/3, with/without base, disp8/disp32)
         # across >8 live registers including R12/R13, self-referential updates, and u64 ops.

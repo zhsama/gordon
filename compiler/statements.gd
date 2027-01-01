@@ -177,7 +177,7 @@ fn generate_if(n: i64) -> i64 {
         }
         return next;
     }
-    if no == 0 && select_updates(n) {
+    if (no == 0 && select_updates(n)) || (no != 0 && select_assignment(n)) {
         return next;
     }
     let skip = condition(left[n], false, 0);
