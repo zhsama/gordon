@@ -118,6 +118,40 @@ class LocalValues(unittest.TestCase):
         self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
                          b"first127992000\nstart128008000\n")
 
+    def test_assigning_older_references_keeps_only_their_owning_iteration(self):
+        binary, _ = self.build("""
+            struct Meta { name:str }
+            fn run(input:Meta) -> str {
+                let seed = concat("id", str_int(len(input.name)));
+                var kept = "";
+                var copy = "";
+                var field = "";
+                for i in 0..3 {
+                    let row = Meta(concat("row", str_int(i)));
+                    var inner = "";
+                    for j in 0..4096 {
+                        let scratch = vec32(1024+j%2);
+                        scratch[0] = j;
+                        copy = seed;
+                        let alias = input.name;
+                        field = alias;
+                        inner = copy;
+                        if i == 1 && scratch[0] == 2 { kept = row.name; }
+                    }
+                    assert(inner == seed);
+                }
+                return concat(concat(copy, field), kept);
+            }
+            fn main() {
+                let a = run(Meta("one"));
+                let b = run(Meta("four"));
+                println(a);
+                println(b);
+            }
+        """)
+        self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
+                         b"id3onerow1\nid4fourrow1\n")
+
     def test_loop_results_and_pattern_payloads_survive_later_allocations(self):
         self.check_both("""
             enum Item { Some(str), None }

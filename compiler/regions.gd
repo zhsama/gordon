@@ -263,21 +263,54 @@ fn retain_through(loop: i64, owner: i64) {
     }
 }
 
-fn borrowed_input(f: i64, n: i64) -> bool {
-    if tag[n] != E_NAME {
-        return tag[n] == E_STR;
+// The function ID denotes storage borrowed across a tail jump. Zero means
+// local to this invocation, and a loop ID means local to that iteration.
+fn reference_owner(f: i64, n: i64, loop: i64) -> i64 {
+    var base = n;
+    while tag[base] == E_FIELD {
+        // Record fields are immutable and live at least as long as the record.
+        base = left[base];
     }
-    let d = binding[n];
-    if tag[d] == S_LET {
-        return region_of[d] != 0;
+    if tag[base] == E_STR {
+        return f;
     }
-    return tag[d] == D_GLOBAL || (tag[d] == D_PARAM && binding[d] < region_of[f]);
+    if tag[base] == E_NAME {
+        let d = binding[base];
+        if tag[d] == S_LET || tag[d] == S_VAR {
+            return region_of[d];
+        }
+        if tag[d] == D_GLOBAL || tag[d] == D_CONST || (
+            tag[d] == D_PARAM && binding[d] < region_of[f]
+        ) {
+            return f;
+        }
+    }
+    return loop;
+}
+
+fn retain_assignment(f: i64, n: i64, loop: i64) {
+    let source = reference_owner(f, right[n], loop);
+    if source == f || source == 0 {
+        return;
+    }
+    let owner = region_of[binding[left[n]]];
+    // Either the target is inside the source's lifetime, or the source
+    // must outlive its own loop. Younger loops can always rewind.
+    var cursor = loop;
+    while cursor != owner && cursor != source {
+        cursor = region_of[cursor];
+    }
+    retain_through(cursor, owner);
 }
 
 // A returned reference may own storage from any active loop. Preserve it
 // only on that exit. Explicit arenas already prohibit returning references.
 fn should_reset_on_return(a: i64) -> bool {
-    return arena_top != 0 && (ty[current_fn] < STR || borrowed_input(current_fn, a));
+    if arena_top == 0 || ty[current_fn] < STR {
+        return arena_top != 0;
+    }
+    let source = reference_owner(current_fn, a, arena_top);
+    return source == current_fn || source == 0;
 }
 
 var allow_tail_calls: bool = false;
@@ -290,7 +323,7 @@ const TAIL_CARRIES: i64 = 4;
 fn tail_effect(f: i64, call: i64) -> i64 {
     var a = left[call];
     while a != 0 {
-        if ty[a] >= STR && !borrowed_input(f, a) {
+        if ty[a] >= STR && reference_owner(f, a, 0) != f {
             return TAIL_CARRIES;
         }
         a = link[a];
@@ -322,12 +355,9 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
                 region_of[n] = loop;
             } else if k == S_LET && ty[n] >= STR {
                 // Classify aliases once in declaration order, even for long chains.
-                region_of[n] = bit(borrowed_input(f, a));
-            } else if k == S_SET && tag[a] == E_NAME && ty[a] >= STR {
-                let b = right[n];
-                if !borrowed_input(f, b) && !(tag[b] == E_NAME && binding[b] == binding[a]) {
-                    retain_through(loop, region_of[binding[a]]);
-                }
+                region_of[n] = reference_owner(f, a, loop);
+            } else if k == S_SET && loop != 0 && tag[a] == E_NAME && ty[a] >= STR {
+                retain_assignment(f, n, loop);
             } else if k == S_RETURN {
                 if allow_tail_calls && tag[a] == E_CALL && binding[a] == f && region_of[a] == 0 {
                     // A loop mark would block the jump. Ordinary recursive
