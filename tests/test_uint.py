@@ -90,6 +90,18 @@ class Unsigned(unittest.TestCase):
         error = self.compile("fn parse_uint() {} fn main() {}", "--check", error=True)
         self.assertIn(b"reserved name", error)
 
+    def test_local_conversion_names_do_not_load_numeric_io(self):
+        def nodes(name):
+            source = f"fn main() {{ let {name} = 42; println({name}); }}"
+            stats = dict(field.split(b"=") for field in self.compile(source, "--stats").split())
+            self.assertEqual(subprocess.check_output([self.exe], timeout=5), b"42\n")
+            return int(stats[b"nodes"])
+
+        baseline = nodes("number")
+        for name in ("parse_uint", "str_uint", "parse_float", "str_float", "sqrt"):
+            with self.subTest(name=name):
+                self.assertEqual(nodes(name), baseline)
+
     def test_text_io_and_failure_before_output(self):
         source = """
             fn main() {

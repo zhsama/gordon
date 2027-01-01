@@ -145,13 +145,13 @@ fn primary() -> i64 {
         return basic_node(E_FLOAT, at, v, 0, 0);
     }
     if identifier_token(t) || array_type(t) || word_type(t) {
-        if t < RESULT_ID {
-            builtin_usage(t);
-        }
         advance();
         let canonical = if has_aliases { source_name(t) } else { t };
         var id = canonical;
         if token == '(' {
+            if t < RESULT_ID {
+                builtin_usage(t);
+            }
             advance();
         } else if token == '[' && t >= USER_NAME && type_call_ahead() {
             id = parse_application(canonical, at);
