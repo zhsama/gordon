@@ -14,7 +14,7 @@ from typing import Any
 
 from . import SCHEMA_VERSION, __version__
 from .aggregate import build_section_summaries, finalize_group_comparisons
-from .disclosures import collect_case_disclosures
+from .disclosures import collect_case_disclosures, detect_disclosure_profile_for_report
 from .host_probe import (
     SingleRunResult,
     build_child_env,
@@ -316,9 +316,12 @@ def execute_suite(
         high_noise_iqr_pct=config.noise_iqr_warn_pct,
     )
 
+    gordon_id = _detect_gordon_identity(config.gordon_sdk_dir, config.gordon_source_rev)
+    disc_profile = detect_disclosure_profile_for_report({"gordon_identity": gordon_id, "groups": group_results})
     raw_report: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "tool_version": __version__,
+        "disclosure_profile": disc_profile,
         "mode": config.mode,
         "is_formal": config.mode == "formal",
         "disclaimer": (
@@ -327,7 +330,7 @@ def execute_suite(
             else "Formal pinned single-core local measurement (default OS ASLR & privileges)"
         ),
         "machine": machine_info(affinity, probe_info, utc_iso),
-        "gordon_identity": _detect_gordon_identity(config.gordon_sdk_dir, config.gordon_source_rev),
+        "gordon_identity": gordon_id,
         "probe": probe_info,
         "startup_overhead_probe": startup_probe,
         "protocol": {

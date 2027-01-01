@@ -166,7 +166,8 @@ def check_sources_hygiene(
     std_cases = [s.case for s in selected if s.is_std_pkg]
     if std_cases:
         assert std_pkg_root is not None
-        pkgs = (["json_lib"] if any(c in ("json", "json_strict") for c in std_cases) else []) + std_cases
+        needs_json_lib = any("json_lib" in comp for s in selected for comp in s.companion_sources)
+        pkgs = (["json_lib"] if needs_json_lib else []) + std_cases
         for pkg in pkgs:
             pkg_dir = std_pkg_root / pkg
             for subcmd in (("fmt", "--check"), ("check", "--locked"), ("lint", "--locked")):

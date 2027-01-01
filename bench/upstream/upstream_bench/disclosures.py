@@ -10,6 +10,22 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+DISCLOSURE_PROFILE_V1_LEGACY = "gordon-v1-ab93eb57"
+DISCLOSURE_PROFILE_V2_CURRENT = "gordon-v2-current"
+VALID_DISCLOSURE_PROFILES = frozenset({
+    DISCLOSURE_PROFILE_V1_LEGACY,
+    DISCLOSURE_PROFILE_V2_CURRENT,
+})
+
+# Frozen historical Gordon SDK/commit identity from results/linux-x86_64-run{1,2}.json.
+FROZEN_V1_GORDONC_SHAS = frozenset({
+    "1b8dea4ea67c34939a87d0bd549e81da3c3d7a297f14f2f79cad6af0e9b7e945",
+})
+FROZEN_V1_REVISIONS = frozenset({
+    "ab93eb575c17ef71e49ec61e574446e1b004803d",
+})
+FROZEN_V1_GORDONC_PREFIX = "gordonc sha256:1b8dea4ea67c"
+
 
 @dataclass(frozen=True)
 class WorkloadDisclosure:
@@ -136,7 +152,96 @@ CASE_RANKING_POLICIES: dict[tuple[str, str], CaseRankingPolicy] = {
 }
 
 
-def get_case_policy(suite: str, case: str) -> CaseRankingPolicy:
+# Current Gordon (gordon-v2-current) case ranking policy overrides.
+# Historical reports (gordon-v1-ab93eb57) continue using CASE_RANKING_POLICIES verbatim.
+CURRENT_CASE_RANKING_POLICIES: dict[tuple[str, str], CaseRankingPolicy] = {
+    ("threeway", "collatz"): CaseRankingPolicy(
+        track="track1_codegen", allow_unified_ranking=False,
+        policy_note="Default Gordon native (tzcnt+shr/shrx + odd-tail table), Grace v0.5.2 (tzcnt+shrx), & Ichor v0.20.0 (MOP_CTZ64) collapse even runs vs scalar loop in Blood/historical/Gordon LLVM+C; no unified ranking across differing work.",
+    ),
+    ("threeway", "vec_sum"): CaseRankingPolicy(
+        track="track1_codegen", allow_unified_ranking=False,
+        policy_note="Gordon native (compact_vec=1 + 1x500 hoist + AVX-512/AVX2), Grace v0.5.2/0.2.17, & Ichor v0.20/0.1.0 fold 500 passes into 1x500 vs full 500 passes (4 GB) in Blood/ichor:no_alg_opt/Gordon LLVM+C; no unified ranking or cross-work multiplier.",
+    ),
+    ("threeway", "quicksort_2m"): CaseRankingPolicy(
+        track="track1_codegen", allow_unified_ranking=False,
+        policy_note="Gordon native combines compact_vec=1 (~8 MB) + AVX-512 partition/insertion dispatch, Grace v0.5.2 rewrites to BlockQuicksort (B=32), Ichor uses double recursion; no unified ranking.",
+    ),
+    ("threeway", "tail_lcg"): CaseRankingPolicy(
+        track="track1_codegen", allow_unified_ranking=False,
+        policy_note="Gordon native, Grace v0.5.2/0.2.17, & Ichor v0.20/0.1.0 fold 50M steps to O(log N) (<1 ms startup); ichor-v0.1.0-llvm:no_alg_opt coalesces 16 steps/iter, Blood checked/wrap coalesce 10 steps/iter, Gordon LLVM/C coalesce 5 steps/iter vs 50M literal steps in ichor:no_alg_opt; no unified ranking or ratio.",
+    ),
+    ("threeway", "sort"): CaseRankingPolicy(
+        track="track2_stdlib", allow_unified_ranking=True,
+        policy_note="Directly rankable std.sort (all four primaries dispatch O(N) radix sort on 2,000,000 i64s: Gordon std vec_radix_sort with native AVX2 block-radix/264 KiB O(1) scratch, Ichor LSD/MSD radix, Grace MSB radix for n>=2048, Blood MSD radix for i64 n>=512).",
+    ),
+    ("threeway", "mapint"): CaseRankingPolicy(
+        track="track2_stdlib", allow_unified_ranking=True,
+        policy_note="Directly rankable std.Map; all four benchmarks request initial capacity 1,000,000 (Gordon std HashMap 16-way SwissTable with explicit hash_map_grow, Grace/Ichor SwissTable, and Blood Map).",
+    ),
+    ("threeway", "heap"): CaseRankingPolicy(
+        track="track2_stdlib", allow_unified_ranking=False,
+        policy_note="No unified ranking: Gordon std IntHeap (batch-sort initial run + descending-run/binary-heap merge) and Grace 0.5.2 (radix-merge+loser-tree) vs Blood & Ichor v0.20 4-ary heap vs Ichor 0.1.0 8-ary heap.",
+    ),
+    ("threeway", "churn"): CaseRankingPolicy(
+        track="track2_stdlib", allow_unified_ranking=False,
+        policy_note="No unified ranking: Gordon built-in vec/arena retains slabs <=16 MiB (reusing the 8 MB slab across rounds) and gordon-native fuses affine mod-fill+sum (4.0 GB logical writes) vs allocator page reuse in peers.",
+    ),
+    ("threeway", "json"): CaseRankingPolicy(
+        track="track2_stdlib", allow_unified_ranking=False,
+        policy_note="No unified ranking: full tape (Blood, Grace 0.2.17) vs validate/count-only (Grace 0.5.2) vs validated root-offset index/on-demand (Gordon std json_parse, Ichor).",
+    ),
+    ("threeway", "json_strict"): CaseRankingPolicy(
+        track="track2_stdlib", allow_unified_ranking=False, absolute_only=True,
+        policy_note="Absolute timings only (no ranking/ratio): Gordon std json_parse + json_at_get_i64 (full validation + root offset index + on-demand lookup) vs Ichor on-demand score sum.",
+    ),
+    ("threeway", "crc32c"): CaseRankingPolicy(
+        track="track2_stdlib", allow_unified_ranking=False, group_by_hw_tier=True,
+        policy_note="Grouped by HW (runtime CPUID+XGETBV AVX-512 VPCLMULQDQ / PCLMULQDQ / SSE4.2 dispatch in Gordon native std, Grace v0.5.2, & Ichor v0.20.0; SSE4.2 crc32 in Grace v0.2.17 & Ichor v0.1.0) vs SW (Blood 4-way slicing-by-8/16, Gordon LLVM/C std byte-table, Ichor portable); no unified ranking.",
+    ),
+    ("threeway", "sha256"): CaseRankingPolicy(
+        track="track2_stdlib", allow_unified_ranking=False, group_by_hw_tier=True,
+        policy_note="Grouped by HW (SHA-NI in Gordon native std, Grace, Ichor, & Blood) vs SW/Scalar (Ichor 0.1.0 scalar, Ichor no_hw_sha2/portable, Gordon LLVM/C std scalar); no unified ranking.",
+    ),
+    ("threeway", "base64"): CaseRankingPolicy(
+        track="track2_stdlib", allow_unified_ranking=False, group_by_hw_tier=True,
+        policy_note="Grouped by HW/SIMD (runtime optional AVX-512 VBMI + AVX2 dispatch in Gordon native std, Grace v0.5.2, & Ichor v0.20.0; AVX2 SIMD in Grace v0.2.17 & Blood) vs SW/Scalar (Ichor 0.1.0 scalar, Ichor portable, Gordon LLVM/C std scalar); no unified ranking.",
+    ),
+    ("blood-clbg", "nbody"): CaseRankingPolicy(
+        track="clbg", allow_unified_ranking=True,
+        policy_note="Strict 1:1 SoA 5-body (note ISA/FMA: Clang FMA vs Clang nofma 0-FMA, Blood AVX2 0-FMA, Gordon native AVX-512/AVX2 pair SLP 0-FMA, Gordon LLVM/C -O2).",
+    ),
+    ("blood-clbg", "spectral-norm"): CaseRankingPolicy(
+        track="clbg", allow_unified_ranking=True,
+        policy_note="Strict 1:1 power iteration (note Clang FMA vs Clang nofma 0-FMA, Gordon native in-order AVX-512/AVX2 0-FMA, Gordon LLVM/C -O2 baseline SSE2).",
+    ),
+    ("blood-clbg", "fannkuch-redux"): CaseRankingPolicy(
+        track="clbg", allow_unified_ranking=True,
+        policy_note="Strict 1:1 indexed permutation loop (Blood checked arithmetic vs Gordon native prefix-reverse/shift & Clang).",
+    ),
+    ("blood-clbg", "mandelbrot"): CaseRankingPolicy(
+        track="clbg", allow_unified_ranking=True,
+        policy_note="Strict 1:1 IEEE-754 0-FMA PBM P4 (2,000,013 B SHA-256 verified; Gordon native uses AVX-512/AVX2 active-lane recurrence + one 2 MB text() copy).",
+    ),
+    ("blood-clbg", "binary-trees"): CaseRankingPolicy(
+        track="clbg", allow_unified_ranking=True,
+        policy_note="Gordon per-node alloc uses region bulk reclaim (with TRMA/inline alloc & 16 MiB slab retention) -> UNRANKED; sole remaining primary Blood is not awarded #1.",
+    ),
+    ("blood-clbg", "binary-trees-arena"): CaseRankingPolicy(
+        track="clbg", allow_unified_ranking=True,
+        policy_note="Independent matched 8 B/node flat-arena variant (isolated from strict per-node binary-trees; Gordon retains arena slabs up to 16 MiB to avoid repeated mmap/munmap).",
+    ),
+}
+
+
+def get_case_policy(
+    suite: str,
+    case: str,
+    *,
+    profile: str = DISCLOSURE_PROFILE_V2_CURRENT,
+) -> CaseRankingPolicy:
+    if profile == DISCLOSURE_PROFILE_V2_CURRENT and (suite, case) in CURRENT_CASE_RANKING_POLICIES:
+        return CURRENT_CASE_RANKING_POLICIES[(suite, case)]
     if (suite, case) in CASE_RANKING_POLICIES:
         return CASE_RANKING_POLICIES[(suite, case)]
     if suite.endswith("-control"):
@@ -603,7 +708,219 @@ SUPERSEDED_DISCLOSURE_NOTES: dict[tuple[str, str, str], frozenset[str]] = {
 }
 
 
-def lookup_disclosure(suite: str, case: str, participant_id: str) -> WorkloadDisclosure | None:
+# Current Gordon (gordon-v2-current) overrides layered over KNOWN_DISCLOSURES.
+# All historical ab93eb57 / 1b8dea4ea67c records keep KNOWN_DISCLOSURES verbatim.
+CURRENT_GORDON_DISCLOSURES: dict[tuple[str, str, str], WorkloadDisclosure] = {
+    ("threeway", "collatz", "gordon-native"): WorkloadDisclosure(
+        "compiler_rewritten", "OPT:TZCNT_SHRX_TABLE",
+        "gordon-native collapses trailing /2 runs via tzcnt+shr/shrx and uses a small odd-tail lookup table (gordon-llvm/gordon-c remain scalar 1-step/iter).",
+    ),
+    ("threeway", "vec_sum", "gordon-native"): WorkloadDisclosure(
+        "compiler_rewritten", "ALG_REWRITE:500->1x500(COMPACT)",
+        "gordon-native enables compact_vec=1 (4-byte stride, ~4 MB) and hoists the pure invariant 500-pass sum reduction into 1 pass*500 with AVX-512/AVX2/SSE2 (gordon-llvm/gordon-c run all 500 passes over 8 MB).",
+    ),
+    ("threeway", "quicksort_2m", "gordon-native"): WorkloadDisclosure(
+        "compiler_rewritten", "REPR_OPT:COMPACT+AVX512_PART",
+        "gordon-native combines compact_vec=1 (~8 MB 4-byte stride) with runtime AVX-512 partition + insertion-sort small-partition dispatch on matching recursive sorts (smaller-partition-first matching Grace/Blood/C).",
+    ),
+    ("threeway", "tail_lcg", "gordon-native"): WorkloadDisclosure(
+        "compiler_rewritten", "ALG_REWRITE:50M->O(logN)",
+        "gordon-native folds 50M affine LCG steps (both self-tail-recursive and iterative control) to ~26-iter O(log N) exponentiation (<1 ms startup; gordon-llvm/gordon-c remain linear 5-step coalesced loops).",
+    ),
+    ("threeway", "sort", "gordon-native"): WorkloadDisclosure(
+        "standard", "STD:vec_radix_sort(AVX2)",
+        "Direct Gordon stdlib vec_radix_sort (Z3-verified Gordon implementation; gordon-native dispatches an assembly block-buffered MSD radix + AVX2 narrow-key pack kernel with fixed 264 KiB O(1) scratch; no MADV_HUGEPAGE).",
+    ),
+    ("threeway", "mapint", "gordon-native"): WorkloadDisclosure(
+        "standard", "STD:HashMap(Swiss,cap=1M)",
+        "Direct Gordon stdlib HashMap (Z3-verified 16-way aligned-group SwissTable with explicit hash_map_grow, pre-sized to 1,000,000; gordon-native dispatches SSE2 16-way probing when statically sealed; no MADV_HUGEPAGE).",
+    ),
+    **{
+        ("threeway", "mapint", b): WorkloadDisclosure(
+            "standard", "STD:HashMap(Swiss,cap=1M)",
+            f"Direct Gordon stdlib HashMap (Z3-verified 16-way aligned-group SwissTable with explicit hash_map_grow, pre-sized to 1,000,000; portable scalar codegen on {b}).",
+        )
+        for b in ("gordon-llvm", "gordon-c")
+    },
+    ("threeway", "heap", "gordon-native"): WorkloadDisclosure(
+        "algo_discrepancy", "STD:IntHeap(BATCH_SORT+HEAP)",
+        "Direct Gordon stdlib IntHeap (Z3-verified Gordon implementation; sorts initial batch on first pop then merges descending run with binary max-heap; gordon-native dispatches assembly IntHeap + AVX2 radix sort; benchmark push-all-then-pop-all executes batch sort).",
+    ),
+    **{
+        ("threeway", "heap", b): WorkloadDisclosure(
+            "algo_discrepancy", "STD:IntHeap(BATCH_SORT+HEAP)",
+            f"Direct Gordon stdlib IntHeap (Z3-verified Gordon implementation; sorts initial batch on first pop then merges descending run with binary max-heap; portable codegen on {b}).",
+        )
+        for b in ("gordon-llvm", "gordon-c")
+    },
+    ("threeway", "churn", "gordon-native"): WorkloadDisclosure(
+        "representation_optimized", "ARENA_16MB_RETAIN+MOD_FUSE",
+        "Gordon built-in vec(1_000_000) + arena with 16 MiB bounded slab retention (reuses 8 MB allocation across 500 rounds; 4.0 GB logical churn written) + dead-zero-init + aligned AVX-512/AVX2/SSE2 mod-fill/sum fusion (rt_mod_fill; no MADV_HUGEPAGE).",
+    ),
+    **{
+        ("threeway", "churn", b): WorkloadDisclosure(
+            "standard", "ARENA_16MB_RETAIN",
+            f"Gordon built-in vec(1_000_000) + arena with 16 MiB bounded slab retention on {b} (reuses 8 MB slab across 500 rounds; 4.0 GB logical churn).",
+        )
+        for b in ("gordon-llvm", "gordon-c")
+    },
+    ("threeway", "crc32c", "gordon-native"): WorkloadDisclosure(
+        "standard", "HW:STD_VPCLMUL_OR_SSE42",
+        "Direct Gordon stdlib crc32c_buf (gordon-native dispatches runtime CPUID+XGETBV AVX-512 VPCLMULQDQ / PCLMULQDQ / SSE4.2 crc32; no MADV_HUGEPAGE).",
+        hw_tier="hardware",
+    ),
+    **{
+        ("threeway", "crc32c", b): WorkloadDisclosure(
+            "standard", "SW:STD_CRC32C_TABLE",
+            f"Direct Gordon stdlib crc32c_buf portable byte-table software implementation on {b} (0 crc32/pclmul insns).",
+            hw_tier="software",
+        )
+        for b in ("gordon-llvm", "gordon-c")
+    },
+    ("threeway", "sha256", "gordon-native"): WorkloadDisclosure(
+        "standard", "HW:STD_SHA_NI",
+        "Direct Gordon stdlib sha256_buf_hex (gordon-native dispatches runtime CPUID SHA-NI block compression while keeping Gordon padding/serialization; no MADV_HUGEPAGE).",
+        hw_tier="hardware",
+    ),
+    **{
+        ("threeway", "sha256", b): WorkloadDisclosure(
+            "standard", "SW:STD_SCALAR_SHA256",
+            f"Direct Gordon stdlib sha256_buf_hex portable scalar FIPS 180-4 implementation on {b} (0 sha256 insns).",
+            hw_tier="software",
+        )
+        for b in ("gordon-llvm", "gordon-c")
+    },
+    ("threeway", "base64", "gordon-native"): WorkloadDisclosure(
+        "standard", "HW:STD_VBMI_OR_AVX2",
+        "Direct Gordon stdlib base64_encode_buf + base64_decode_into (gordon-native dispatches runtime CPUID+XGETBV AVX-512 VBMI / AVX2 SIMD; benchmark decodes into reused input buffer; no MADV_HUGEPAGE).",
+        hw_tier="hardware",
+    ),
+    **{
+        ("threeway", "base64", b): WorkloadDisclosure(
+            "standard", "SW:STD_SCALAR_BASE64",
+            f"Direct Gordon stdlib base64_encode_buf + base64_decode_into portable scalar implementation on {b} (benchmark decodes into reused input buffer; 0 SIMD shuffle insns).",
+            hw_tier="software",
+        )
+        for b in ("gordon-llvm", "gordon-c")
+    },
+    ("threeway", "json", "gordon-native"): WorkloadDisclosure(
+        "representation_optimized", "STD:SIMD_VALIDATE_INDEX",
+        "Direct Gordon stdlib json_parse (full RFC 8259 UTF-8 + surrogate + 512-depth validation + root-element offset index; AVX2/SSE2 SIMD on gordon-native; does not materialize a full DOM tape; no MADV_HUGEPAGE).",
+    ),
+    **{
+        ("threeway", "json", b): WorkloadDisclosure(
+            "representation_optimized", "STD:SCALAR_VALIDATE_INDEX",
+            f"Direct Gordon stdlib json_parse portable scalar full RFC 8259 validation + root-element offset index on {b} (no full DOM tape).",
+        )
+        for b in ("gordon-llvm", "gordon-c")
+    },
+    ("threeway", "json_strict", "gordon-native"): WorkloadDisclosure(
+        "standard", "STD:SIMD_ON_DEMAND_SUM(ABS_ONLY)",
+        "Direct Gordon stdlib json_parse + json_at_get_i64 (full RFC 8259 validation + root offset index + sealed SIMD field lookup summing score=499950000; absolute time only).",
+    ),
+    **{
+        ("threeway", "json_strict", b): WorkloadDisclosure(
+            "standard", "STD:SCALAR_ON_DEMAND_SUM(ABS_ONLY)",
+            f"Direct Gordon stdlib json_parse + json_at_get_i64 portable scalar validation + on-demand score sum=499950000 on {b} (absolute time only).",
+        )
+        for b in ("gordon-llvm", "gordon-c")
+    },
+    ("blood-clbg", "binary-trees", "gordon-native"): WorkloadDisclosure(
+        "allocator_model_mismatch", "UNRANKED:REGION_BULK_RECLAIM",
+        "Per-node enum allocation (2^(d+1)-1 allocs/tree, avg 24 B/node) with TRMA/inline arena allocation and 16 MiB bounded slab retention (multi-block resets unmap excess slabs; still bulk region reclaim vs per-node free -> excluded from strict-1to1 ranking).",
+        exclude_from_ranking=True,
+        unranked_reason="REGION_BULK_RECLAIM_VS_PER_NODE_FREE",
+    ),
+    **{
+        ("blood-clbg", "binary-trees", b): WorkloadDisclosure(
+            "allocator_model_mismatch", "UNRANKED:REGION_BULK_RECLAIM",
+            f"Per-node enum allocation with bounded 16 MiB region bulk reclaim instead of per-node free ({b}; auxiliary observation excluded from strict-1to1 ranking).",
+            exclude_from_ranking=True,
+            unranked_reason="REGION_BULK_RECLAIM_VS_PER_NODE_FREE",
+        )
+        for b in ("gordon-llvm", "gordon-c")
+    },
+    ("blood-clbg", "binary-trees-arena", "gordon-native"): WorkloadDisclosure(
+        "standard", "FLAT_ARENA_8B_16M_RETAIN",
+        "Matched 8 B/node vec32(2*count) flat arena (1 alloc/tree) with 16 MiB bounded slab retention + TRMA/peeled flat-tree codegen on gordon-native.",
+    ),
+    **{
+        ("blood-clbg", "binary-trees-arena", b): WorkloadDisclosure(
+            "standard", "FLAT_ARENA_8B_16M_RETAIN",
+            f"Matched 8 B/node vec32(2*count) flat arena with 16 MiB bounded slab retention on {b}.",
+        )
+        for b in ("gordon-llvm", "gordon-c")
+    },
+    ("blood-clbg", "nbody", "gordon-native"): WorkloadDisclosure(
+        "standard", "GORDON_SIMD_PAIRS_0FMA",
+        "Strict 0-FMA IEEE-754 SoA 5-body; gordon-native vectorizes the 10-pair inner interaction via AVX-512/AVX2/SSE2 SLP without FMA contraction.",
+    ),
+    ("blood-clbg", "spectral-norm", "gordon-native"): WorkloadDisclosure(
+        "standard", "GORDON_SIMD_INORDER_0FMA",
+        "Strict 0-FMA IEEE-754 power iteration; gordon-native uses in-order AVX-512/AVX2 float reduction + XMM evaluation without FMA contraction.",
+    ),
+    ("blood-clbg", "fannkuch-redux", "gordon-native"): WorkloadDisclosure(
+        "standard", "GORDON_NATIVE_REV_SHIFT",
+        "Strict 1:1 indexed permutation loop; gordon-native accelerates prefix reverse/shift loops, leaf inlining, and proven bounds.",
+    ),
+    ("blood-clbg", "mandelbrot", "gordon-native"): WorkloadDisclosure(
+        "standard", "PBM_2000013B+SIMD_0FMA",
+        "Strict IEEE-754 0-FMA PBM P4 (2,000,013 B SHA-256 verified); gordon-native uses AVX-512/AVX2 active-lane recurrence + one 2 MB text() copy.",
+    ),
+}
+
+
+def _matches_frozen_v1_metadata(revision: Any, compiler_version: Any) -> bool:
+    rev = str(revision or "").strip()
+    if rev in FROZEN_V1_REVISIONS:
+        return True
+    cv = str(compiler_version or "")
+    return FROZEN_V1_GORDONC_PREFIX in cv
+
+
+def detect_disclosure_profile_for_item(item: dict[str, Any]) -> str:
+    explicit = item.get("disclosure_profile")
+    if isinstance(explicit, str) and explicit in VALID_DISCLOSURE_PROFILES:
+        return explicit
+    if _matches_frozen_v1_metadata(item.get("revision"), item.get("compiler_version") or item.get("compiler_identity")):
+        return DISCLOSURE_PROFILE_V1_LEGACY
+    return DISCLOSURE_PROFILE_V2_CURRENT
+
+
+def detect_disclosure_profile_for_group(group: dict[str, Any]) -> str:
+    for e in group.get("entries", []):
+        p = e.get("participant") or {}
+        if p.get("is_gordon") or str(p.get("participant_id", "")).startswith("gordon-"):
+            if _matches_frozen_v1_metadata(e.get("revision"), e.get("compiler_version")):
+                return DISCLOSURE_PROFILE_V1_LEGACY
+    return DISCLOSURE_PROFILE_V2_CURRENT
+
+
+def detect_disclosure_profile_for_report(report: dict[str, Any]) -> str:
+    explicit = report.get("disclosure_profile")
+    if isinstance(explicit, str) and explicit in VALID_DISCLOSURE_PROFILES:
+        return explicit
+    gid = report.get("gordon_identity") or {}
+    if (
+        str(gid.get("gordonc_sha256") or "") in FROZEN_V1_GORDONC_SHAS
+        or str(gid.get("gordon_source_git_sha") or "") in FROZEN_V1_REVISIONS
+    ):
+        return DISCLOSURE_PROFILE_V1_LEGACY
+    for g in report.get("groups", []):
+        if detect_disclosure_profile_for_group(g) == DISCLOSURE_PROFILE_V1_LEGACY:
+            return DISCLOSURE_PROFILE_V1_LEGACY
+    return DISCLOSURE_PROFILE_V2_CURRENT
+
+
+def lookup_disclosure(
+    suite: str,
+    case: str,
+    participant_id: str,
+    *,
+    profile: str = DISCLOSURE_PROFILE_V2_CURRENT,
+) -> WorkloadDisclosure | None:
+    if profile == DISCLOSURE_PROFILE_V2_CURRENT and (suite, case, participant_id) in CURRENT_GORDON_DISCLOSURES:
+        return CURRENT_GORDON_DISCLOSURES[(suite, case, participant_id)]
     return KNOWN_DISCLOSURES.get((suite, case, participant_id))
 
 

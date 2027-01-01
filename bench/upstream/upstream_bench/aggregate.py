@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .disclosures import get_case_policy
+from .disclosures import detect_disclosure_profile_for_group, get_case_policy
 from .stats import assign_geomean_ranks, assign_noise_aware_ranks, compare_pair, geomean
 
 SECTION_ORDER = (
@@ -63,9 +63,11 @@ def finalize_group_comparisons(
     tie_rel_pct: float,
     noise_iqr_mult: float,
     high_noise_iqr_pct: float,
+    disclosure_profile: str | None = None,
 ) -> None:
     """Assign case-level ranks and safe vs_gordon_native comparisons in place."""
-    policy = get_case_policy(group["suite"], group["case"])
+    prof = disclosure_profile or detect_disclosure_profile_for_group(group)
+    policy = get_case_policy(group["suite"], group["case"], profile=prof)
     group["ranking_policy"] = {
         "allow_unified_ranking": policy.allow_unified_ranking,
         "group_by_hw_tier": policy.group_by_hw_tier,

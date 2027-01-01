@@ -6,7 +6,13 @@ import copy
 from typing import Any
 
 from .aggregate import build_section_summaries, finalize_group_comparisons
-from .disclosures import SUPERSEDED_DISCLOSURE_NOTES, collect_case_disclosures, lookup_disclosure
+from .disclosures import (
+    SUPERSEDED_DISCLOSURE_NOTES,
+    collect_case_disclosures,
+    detect_disclosure_profile_for_report,
+    get_case_policy,
+    lookup_disclosure,
+)
 from .stats import summarize_ns
 
 TIMING_DERIVED_FLAGS = frozenset({
@@ -114,7 +120,13 @@ def _recompute_timing_flags(
     return out
 
 
-def _refresh_entry_disclosure(suite: str, case: str, entry: dict[str, Any]) -> tuple[bool, bool]:
+def _refresh_entry_disclosure(
+    suite: str,
+    case: str,
+    entry: dict[str, Any],
+    *,
+    profile: str,
+) -> tuple[bool, bool]:
     """Refresh structured disclosure metadata from current registry without clobbering
     valid manifest-authored `work_note` or detailed `unranked_reason` on unchanged entries.
 
@@ -122,7 +134,7 @@ def _refresh_entry_disclosure(suite: str, case: str, entry: dict[str, Any]) -> t
     same-work comparison suppression, or ranking eligibility.
     """
     pid = entry["participant"]["participant_id"]
-    disc = lookup_disclosure(suite, case, pid)
+    disc = lookup_disclosure(suite, case, pid, profile=profile)
     if disc is None:
         return False, False
 
@@ -183,6 +195,7 @@ def recompute_report(
     fresh = copy.deepcopy(report)
     diffs: list[str] = []
     refreshed_entries = 0
+    disc_profile = detect_disclosure_profile_for_report(fresh)
 
     proto = fresh.get("protocol", {})
     tie_rule = proto.get("tie_rule", {})
@@ -319,6 +332,7 @@ def recompute_report(
             tie_rel_pct=tie_rel_pct,
             noise_iqr_mult=noise_iqr_mult,
             high_noise_iqr_pct=high_noise_iqr_pct,
+            disclosure_profile=disc_profile,
         )
         if isinstance(old_policy, dict) and "policy_note" in old_policy:
             g["ranking_policy"]["policy_note"] = old_policy["policy_note"]
@@ -344,17 +358,17 @@ def recompute_report(
 
     # 4. Optional errata disclosure refresh for display (used by `report` and `verify-results --refresh-disclosures`).
     if refresh_disclosures:
-        from .disclosures import get_case_policy
-
         recomputed_comparisons = 0
         for g in fresh.get("groups", []):
-            pol = get_case_policy(g["suite"], g["case"])
+            pol = get_case_policy(g["suite"], g["case"], profile=disc_profile)
             if g.get("ranking_policy", {}).get("policy_note") != pol.policy_note:
                 g["ranking_policy"]["policy_note"] = pol.policy_note
                 refreshed_entries += 1
             group_logic_changed = False
             for e in g.get("entries", []):
-                changed, logic_changed = _refresh_entry_disclosure(g["suite"], g["case"], e)
+                changed, logic_changed = _refresh_entry_disclosure(
+                    g["suite"], g["case"], e, profile=disc_profile
+                )
                 if changed:
                     refreshed_entries += 1
                 if logic_changed:
@@ -371,6 +385,7 @@ def recompute_report(
                     tie_rel_pct=tie_rel_pct,
                     noise_iqr_mult=noise_iqr_mult,
                     high_noise_iqr_pct=high_noise_iqr_pct,
+                    disclosure_profile=disc_profile,
                 )
                 if saved_policy_note is not None:
                     g["ranking_policy"]["policy_note"] = saved_policy_note

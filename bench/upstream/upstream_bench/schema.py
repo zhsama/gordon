@@ -15,7 +15,11 @@ from pathlib import Path
 import re
 from typing import Any
 
-from .disclosures import THREEWAY_TRACK_BY_CASE, lookup_disclosure
+from .disclosures import (
+    THREEWAY_TRACK_BY_CASE,
+    detect_disclosure_profile_for_item,
+    lookup_disclosure,
+)
 
 VALID_KINDS = {
     "unmodified": "unmodified",
@@ -622,7 +626,8 @@ def load_and_validate(
                 result.errors.append(f"{ctx}: same_actual_work diagnostic cannot be mixed into role='primary'")
 
             # Exact-key curated disclosure (never substring-guessed from notes!).
-            disc = lookup_disclosure(suite_str, group_case, participant.participant_id)
+            disc_profile = detect_disclosure_profile_for_item(item)
+            disc = lookup_disclosure(suite_str, group_case, participant.participant_id, profile=disc_profile)
             work_tag = str(item["work_tag"]) if item.get("work_tag") is not None else None
             work_note = str(item["work_note"]) if item.get("work_note") is not None else None
             hw_tier = str(item["hw_tier"]) if item.get("hw_tier") is not None else None

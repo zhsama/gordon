@@ -19,7 +19,13 @@ if str(PKG_DIR) not in sys.path:
 
 from upstream_bench.aggregate import _same_work_comparable, build_section_summaries, finalize_group_comparisons
 from upstream_bench.cli import main as cli_main
-from upstream_bench.disclosures import get_case_policy, lookup_disclosure
+from upstream_bench.disclosures import (
+    DISCLOSURE_PROFILE_V1_LEGACY,
+    DISCLOSURE_PROFILE_V2_CURRENT,
+    detect_disclosure_profile_for_report,
+    get_case_policy,
+    lookup_disclosure,
+)
 from upstream_bench.host_probe import ensure_exec_probe, run_once
 from upstream_bench.recompute import recompute_report
 from upstream_bench.report_html import render_html
@@ -150,13 +156,38 @@ class DisclosuresAndTrackTests(unittest.TestCase):
             self.assertNotIn("19.1.7", cd.summary)
             self.assertNotIn("Debian clang", cd.summary)
             self.assertIn("compiler_version", cd.summary)
-        self.assertEqual(lookup_disclosure("threeway", "mapint", "gordon-native").short_tag, "STD:IntMap(cap=1M,fixed)")
+        # Current v2 Gordon disclosures vs historical v1 ab93eb57 disclosures
+        self.assertEqual(lookup_disclosure("threeway", "mapint", "gordon-native", profile=DISCLOSURE_PROFILE_V1_LEGACY).short_tag, "STD:IntMap(cap=1M,fixed)")
+        self.assertEqual(lookup_disclosure("threeway", "mapint", "gordon-native", profile=DISCLOSURE_PROFILE_V2_CURRENT).short_tag, "STD:HashMap(Swiss,cap=1M)")
+        self.assertEqual(lookup_disclosure("threeway", "crc32c", "gordon-native", profile=DISCLOSURE_PROFILE_V1_LEGACY).hw_tier, "software")
+        self.assertEqual(lookup_disclosure("threeway", "crc32c", "gordon-native", profile=DISCLOSURE_PROFILE_V2_CURRENT).hw_tier, "hardware")
+        self.assertEqual(lookup_disclosure("threeway", "crc32c", "gordon-llvm", profile=DISCLOSURE_PROFILE_V2_CURRENT).hw_tier, "software")
+        self.assertEqual(lookup_disclosure("threeway", "sha256", "gordon-native", profile=DISCLOSURE_PROFILE_V2_CURRENT).hw_tier, "hardware")
+        self.assertEqual(lookup_disclosure("threeway", "base64", "gordon-native", profile=DISCLOSURE_PROFILE_V2_CURRENT).hw_tier, "hardware")
+        self.assertEqual(lookup_disclosure("threeway", "collatz", "gordon-native", profile=DISCLOSURE_PROFILE_V1_LEGACY).work_class, "standard")
+        self.assertEqual(lookup_disclosure("threeway", "collatz", "gordon-native", profile=DISCLOSURE_PROFILE_V2_CURRENT).work_class, "compiler_rewritten")
+        self.assertEqual(lookup_disclosure("threeway", "vec_sum", "gordon-native", profile=DISCLOSURE_PROFILE_V2_CURRENT).work_class, "compiler_rewritten")
+        self.assertEqual(lookup_disclosure("threeway", "tail_lcg", "gordon-native", profile=DISCLOSURE_PROFILE_V2_CURRENT).work_class, "compiler_rewritten")
+        self.assertEqual(lookup_disclosure("threeway", "heap", "gordon-native", profile=DISCLOSURE_PROFILE_V2_CURRENT).work_class, "algo_discrepancy")
         self.assertEqual(lookup_disclosure("threeway", "mapint", "grace").short_tag, "STD:SwissTable(cap=1M)")
         self.assertEqual(lookup_disclosure("threeway", "mapint", "blood").short_tag, "STD:Map(cap=1M)")
         self.assertIn("1,000,000", get_case_policy("threeway", "mapint").policy_note)
         self.assertNotIn("N=16", get_case_policy("blood-clbg", "binary-trees-arena").policy_note)
-        self.assertEqual(lookup_disclosure("blood-clbg", "binary-trees-arena", "gordon-native").short_tag, "FLAT_ARENA_8B")
-        self.assertEqual(lookup_disclosure("blood-clbg", "binary-trees-arena", "gordon-llvm").short_tag, "FLAT_ARENA_8B")
+        self.assertEqual(lookup_disclosure("blood-clbg", "binary-trees-arena", "gordon-native", profile=DISCLOSURE_PROFILE_V1_LEGACY).short_tag, "FLAT_ARENA_8B")
+        self.assertEqual(lookup_disclosure("blood-clbg", "binary-trees-arena", "gordon-native", profile=DISCLOSURE_PROFILE_V2_CURRENT).short_tag, "FLAT_ARENA_8B_16M_RETAIN")
+        self.assertEqual(lookup_disclosure("blood-clbg", "binary-trees-arena", "gordon-llvm", profile=DISCLOSURE_PROFILE_V1_LEGACY).short_tag, "FLAT_ARENA_8B")
+        # Historical run1/run2 archives auto-detect v1 legacy profile and stay 0-diff / 0-changed-comparisons on refresh
+        for archive in ("linux-x86_64-run1.json", "linux-x86_64-run2.json"):
+            apath = Path(__file__).resolve().parent / "results" / archive
+            if apath.is_file():
+                rep = json.loads(apath.read_text(encoding="utf-8"))
+                self.assertEqual(detect_disclosure_profile_for_report(rep), DISCLOSURE_PROFILE_V1_LEGACY)
+                fresh, diffs = recompute_report(rep, refresh_disclosures=False)
+                self.assertEqual(diffs, [])
+                fresh_ref, diffs_ref = recompute_report(rep, refresh_disclosures=True)
+                self.assertEqual(diffs_ref, [])
+                errata = fresh_ref.get("errata_display") or {}
+                self.assertEqual(errata.get("recomputed_comparisons", 0), 0)
         self.assertEqual(lookup_disclosure("threeway", "tail_lcg", "blood").work_class, "representation_optimized")
         self.assertEqual(lookup_disclosure("threeway", "tail_lcg", "blood:overflow_wrap").work_class, "representation_optimized")
         # Coalesced blood/blood:overflow_wrap tail_lcg must never compare as same-work even >10ms!
@@ -806,13 +837,19 @@ class RunnerAndRecomputeTests(unittest.TestCase):
                 0,
             )
 
-            # 2) Simulated historical >10 ms JSON with stale same_actual_work + stale faster verdict!
+            # 2) Simulated historical >10 ms JSON (v1 legacy Gordon) with stale same_actual_work + stale faster verdict!
             hist = copy.deepcopy(rep)
+            hist["disclosure_profile"] = DISCLOSURE_PROFILE_V1_LEGACY
             hist["runner_sha256"]["disclosures.py"] = "0" * 64
             h_tl = next(g for g in hist["groups"] if g["case"] == "tail_lcg")
             for e in h_tl["entries"]:
                 pid = e["participant"]["participant_id"]
-                if pid in ("blood:overflow_wrap", "ichor-v0.1.0-llvm:no_alg_opt"):
+                if pid == "gordon-native":
+                    e["work_class"] = "standard"
+                    e["work_tag"] = "TAILREC_50M_STEPS"
+                    e["work_note"] = "Direct self-tail recursion (O(1) stack backedge); executes all 50,000,000 individual LCG steps."
+                    e["flags"] = [f for f in e["flags"] if not f.startswith("WORK:")]
+                elif pid in ("blood:overflow_wrap", "ichor-v0.1.0-llvm:no_alg_opt"):
                     e["work_class"] = "same_actual_work"
                     e["flags"] = [("WORK:SAME_ACTUAL_WORK" if f.startswith("WORK:") else f) for f in e["flags"]]
                     if pid == "ichor-v0.1.0-llvm:no_alg_opt":
@@ -821,8 +858,17 @@ class RunnerAndRecomputeTests(unittest.TestCase):
                 elif pid == "blood":
                     e["work_class"] = "algo_discrepancy"
                     e["flags"] = [("WORK:ALGO_DISCREPANCY" if f.startswith("WORK:") else f) for f in e["flags"]]
-            # Recompute historical group comparisons & sections so `hist` is a valid historical measurement JSON
-            finalize_group_comparisons(h_tl, tie_rel_pct=3.0, noise_iqr_mult=2.0, high_noise_iqr_pct=5.0)
+            for g in hist["groups"]:
+                if g["case"] == "collatz":
+                    for e in g["entries"]:
+                        if e["participant"]["participant_id"] == "gordon-native":
+                            e["work_class"] = "standard"
+                            e["work_tag"] = "SCALAR_1STEP"
+                            e["flags"] = [f for f in e["flags"] if not f.startswith("WORK:")]
+                finalize_group_comparisons(
+                    g, tie_rel_pct=3.0, noise_iqr_mult=2.0, high_noise_iqr_pct=5.0,
+                    disclosure_profile=DISCLOSURE_PROFILE_V1_LEGACY,
+                )
             hist["sections"] = build_section_summaries(hist["groups"], tie_rel_pct=3.0, noise_iqr_mult=2.0, high_noise_iqr_pct=5.0)
             h_tl_map = {e["participant"]["participant_id"]: e for e in h_tl["entries"]}
             for pid in ("blood", "blood:overflow_wrap", "ichor-v0.1.0-llvm:no_alg_opt"):
