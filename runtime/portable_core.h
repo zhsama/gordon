@@ -60,7 +60,11 @@ static inline G gbits(double f) {
 }
 
 static inline G gfloat(double f) {
+#if defined(__GNUC__) || defined(__clang__)
+    return __builtin_isnan(f) ? UINT64_C(0x7ff8000000000000) : gbits(f);
+#else
     return isnan(f) ? UINT64_C(0x7ff8000000000000) : gbits(f);
+#endif
 }
 
 static inline G g_to_i64(G x) {

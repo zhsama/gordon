@@ -93,7 +93,7 @@ fn c_binary(n: i64) {
         conversion = "gi";
     }
     if ty[n] == F64 {
-        append("gfloat(");
+        append(if observable_float(n) { "gfloat(" } else { "gbits(" });
     }
     c_operand(a, conversion);
     c_operator(op);
@@ -348,7 +348,7 @@ fn c_call(n: i64) {
         c_temp(a);
         append("))");
     } else if id == B_SQRT {
-        append("gfloat(sqrt(gf(");
+        append(if observable_float(n) { "gfloat(sqrt(gf(" } else { "gbits(sqrt(gf(" });
         c_temp(a);
         append(")))");
     } else if id == B_F64_BITS || id == B_F64_FROM_BITS || word_type(id) {

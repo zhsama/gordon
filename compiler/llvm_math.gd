@@ -68,27 +68,30 @@ fn ll_division(op: i64, t: i64, a: i64, b: i64) -> i64 {
     return ll_pair("srem i64 ", a, divisor);
 }
 
-fn ll_float_result(x: i64) -> i64 {
+fn ll_float_result(x: i64, n: i64) -> i64 {
+    if !observable_float(n) {
+        return ll_operand("bitcast double ", x, " to i64");
+    }
     // Canonicalize only arithmetic results. Raw bit conversions are identities.
     let nan = ll_pair("fcmp uno double ", x, x);
     let bits = ll_operand("bitcast double ", x, " to i64");
     return ll_select_const(nan, 0x7ff8000000000000, bits);
 }
 
-fn ll_float_binary(op: i64, a: i64, b: i64) -> i64 {
+fn ll_float_binary(op: i64, a: i64, b: i64, n: i64) -> i64 {
     let x = ll_operand("bitcast i64 ", a, " to double");
     let y = ll_operand("bitcast i64 ", b, " to double");
     if op == '+' {
-        return ll_float_result(ll_pair("fadd double ", x, y));
+        return ll_float_result(ll_pair("fadd double ", x, y), n);
     }
     if op == '-' {
-        return ll_float_result(ll_pair("fsub double ", x, y));
+        return ll_float_result(ll_pair("fsub double ", x, y), n);
     }
     if op == '*' {
-        return ll_float_result(ll_pair("fmul double ", x, y));
+        return ll_float_result(ll_pair("fmul double ", x, y), n);
     }
     if op == '/' {
-        return ll_float_result(ll_pair("fdiv double ", x, y));
+        return ll_float_result(ll_pair("fdiv double ", x, y), n);
     }
     if op == T_EQ {
         return ll_pair("fcmp oeq double ", x, y);
@@ -111,7 +114,7 @@ fn ll_float_binary(op: i64, a: i64, b: i64) -> i64 {
 // Comparisons produce i1. Widen only when a language word is needed.
 fn ll_binary(op: i64, t: i64, a: i64, b: i64) -> i64 {
     if t == F64 {
-        return ll_float_binary(op, a, b);
+        return ll_float_binary(op, a, b, 0);
     }
     if op == '+' {
         return ll_pair("add i64 ", a, b);
@@ -214,7 +217,7 @@ fn ll_bit_intrinsic(id: i64, a: i64, b: i64) -> i64 {
     return r;
 }
 
-fn ll_float_intrinsic(id: i64, a: i64) -> i64 {
+fn ll_float_intrinsic(id: i64, a: i64, n: i64) -> i64 {
     if id == B_F64_BITS || id == B_F64_FROM_BITS {
         return a;
     }
@@ -224,7 +227,7 @@ fn ll_float_intrinsic(id: i64, a: i64) -> i64 {
     }
     let x = ll_operand("bitcast i64 ", a, " to double");
     if id == B_SQRT {
-        return ll_float_result(ll_operand("call double @llvm.sqrt.f64(double ", x, ")"));
+        return ll_float_result(ll_operand("call double @llvm.sqrt.f64(double ", x, ")"), n);
     }
     // Ordered bounds reject NaNs and infinities before fptosi can produce poison.
     let lo = ll_operand("fcmp oge double ", x, ", 0xC3E0000000000000");

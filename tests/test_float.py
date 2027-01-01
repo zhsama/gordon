@@ -99,6 +99,34 @@ class Binary64(unittest.TestCase):
             for i, value in enumerate(want):
                 self.assertEqual(got[i], value, (flags, i // 26, i % 26))
 
+    def test_intermediate_nan_observers_and_doubling(self):
+        source = """
+            fn bits_of(x:f64)->i64 { return f64_bits(x); }
+            fn main() {
+                let x=f64_from_bits(parse_int(arg(1)));
+                var y=x;
+                var z=0.0;
+                for i in 0..3 {
+                    z=sqrt(z-1.0);
+                    y=y*2.0;
+                }
+                let a=vecf(1);
+                a[0]=-(z*2.0);
+                println(f64_bits(y));
+                println(f64_bits(2.0*x));
+                println(bits_of(z));
+                println(f64_bits(a[0]));
+                println(f64_bits(-x));
+                println(z<=x);
+            }
+        """
+        for flags in ((), ("--scalar",)):
+            self.compile(source, *flags)
+            for value in (0, SIGN, 1, SIGN+1, 0x7fefffffffffffff, 0xfff000000000002a):
+                x = floating(value)
+                self.assertEqual(self.run_values(signed(value)), display([
+                    bits(x*8), bits(x*2), NAN, signed(NAN | SIGN), signed(value ^ SIGN), False]))
+
     def test_independent_lanes_preserve_bits_and_rounding_before_each_store(self):
         source = """
             fn transform(a:vecf, b:vecf, c:vecf, d:vecf, e:vecf, z:vecf) {
@@ -167,6 +195,160 @@ class Binary64(unittest.TestCase):
         for i in range(1, 101):
             total += i/10.0
         self.assertEqual(self.run_values(), [str(bits(total))])
+
+    def test_weighted_rows_keep_order_with_aliases_and_wide_integer_conversions(self):
+        source = """
+            fn weight(i:i64,j:i64)->f64 {
+                let d=i-j;
+                let v=d*0x4000000000000001;
+                return to_f64(v+(j>>1));
+            }
+            fn rows(a:vecf, b:vecf, m:i64, n:i64) {
+                for i in 1..m {
+                    var s=-0.0;
+                    for j in 0..n { s=s+weight(i,j)*a[j]; }
+                    b[i]=s;
+                }
+            }
+            fn main(){
+                let a=vecf(23);
+                let b=vecf(23);
+                for i in 0..23 { a[i]=to_f64(i-4)/11.0; }
+                let m=parse_int(arg(1));
+                let n=parse_int(arg(2));
+                rows(a,b,m,n);
+                rows(a,a,m,n);
+                for i in 0..23 { println(f64_bits(a[i])); println(f64_bits(b[i])); }
+            }
+        """
+        samples = [(21, n) for n in (0, 1, 7, 8, 11, 16, 23)] + [(7, 23), (9, 15)]
+        for flags in (("--scalar",), (), ("--avx2",), ("--sse2",)):
+            self.compile(source, *flags)
+            outputs = [self.run_values(m, n) for m, n in samples]
+            if flags == ("--scalar",):
+                reference = outputs
+            self.assertEqual(outputs, reference, flags)
+            for m, n in ((21, 24), (24, 11)):
+                r = subprocess.run([self.exe, str(m), str(n)], capture_output=True)
+                self.assertEqual(r.returncode, 101)
+                self.assertIn(b"index out of bounds", r.stderr)
+
+    def test_bounded_recurrence_never_reactivates_failed_lanes(self):
+        # The sign alternates so a failed lane would become true again if
+        # only the final comparison were observed. Exercise both the initial
+        # test and the test after the last allowed iteration.
+        source = """
+            fn main() {
+                let n=parse_int(arg(1));
+                var r=0;
+                for i in 1..n {
+                    var x=to_f64(i)-8.0;
+                    var j=0;
+                    while j<4 && x<=4.0 {
+                        x=0.0-x;
+                        j=j+1;
+                    }
+                    r=r*3;
+                    if x<=4.0 { r=r+i; } else { r=r-1; }
+                }
+                println(r);
+            }
+        """
+        for flags in ((), ("--avx2",), ("--sse2",), ("--scalar",)):
+            self.compile(source, *flags)
+            for n in (0, 1, 8, 9, 10, 17, 21, 33, 35):
+                want = 0
+                for i in range(1, n):
+                    want = want * 3 + (i if 4 <= i <= 12 else -1)
+                self.assertEqual(self.run_values(n), [str(want)], (flags, n))
+
+    def test_recurrence_packing_preserves_partial_bytes_and_traps(self):
+        source = """
+            fn main(){
+                let n=parse_int(arg(1));
+                let last=parse_int(arg(2));
+                let out=buf(parse_int(arg(3)));
+                var count=parse_int(arg(4));
+                var acc=5;
+                var pos=1;
+                for i in 1..n {
+                    var x=to_f64(i)-28.25;
+                    var t=0;
+                    while t<3 && x<21.0 {
+                        x=0.0-x+to_f64(i)*0.125;
+                        t=t+1;
+                    }
+                    acc=acc<<1;
+                    if x<21.0 { acc=acc|1; }
+                    count=count+1;
+                    if count==8 {
+                        out[pos]=acc; pos=pos+1; acc=0; count=0;
+                    } else if i==last-1 {
+                        out[pos]=acc; pos=pos+1; acc=0; count=0;
+                    }
+                }
+                println(pos); println(count); println(acc);
+                for i in 0..len(out) { println(out[i]); }
+            }
+        """
+        samples = [(n, n, 12, 0) for n in (32, 33, 34, 65, 68)]
+        samples += [(69, 15, 12, 0), (69, 69, 12, 3), (69, -SIGN, 12, 0)]
+        for flags in (("--scalar",), (), ("--avx2",), ("--sse2",)):
+            self.compile(source, *flags)
+            outputs = [self.run_values(*sample) for sample in samples]
+            if flags == ("--scalar",):
+                reference = outputs
+            self.assertEqual(outputs, reference, flags)
+            p = subprocess.run([self.exe, "65", "65", "4", "0"], capture_output=True)
+            self.assertEqual(p.returncode, 101)
+            self.assertIn(b"index out of bounds", p.stderr)
+
+    def test_fixed_pair_sweep_preserves_per_element_order_and_writeback(self):
+        source = """
+            fn main() {
+                let x=vecf(SIZE);
+                let y=vecf(SIZE);
+                let v=vecf(SIZE);
+                let seed=f64_from_bits(parse_int(arg(1)));
+                let n=parse_int(arg(2));
+                for i in 0..SIZE {
+                    x[i]=to_f64(i)*0.125;
+                    v[i]=seed;
+                    y[i]=to_f64(i-1)/3.0;
+                }
+                var step=1;
+                while step<n {
+                    for i in 0..SIZE {
+                        let xi=x[i];
+                        for j in i+1..SIZE {
+                            let d=xi-x[j];
+                            let q=d/sqrt(d*d+1.0);
+                            UPDATES
+                        }
+                    }
+                    for i in 0..SIZE {
+                        x[i]=x[i]+v[i]*0.125;
+                    }
+                    step=step+1;
+                }
+                println(step);
+                for i in 0..SIZE { println(f64_bits(v[i])); println(f64_bits(x[i])); }
+            }
+        """
+        for size, updates in (
+            (4, "v[j]=v[j]-y[i]*q; v[i]=v[i]+y[j]*q;"),
+            (6, "v[j]=v[j]+q; v[i]=v[i]-d;"),
+            (5, "v[j]=v[j]-d*(y[i]*q); v[i]=v[i]+d*(y[j]*q);"),
+            (6, "v[j]=v[j]+d*(y[i]*q); v[i]=v[i]-d*(y[j]*q);"),
+        ):
+            program = source.replace("SIZE", str(size)).replace("UPDATES", updates)
+            for flags in (("--scalar",), (), ("--avx2",), ("--sse2",)):
+                self.compile(program, *flags)
+                outputs = [self.run_values(signed(x), steps) for steps in (0, 2, 19)
+                           for x in (0, SIGN, 1, 0xfff000000000002a, 0x7ff0000000000000)]
+                if flags == ("--scalar",):
+                    reference = outputs
+                self.assertEqual(outputs, reference, (size, flags))
 
     def test_casts_and_short_circuit(self):
         text = """

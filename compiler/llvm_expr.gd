@@ -143,7 +143,7 @@ fn ll_call(n: i64) -> i64 {
         return ll_bit_intrinsic(id, a, b);
     }
     if float_intrinsic(id) {
-        return ll_float_intrinsic(id, a);
+        return ll_float_intrinsic(id, a, n);
     }
     if id == B_LEN {
         return ll_length(first, ll_pointer(a));
@@ -287,6 +287,9 @@ fn ll_eval(n: i64) -> i64 {
                 return ll_operand("xor i64 ", eq, ", 1");
             }
             return eq;
+        }
+        if ty[n] == F64 {
+            return ll_float_binary(op, a, b, n);
         }
         let value = ll_binary(op, t, a, b);
         if ty[n] == BOOL {
