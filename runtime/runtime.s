@@ -46,6 +46,11 @@ __part_\name:
 .global rt_byte_sum, rt_byte_matches, rt_byte_positions, rt_histogram, rt_byte_fill
 .global rt_period_counts, rt_uniform_counts, rt_avx2, rt_word_sum, rt_dword_sum
 .include "scan.s"
+.global rt_crc32c, rt_sha256_blocks, rt_b64_encode, rt_b64_decode
+.global rt_json_parse, rt_json_at_get_i64
+.include "crypto.s"
+.include "base64.s"
+.include "json_simd.s"
 .global rt_stride_bytes, rt_stride_dwords, rt_stride_words, rt_copy_elements
 .include "strides.s"
 .global rt_madd32, rt_madd32_capped, rt_maddf, rt_maddf_capped

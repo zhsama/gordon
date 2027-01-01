@@ -368,7 +368,7 @@ fn generate_call(n: i64) {
     save_volatile();
     let stacked = pass_args(a);
     if id >= USER_NAME {
-        call_fn(binding[n], slot[n]);
+        codec_call(n);
     } else if number_io(id) {
         call_fn(items[number_io_entry(id)], 0);
     } else if id >= B_PRINT && id <= B_EPRINTLN && (ty[a] == F64 || ty[a] == U64) {
