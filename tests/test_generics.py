@@ -240,6 +240,24 @@ class Generics(unittest.TestCase):
             self.invoke(COMPILER, self.source, *flags, "-o", self.binary)
             self.assertEqual(self.invoke(self.binary), "123457\n")
 
+    def test_explicit_type_nesting_does_not_depend_on_declaration_order(self):
+        def nested(t, count):
+            return "Box[" * count + t + "]" * count
+
+        depth = 65
+        box = "struct Box[T]{v:T} "
+        short = f"fn short(x:{nested('i64', 32)}){{}} "
+        deep = f"fn read(x:{nested('i64', depth)})->i64{{return x" + ".v" * depth + ";} "
+        value = "Box(" * depth + "42" + ")" * depth
+        wrapped = (f"struct Root[T]{{x:{nested('T', depth)}}} "
+                   "fn read(r:Root[i64])->i64{return r.x" + ".v" * depth + ";} ")
+        for declarations, argument in ((short + deep, value), (deep + short, value),
+                                       (wrapped, f"Root({value})")):
+            with self.subTest(declarations=declarations[:30]):
+                self.source.write_text(box + declarations + f"fn main(){{println(read({argument}));}}")
+                self.invoke(COMPILER, self.source, "-o", self.binary)
+                self.assertEqual(self.invoke(self.binary), "42\n")
+
     def test_deep_source_calls_do_not_count_as_recursive_template_expansion(self):
         depth = 260
 

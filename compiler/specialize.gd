@@ -150,12 +150,12 @@ fn instantiate(id: i64, at: i64) {
     if instantiated[owner] != 0 {
         return;
     }
-    instance_depth = instance_depth + 1;
-    if instance_depth > 64 {
+    if instance_depth >= 64 {
         fail(at, concat("generic expansion too deep for ", spelling(val[t])));
     }
-    // Retain the depth for calls inferred later while checking this body.
-    instantiated[owner] = instance_depth;
+    // Register before descending so a recursive reference reuses this instance.
+    // Calls inferred later while checking the body need the same depth.
+    instantiated[owner] = instance_depth + 1;
     slot[t] = slot[t] + 1;
     // Parsed arguments may contain intervening nodes for nested types.
     // Stage their ids once so every use can index them by formal position.
@@ -170,6 +170,9 @@ fn instantiate(id: i64, at: i64) {
         }
         arg_node = link[arg_node];
     }
+    // Nested arguments belong to the original request. Only dependencies
+    // introduced by the template itself add a level of expansion.
+    instance_depth = instance_depth + 1;
     let delta = nodes + 1 - extra[t];
     copy_template(t, delta);
     let decl = right[t] + delta;
