@@ -47,7 +47,7 @@ RELEASE_INPUTS = {
         streams.gd strides.gd suite.gd tree.gd types.gd unsigned.gd wasm.gd wasm_control.gd wasm_effects.gd wasm_expr.gd wasm_library.gd wasm_math.gd wasm_module.gd a64_frame.gd x64_encode.gd x64_math.gd word_search.gd x86.gd
     """,
     "runtime": """
-        arena.s decimal.gd uint_io.gd uint_math.gd direct.c direct.ld direct.py embed.py freeze.py linux.json LICENSE-Zig flag_queue.s flags.s float_io.gd float_text.gd io.s library.h llvm.c macos.json macos.py madd.s parallel.c parallel.s partition.s parallel_linux.h reduce.h schedule.c schedule.h spawn_legacy.h spawn_mainframe.h spawn_risc.h portable_core.h portable_io.h rows.s runtime.s scan.s snapshots.s streams.s strides.s strings.s wasm.c wasm.json wasm.py wasm_alloc.h wasm_io.h windows.c windows.json windows.py x86.py x86.json
+        arena.s array_loops.s decimal.gd uint_io.gd uint_math.gd direct.c direct.ld direct.py embed.py freeze.py linux.json LICENSE-Zig flag_queue.s flags.s float_io.gd float_text.gd io.s library.h llvm.c macos.json macos.py madd.s parallel.c parallel.s partition.s parallel_linux.h reduce.h schedule.c schedule.h spawn_legacy.h spawn_mainframe.h spawn_risc.h portable_core.h portable_io.h rows.s runtime.s scan.s snapshots.s streams.s strides.s strings.s wasm.c wasm.json wasm.py wasm_alloc.h wasm_io.h windows.c windows.json windows.py x86.py x86.json
     """,
     "tools": "bench_report.py bench_samples.py benchmarks.html check_abi.py check_exports.py check_host.py check_seed.py check_targets.py check_x86.py cli.py distribute.py",
     "tools/gordon": """
