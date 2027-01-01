@@ -227,7 +227,10 @@ fn collect_projection(n: i64, term: i64) {
     let receiver = new_terms(1);
     collect_expr(left[n], receiver);
     let root = term_root(receiver);
-    let head = term_head(root);
+    // A concrete struct already stores substituted field types. Going back to
+    // its template would expand every type argument for each field access.
+    let known = terms[root + 3];
+    let head = if known != 0 { known } else { term_head(root) };
     if head == 0 {
         missing_term(root);
     }

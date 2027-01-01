@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -431,6 +432,46 @@ class Generics(unittest.TestCase):
         """)
         self.invoke(COMPILER, self.source, "-o", self.binary)
         self.assertEqual(self.invoke(self.binary), "last\nlast\n")
+
+    @unittest.skipUnless(sys.platform == "linux", "requires Linux address space limits")
+    def test_concrete_field_projections_stay_small_in_one_inference_group(self):
+        import resource
+
+        def limit_memory():
+            resource.setrlimit(resource.RLIMIT_AS, (32 << 20, 32 << 20))
+
+        # All arguments share an inference group until the type of None is known.
+        # Expanding every Wide argument for each projection exceeds the budget.
+        n = 1024
+        names = ",".join(f"T{i}" for i in range(n))
+        types = ",".join(["i64"] * (n - 1) + ["Maybe[str]"])
+        params = ",".join(f"a{i}:T" for i in range(n))
+        projections = ",".join(["(if true { x } else { x }).tail"] * (n - 1))
+        self.source.write_text(f"""
+            enum Maybe[T] {{ Some(T), None }}
+            struct Wide[{names}] {{ tail:T{n - 1} }}
+            fn first[T]({params})->T {{ return a0; }}
+            fn main() {{
+                let x = Wide[{types}](Some("ok"));
+                let m = first({projections}, None());
+                assert(m == Some("ok"));
+            }}
+        """)
+        subprocess.run([COMPILER, self.source, "-o", self.binary], preexec_fn=limit_memory,
+                       check=True, timeout=10)
+        self.invoke(self.binary)
+
+    def test_field_diagnostic_uses_the_specialized_type_of_a_known_receiver(self):
+        self.source.write_text("""
+            enum Maybe[T] { Some(T), None }
+            struct Row[T] { value:Maybe[T] }
+            fn main() {
+                let x = Row[i64](None());
+                let y:bool = (if true { x } else { x }).value;
+            }
+        """)
+        error = self.invoke(COMPILER, "--check", self.source, status=1)
+        self.assertIn("expected bool, got Maybe[i64]", error)
 
     def test_inferred_variant_uses_its_own_payload_after_explicit_specialization(self):
         variants = ",".join(f"V{i}(T)" for i in range(256))
