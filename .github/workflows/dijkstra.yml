@@ -33,9 +33,13 @@ jobs:
       - name: Check runtime memory use, type inference and diagnostics
         working-directory: candidate
         env:
-          PYTHONPATH: tests
+          PYTHONPATH: tests:tools
         run: |
           python3 -B -m unittest test_runtime test_records test_patterns test_pure \
+            test_float.Binary64.test_decimal_literals_round_trip_through_private_runtime \
+            test_fold_left.FoldLeft.test_float_output_preserves_compact_unsigned_vec_sums \
+            test_fmt.LexerTests.test_literal_limits_preserve_magnitudes_and_recover_whole_tokens \
+            test_fmt.FormatCommandTests.test_preflight_all_files_before_writing \
             test_generics.Generics.test_concrete_field_projections_stay_small_in_one_inference_group \
             test_generics.Generics.test_known_constructors_and_patterns_use_their_own_nested_instances \
             test_generics.Generics.test_inferred_application_reuses_a_name_already_interned_as_the_entry \
