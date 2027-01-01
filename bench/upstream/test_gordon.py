@@ -132,6 +132,15 @@ class GordonPortsTests(unittest.TestCase):
             e_core = gordon.build_case_entry(by_case["collatz"], "native", **common_kw)
             self.assertEqual((e_core["role"], e_core["kind"], e_core["is_primary"]), ("primary", "unmodified", True))
             self.assertNotIn("work_class", e_core)
+            self.assertEqual(e_core["disclosure_profile"], "gordon-v2-current")
+
+            # Frozen historical ab93eb57 SDK auto-selects legacy v1 disclosure profile.
+            e_legacy = gordon.build_case_entry(
+                by_case["collatz"], "native",
+                **{**common_kw, "revision": "ab93eb575c17ef71e49ec61e574446e1b004803d",
+                   "gordonc_sha": "1b8dea4ea67c34939a87d0bd549e81da3c3d7a297f14f2f79cad6af0e9b7e945"},
+            )
+            self.assertEqual(e_legacy["disclosure_profile"], "gordon-v1-ab93eb57")
 
             # Non-native backend is always auxiliary and never primary.
             e_llvm = gordon.build_case_entry(by_case["collatz"], "llvm", **common_kw)
@@ -218,8 +227,9 @@ class GordonPortsTests(unittest.TestCase):
             self.assertFalse(direct)
             self.assertEqual(
                 (mirrored / "sort" / "../../../../../std/gordon.toml").resolve(),
-                (base / "cache-mirror/std-workspace/std/gordon.toml").resolve(),
+                (alt_std / "gordon.toml").resolve(),
             )
+            self.assertTrue(os.path.samefile(mirrored / "sort" / "../../../../../std/gordon.toml", alt_std / "gordon.toml"))
             self.assertTrue((mirrored / "sort/gordon.toml").is_file())
 
     def test_build_port_native_parity_and_repro_checks(self) -> None:

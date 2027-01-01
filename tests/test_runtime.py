@@ -548,13 +548,14 @@ class RuntimeTests(unittest.TestCase):
                     self.assertEqual(out, f"{expected}\n".encode())
 
     def test_spare_drain_for_snapshot_stdin_and_sort(self):
-        # Populate [r15 + SPARE] with ~10 MiB above a live root block, then verify
-        # rt_snapshot, rt_read_stdin (.extend), and rt_radix_sort all drain spare
-        # blocks and retry instead of spuriously hitting OOM under 16 MiB RLIMIT_AS.
+        # Populate [r15 + SPARE] with a large cached slab while keeping live allocations
+        # below the 16 MiB RLIMIT_AS ceiling, then force rt_snapshot, rt_read_stdin
+        # (.extend mremap), and rt_radix_sort to exceed 16 MiB unless they drain SPARE.
         snap_exe = self.build("""
-            mov edi, 64
+            mov edi, 4 << 20
             call rt_buf
-            mov rbx, rax
+            mov r13, rax
+            mov byte ptr [r13 + 8], 42
             call rt_mark
             mov r12, rax
             mov edi, 10 << 20
@@ -562,10 +563,6 @@ class RuntimeTests(unittest.TestCase):
             mov byte ptr [rax + 8], 99
             mov rdi, r12
             call rt_reset
-            mov edi, 4 << 20
-            call rt_buf
-            mov r13, rax
-            mov byte ptr [r13 + 8], 42
             mov rdi, r13
             mov esi, 1
             call rt_snapshot
@@ -582,9 +579,9 @@ class RuntimeTests(unittest.TestCase):
             call rt_buf
             call rt_mark
             mov r12, rax
-            mov edi, 11 << 20
+            mov edi, 10 << 20
             call rt_buf
-            mov rdi, r12
+            xor edi, edi
             call rt_reset
             call rt_read_stdin
             cmp qword ptr [rax], 4194304
@@ -608,7 +605,7 @@ class RuntimeTests(unittest.TestCase):
             jb fill
             call rt_mark
             mov r12, rax
-            mov edi, 14 << 20
+            mov edi, (15 << 20) + (384 << 10)
             call rt_buf
             mov rdi, r12
             call rt_reset
@@ -622,22 +619,27 @@ class RuntimeTests(unittest.TestCase):
         self.run_program(sort_exe, preexec_fn=limit_memory)
 
     def test_radix_sort_leaves_upper_ymm_clean(self):
-        # 65,536 keys with a single-element final bucket enter .sort_packed -> .sort_expand
-        # on the <4 element tail; upper 128 bits of ymm2 must remain zero on return.
+        # 65,536 keys with a nonzero base (0x80000000) and a single-element final
+        # bucket enter .sort_packed -> .sort_expand on the <4 element tail;
+        # upper 128 bits of ymm2 must remain zero on return.
         exe = self.build("""
             call rt_avx2
             jne skip
             mov edi, 65536
             call rt_vec
             mov rbx, rax
+            mov r8, 0x80000000
             xor ecx, ecx
         fill:
-            mov qword ptr [rbx + rcx * 8 + 8], 100
+            lea rax, [r8 + 100]
+            mov [rbx + rcx * 8 + 8], rax
             inc rcx
             cmp rcx, 65535
             jb fill
-            mov qword ptr [rbx + 8], 99999999
-            mov qword ptr [rbx + 65535 * 8 + 8], 1
+            lea rax, [r8 + 99999999]
+            mov [rbx + 8], rax
+            lea rax, [r8 + 1]
+            mov [rbx + 65535 * 8 + 8], rax
             vzeroupper
             mov rdi, rbx
             call rt_radix_sort
@@ -645,9 +647,12 @@ class RuntimeTests(unittest.TestCase):
             ptest xmm0, xmm0
             jnz failed
             vzeroupper
-            cmp qword ptr [rbx + 8], 1
+            mov r8, 0x80000000
+            lea rax, [r8 + 1]
+            cmp [rbx + 8], rax
             jne failed
-            cmp qword ptr [rbx + 65535 * 8 + 8], 99999999
+            lea rax, [r8 + 99999999]
+            cmp [rbx + 65535 * 8 + 8], rax
             jne failed
         skip:
         """)

@@ -727,6 +727,28 @@ CURRENT_GORDON_DISCLOSURES: dict[tuple[str, str, str], WorkloadDisclosure] = {
         "compiler_rewritten", "ALG_REWRITE:50M->O(logN)",
         "gordon-native folds 50M affine LCG steps (both self-tail-recursive and iterative control) to ~26-iter O(log N) exponentiation (<1 ms startup; gordon-llvm/gordon-c remain linear 5-step coalesced loops).",
     ),
+    ("threeway-control", "quicksort_2m_ichor_rec", "gordon-native"): WorkloadDisclosure(
+        "compiler_rewritten", "REPR_OPT:COMPACT+AVX512_PART",
+        "Direct double-recursion control matching Ichor; gordon-native combines compact_vec=1 (~8 MB 4-byte stride) with runtime AVX-512 partition + insertion-sort small-partition dispatch (gordon-llvm/gordon-c use 16 MB scalar Hoare).",
+    ),
+    **{
+        ("threeway-control", "quicksort_2m_ichor_rec", b): WorkloadDisclosure(
+            "standard", "16MB_HOARE_DOUBLE_REC",
+            f"Direct double-recursion control matching Ichor on {b} (full 16 MB i64 scalar Hoare, -O2).",
+        )
+        for b in ("gordon-llvm", "gordon-c")
+    },
+    ("threeway-control", "tail_lcg_iter", "gordon-native"): WorkloadDisclosure(
+        "compiler_rewritten", "ALG_REWRITE:50M->O(logN)",
+        "Explicit iterative LCG control matching Blood; gordon-native folds 50M affine steps to ~26-iter O(log N) exponentiation (<1 ms startup; gordon-llvm/gordon-c remain linear 5-step coalesced loops).",
+    ),
+    **{
+        ("threeway-control", "tail_lcg_iter", b): WorkloadDisclosure(
+            "representation_optimized", "ITER_5STEP_COALESCE",
+            f"Explicit iterative LCG control on {b}; -O2 coalesces 5 affine steps/iter (10M iters, linear O(N)).",
+        )
+        for b in ("gordon-llvm", "gordon-c")
+    },
     ("threeway", "sort", "gordon-native"): WorkloadDisclosure(
         "standard", "STD:vec_radix_sort(AVX2)",
         "Direct Gordon stdlib vec_radix_sort (Z3-verified Gordon implementation; gordon-native dispatches an assembly block-buffered MSD radix + AVX2 narrow-key pack kernel with fixed 264 KiB O(1) scratch; no MADV_HUGEPAGE).",
@@ -805,7 +827,7 @@ CURRENT_GORDON_DISCLOSURES: dict[tuple[str, str, str], WorkloadDisclosure] = {
     },
     ("threeway", "json", "gordon-native"): WorkloadDisclosure(
         "representation_optimized", "STD:SIMD_VALIDATE_INDEX",
-        "Direct Gordon stdlib json_parse (full RFC 8259 UTF-8 + surrogate + 512-depth validation + root-element offset index; AVX2/SSE2 SIMD on gordon-native; does not materialize a full DOM tape; no MADV_HUGEPAGE).",
+        "Direct Gordon stdlib json_parse (full RFC 8259 UTF-8 + surrogate + 512-depth validation + root-element offset index; runtime AVX2+BMI1 SIMD with scalar fallback on gordon-native; does not materialize a full DOM tape; no MADV_HUGEPAGE).",
     ),
     **{
         ("threeway", "json", b): WorkloadDisclosure(
@@ -816,7 +838,7 @@ CURRENT_GORDON_DISCLOSURES: dict[tuple[str, str, str], WorkloadDisclosure] = {
     },
     ("threeway", "json_strict", "gordon-native"): WorkloadDisclosure(
         "standard", "STD:SIMD_ON_DEMAND_SUM(ABS_ONLY)",
-        "Direct Gordon stdlib json_parse + json_at_get_i64 (full RFC 8259 validation + root offset index + sealed SIMD field lookup summing score=499950000; absolute time only).",
+        "Direct Gordon stdlib json_parse + json_at_get_i64 (full RFC 8259 validation + root offset index + sealed AVX2+BMI1 SIMD field lookup summing score=499950000; absolute time only).",
     ),
     **{
         ("threeway", "json_strict", b): WorkloadDisclosure(
@@ -853,7 +875,7 @@ CURRENT_GORDON_DISCLOSURES: dict[tuple[str, str, str], WorkloadDisclosure] = {
     },
     ("blood-clbg", "nbody", "gordon-native"): WorkloadDisclosure(
         "standard", "GORDON_SIMD_PAIRS_0FMA",
-        "Strict 0-FMA IEEE-754 SoA 5-body; gordon-native vectorizes the 10-pair inner interaction via AVX-512/AVX2/SSE2 SLP without FMA contraction.",
+        "Strict 0-FMA IEEE-754 SoA 5-body; gordon-native vectorizes the 10-pair inner interaction via AVX-512/AVX2 pair SLP (scalar SSE2 fallback) without FMA contraction.",
     ),
     ("blood-clbg", "spectral-norm", "gordon-native"): WorkloadDisclosure(
         "standard", "GORDON_SIMD_INORDER_0FMA",

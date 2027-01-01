@@ -44,6 +44,7 @@ from common import (  # noqa: E402
     run_cmd,
     sha256_bytes,
 )
+from upstream_bench.disclosures import detect_disclosure_profile_for_item  # noqa: E402
 from gordon_verify import (  # noqa: E402
     check_sources_hygiene,
     verify_default_outputs,
@@ -157,13 +158,13 @@ PORT_SPECS: tuple[PortSpec, ...] = (
     _text_port("529663518\n", group="std", suite="threeway", case="sort", rel_source="std/sort/src/main.gd", track="track2_stdlib", is_std_pkg=True, pkg_rel="std/sort", origin_url=THREEWAY_ORIGIN, license=THREEWAY_LICENSE,
                notes="Direct Gordon stdlib vec_radix_sort over 2,000,000 LCG i64s (Z3-verified Gordon implementation; gordon-native dispatches assembly block-buffered MSD radix + AVX2 narrow-key pack with fixed 264 KiB O(1) scratch)."),
     _text_port("100000\n", group="std", suite="threeway", case="json", rel_source="std/json/src/main.gd", track="track2_stdlib", is_std_pkg=True, pkg_rel="std/json", uses_json=True, origin_url=THREEWAY_ORIGIN, license=THREEWAY_LICENSE,
-               notes="Direct Gordon stdlib json_parse (Z3-verified full RFC 8259 UTF-8/surrogate/512-depth validation + root-element offset index; AVX2/SSE2 SIMD on gordon-native; no full DOM tape). Parses shared 7,827,791 B payload and prints doc_len=100000."),
+               notes="Direct Gordon stdlib json_parse (Z3-verified full RFC 8259 UTF-8/surrogate/512-depth validation + root-element offset index; AVX2+BMI1 SIMD with scalar fallback on gordon-native; no full DOM tape). Parses shared 7,827,791 B payload and prints doc_len=100000."),
     _text_port("499950000\n", group="std", suite="threeway", case="json_strict", rel_source="std/json_strict/src/main.gd", kind="variant", variant_id="strict", track="track2_stdlib", is_std_pkg=True, pkg_rel="std/json_strict", uses_json=True,
                origin_url="https://github.com/yetone/ichor; https://github.com/egoist/grace", license=THREEWAY_LICENSE,
-               notes="Separate strict JSON variant (isolated from unmodified json): calls Gordon stdlib json_parse + json_at_get_i64 (full RFC 8259 validation + root offset index + sealed SIMD field lookup) to sum score across all 100,000 records = 499950000."),
+               notes="Separate strict JSON variant (isolated from unmodified json): calls Gordon stdlib json_parse + json_at_get_i64 (full RFC 8259 validation + root offset index + sealed AVX2+BMI1 SIMD lookup on gordon-native, portable scalar on llvm/c) to sum score across all 100,000 records = 499950000."),
     # blood-clbg kernels (5 strict + 1 arena variant)
     _text_port("-0.169075164\n-0.169083134\n", group="clbg", suite="blood-clbg", case="nbody", rel_source="clbg/nbody/main.gd", semantic_tier="strict-1to1-soa", default_argv=("5000000",), clbg_standard_n=50_000_000, origin_url=CLBG_ORIGIN, license=CLBG_LICENSE,
-               notes="Strict 1:1 SoA 5-body symplectic Euler with hoisted local arrays and exact IEEE-754 fixed-9 formatting (no FMA contraction; gordon-native uses AVX-512/AVX2/SSE2 pair SLP). Default N=5,000,000 per bench.toml (CLBG standard 50,000,000 via argv[1])."),
+               notes="Strict 1:1 SoA 5-body symplectic Euler with hoisted local arrays and exact IEEE-754 fixed-9 formatting (no FMA contraction; gordon-native uses AVX-512/AVX2 pair SLP with scalar SSE2 fallback). Default N=5,000,000 per bench.toml (CLBG standard 50,000,000 via argv[1])."),
     _text_port("1.274224153\n", group="clbg", suite="blood-clbg", case="spectral-norm", rel_source="clbg/spectral-norm/main.gd", semantic_tier="strict-1to1", default_argv=("2500",), clbg_standard_n=5500, origin_url=CLBG_ORIGIN, license=CLBG_LICENSE,
                notes="Strict 1:1 power iteration on A(i, j) with exact IEEE-754 fixed-9 formatting (no FMA contraction; gordon-native uses in-order AVX-512/AVX2 float reduction + XMM eval). Default N=2,500 per bench.toml (CLBG standard 5,500 via argv[1])."),
     _text_port("73196\nPfannkuchen(10) = 38\n", group="clbg", suite="blood-clbg", case="fannkuch-redux", rel_source="clbg/fannkuch-redux/main.gd", semantic_tier="strict-1to1", default_argv=("10",), clbg_standard_n=12, origin_url=CLBG_ORIGIN, license=CLBG_LICENSE,
@@ -257,7 +258,9 @@ def prepare_std_package_root(std_dir: Path, cache_dir: Path) -> tuple[Path, bool
     mirror = cache_dir / "std-workspace"
     if mirror.exists():
         shutil.rmtree(mirror)
-    shutil.copytree(std_dir, mirror / "std", ignore=shutil.ignore_patterns("target"))
+    mirror.mkdir(parents=True, exist_ok=True)
+    # Symlink std_dir to preserve file identity (st_dev/st_ino) for compiler std_source checks.
+    os.symlink(std_dir.resolve(), mirror / "std", target_is_directory=True)
     dst_std = mirror / "bench/upstream/gordon/std"
     shutil.copytree(direct_root, dst_std, ignore=shutil.ignore_patterns("target"))
     return dst_std, False
@@ -332,7 +335,7 @@ def build_case_entry(
         "flags": flags_str, "expected_stdout": spec.expected_stdout,
         "expected_stdout_sha256": spec.expected_stdout_sha256, "expected_stdout_bytes": spec.expected_stdout_bytes,
         "binary_sha256": bin_info["sha256"], "source_sha256": digest_fn(src_path),
-        "disclosure_profile": "gordon-v2-current",
+        "disclosure_profile": detect_disclosure_profile_for_item({"revision": revision, "compiler_version": comp_ver}),
         "version": semver, "reported_version": semver, "compiler_version": comp_ver,
         "origin_url": spec.origin_url, "license": spec.license, "notes": spec.notes,
     }

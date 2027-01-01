@@ -168,6 +168,8 @@ class DisclosuresAndTrackTests(unittest.TestCase):
         self.assertEqual(lookup_disclosure("threeway", "collatz", "gordon-native", profile=DISCLOSURE_PROFILE_V2_CURRENT).work_class, "compiler_rewritten")
         self.assertEqual(lookup_disclosure("threeway", "vec_sum", "gordon-native", profile=DISCLOSURE_PROFILE_V2_CURRENT).work_class, "compiler_rewritten")
         self.assertEqual(lookup_disclosure("threeway", "tail_lcg", "gordon-native", profile=DISCLOSURE_PROFILE_V2_CURRENT).work_class, "compiler_rewritten")
+        self.assertEqual(lookup_disclosure("threeway-control", "quicksort_2m_ichor_rec", "gordon-native", profile=DISCLOSURE_PROFILE_V2_CURRENT).work_class, "compiler_rewritten")
+        self.assertEqual(lookup_disclosure("threeway-control", "tail_lcg_iter", "gordon-native", profile=DISCLOSURE_PROFILE_V2_CURRENT).work_class, "compiler_rewritten")
         self.assertEqual(lookup_disclosure("threeway", "heap", "gordon-native", profile=DISCLOSURE_PROFILE_V2_CURRENT).work_class, "algo_discrepancy")
         self.assertEqual(lookup_disclosure("threeway", "mapint", "grace").short_tag, "STD:SwissTable(cap=1M)")
         self.assertEqual(lookup_disclosure("threeway", "mapint", "blood").short_tag, "STD:Map(cap=1M)")

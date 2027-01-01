@@ -29,8 +29,8 @@ Gordon `std` 现已正式收录 `HashMap`、`IntHeap`、`crc32c`、`sha256`、`b
 | `crc32c` | **直接调用 Gordon `std`** | `crc32c_buf`（`std/src/crc32c.gd`） | 100 MB Castagnoli CRC-32C。`gordon-native` 按 CPUID+XGETBV 运行时分派 AVX-512 VPCLMULQDQ / PCLMULQDQ / SSE4.2 `crc32`（归入 HW 组）；`gordon-llvm`/`gordon-c` 运行单表逐字节纯软件回退（归入 SW 组） |
 | `sha256` | **直接调用 Gordon `std`** | `sha256_buf_hex`（`std/src/sha256.gd`） | 64 MiB FIPS 180-4 SHA-256。`gordon-native` 按 CPUID 运行时分派 SHA-NI 块压缩（填充与摘要序列化保持 Gordon 实现，归入 HW 组）；`gordon-llvm`/`gordon-c` 运行纯软件标量实现（归入 SW 组） |
 | `base64` | **直接调用 Gordon `std`** | `base64_encode_buf`、`base64_decode_into`（`std/src/base64.gd`） | 32 MiB 规范填充 RFC 4648 Base64 编码 + 严格解码。`gordon-native` 按 CPUID+XGETBV 分派 AVX-512 VBMI / AVX2 SIMD（归入 HW 组）；`gordon-llvm`/`gordon-c` 运行纯软件实现（归入 SW 组）。**分配披露**：基准解码阶段复用原输入 `buf` 作为 `base64_decode_into` 输出目标缓冲，避免二次 32 MiB 分配 |
-| `json` | **直接调用 Gordon `std`** | `json_parse`、`json_is_valid`、`json_len`（`std/src/json.gd`） | 完整 RFC 8259 校验（含 UTF-8、代理对与 512 层嵌套限制）并构建根数组元素 32 位偏移索引（不物化完整 DOM 磁带）；`gordon-native` 使用 AVX2/SSE2 SIMD 扫描。读取共享 7,827,791 B `payload.json` 并输出 `100000` |
-| `json_strict` | **独立变体（`variant_id="strict"`），直接调用 Gordon `std`** | `json_parse`、`json_at_get_i64`（`std/src/json.gd`） | 与未修改 `json` 严格隔离，仅报绝对耗时：调用同一 `json_parse` 完整校验并索引，再经封装守卫的 `json_at_get_i64` 按需读取全部 100,000 条记录的 `"score"` 求和（`499950000`） |
+| `json` | **直接调用 Gordon `std`** | `json_parse`、`json_is_valid`、`json_len`（`std/src/json.gd`） | 完整 RFC 8259 校验（含 UTF-8、代理对与 512 层嵌套限制）并构建根数组元素 32 位偏移索引（不物化完整 DOM 磁带）；`gordon-native` 在支持 AVX2 + BMI1 的主机上使用 SIMD 扫描（其余主机回退标量）。读取共享 7,827,791 B `payload.json` 并输出 `100000` |
+| `json_strict` | **独立变体（`variant_id="strict"`），直接调用 Gordon `std`** | `json_parse`、`json_at_get_i64`（`std/src/json.gd`） | 与未修改 `json` 严格隔离，仅报绝对耗时：调用同一 `json_parse` 完整校验并索引，再由 `json_at_get_i64` 按需读取全部 100,000 条记录的 `"score"` 求和（`499950000`；`gordon-native` 启用封装守卫的 AVX2 + BMI1 查找，`gordon-llvm`/`gordon-c` 走可移植标量路径） |
 
 ## 3. `blood-clbg`：CLBG 核心内核（`clbg/`）
 
@@ -42,7 +42,7 @@ Gordon `std` 现已正式收录 `HashMap`、`IntHeap`、`crc32c`、`sha256`、`b
 2. **`binary-trees-arena`（`idiomatic-safe`，`variant_id="arena"`）**：
    - 与 `binary-trees` 严格隔离。使用单个连续 `vec32(2 * count)` 交错存放 `(left, right)` `u32` 索引（8 B/节点、每树 1 次分配、`MAX_N = 30`）。三后端均受惠于 16 MiB 有界 arena 块保留（消除 256 KiB–16 MiB 区间反复 `mmap`/`munmap`），`gordon-native` 还启用扁平树递归快速路径。
 3. **`nbody`（`strict-1to1-soa`）与 `spectral-norm`（`strict-1to1`）**：
-   - 严格 1:1 IEEE-754 binary64（三后端均禁用 FMA 收缩，输出逐字节一致）。`gordon-native` 对 `nbody` 的 5 体 10 对内层交互启用无 FMA 的 AVX-512/AVX2/SSE2 配对 SLP 向量化，对 `spectral-norm` 启用严格保序的 AVX-512/AVX2 浮点归约与 XMM 树求值。
+   - 严格 1:1 IEEE-754 binary64（三后端均禁用 FMA 收缩，输出逐字节一致）。`gordon-native` 对 `nbody` 的 5 体 10 对内层交互启用无 FMA 的 AVX-512/AVX2 配对 SLP 向量化（SSE2 标量回退），对 `spectral-norm` 启用严格保序的 AVX-512/AVX2 浮点归约与 XMM 树求值。
 4. **`fannkuch-redux`（`strict-1to1`）**：
    - 严格 1:1 索引翻转排列循环（64 位 `vec(n)`）；`gordon-native` 对前缀翻转/平移循环、叶函数内联与已证明边界检查进行加速。
 5. **`mandelbrot`（`strict-1to1-ieee754`）**：
