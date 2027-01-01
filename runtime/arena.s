@@ -171,9 +171,10 @@ rt_reset:
     jbe .rewind
 2:  cmp qword ptr [rdx + PREV], 0
     jne .release
-    # A zero mark reaches the root. Retain blocks up to MAX_RETAIN.
+    # At a zero mark the empty root shares the spare list's budget.
     mov rcx, rsi
     sub rcx, rdx
+    add rcx, [r15 + SPARE_BYTES]
     cmp rcx, MAX_RETAIN
     ja .unmap
     lea r8, [rdx + HEADER]

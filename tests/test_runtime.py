@@ -454,6 +454,38 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 101)
         self.assertIn(b"write failed", result.stderr)
 
+    def test_empty_reset_shares_one_cache_budget_with_nested_resets(self):
+        exe = self.build("""
+            call rt_mark
+            mov r12, rax
+            mov edi, 15 << 20
+            call rt_buf
+            call rt_mark
+            mov r13, rax
+            mov edi, 15 << 20
+            call rt_buf
+            mov byte ptr [rax + 8], 77
+            mov rdi, r13
+            call rt_reset
+            mov rdi, r12
+            call rt_reset
+            mov edi, 15 << 20
+            call rt_buf
+            cmp byte ptr [rax + 8], 0
+            jne failed
+            mov edi, 1
+            call rt_arg
+            mov rdi, rax
+            call rt_read_file
+            mov rdi, rax
+            mov esi, 1
+            xor edx, edx
+            call rt_print_str
+        """)
+        status = self.run_program(exe, "/proc/self/status").stdout
+        # One cached mapping fits, two 15 MiB mappings would exceed the budget.
+        self.assertLess(int(re.search(rb"VmSize:\s+(\d+)", status)[1]), 18 << 10)
+
     def test_retained_root_replace_and_spare_drain_under_limit(self):
         # Allocate a 4 MiB root block, rewind to 0 (retaining 4 MiB), then allocate
         # 12 MiB so .replace must unmap the full 4 MiB (not just 256 KiB) to fit 16 MiB.

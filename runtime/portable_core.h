@@ -208,11 +208,16 @@ static void g_reset_slow(GMark mark) {
 #endif
     while (g_block != mark.block) {
         GBlock *b = g_block;
-        if (mark.used && !b->prev && b->size <= G_MAX_RETAIN) break;
+        // On an empty reset the cached root and spare blocks share one budget.
+        size_t budget = G_MAX_RETAIN;
+#ifdef G_HAS_SPARE
+        budget -= g_spare_bytes;
+#endif
+        if (mark.used && !b->prev && b->size <= budget) break;
         g_block = b->prev;
 #ifdef G_HAS_SPARE
         if (b->used > b->dirty) b->dirty = b->used;
-        if (b->size <= G_MAX_RETAIN && g_spare_bytes + b->size <= G_MAX_RETAIN) {
+        if (b->size <= budget) {
             b->prev = g_spare;
             g_spare = b;
             g_spare_bytes += b->size;
