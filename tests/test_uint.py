@@ -75,6 +75,21 @@ class Unsigned(unittest.TestCase):
             source = f"const x:u64={expr}; fn main(){{ println(x); }}"
             self.assertIn(b"unsigned integer overflow", self.compile(source, "--check", error=True))
 
+    def test_conversion_identifiers_in_fields_and_local_bindings(self):
+        self.compile("""
+            struct Row { str_uint:str, parse_uint:u64 }
+            fn show(str_uint:str) {
+                let parse_uint = parse_uint(str_uint);
+                let row = Row(str_uint(parse_uint), parse_uint);
+                println(row.str_uint);
+                println(row.parse_uint);
+            }
+            fn main() { show("0042"); }
+        """)
+        self.assertEqual(subprocess.check_output([self.exe], timeout=5), b"42\n42\n")
+        error = self.compile("fn parse_uint() {} fn main() {}", "--check", error=True)
+        self.assertIn(b"reserved name", error)
+
     def test_text_io_and_failure_before_output(self):
         source = """
             fn main() {

@@ -401,8 +401,14 @@ fn expect(t: i64) {
     advance();
 }
 
+fn identifier_token(t: i64) -> bool {
+    return t >= RESULT_ID || (t >= B_PRINT && t <= B_CHECKED_MUL) || t == B_STR_UINT || t == B_PARSE_UINT || bit_intrinsic(
+        t
+    );
+}
+
 fn identifier() -> i64 {
-    if token < RESULT_ID && (token < B_PRINT || token > B_CHECKED_MUL) && !bit_intrinsic(token) {
+    if !identifier_token(token) {
         fail(position, "expected an identifier");
     }
     let id = token;

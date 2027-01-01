@@ -144,9 +144,7 @@ fn primary() -> i64 {
         advance();
         return basic_node(E_FLOAT, at, v, 0, 0);
     }
-    if t >= RESULT_ID || (t >= B_PRINT && t <= B_CHECKED_MUL) || bit_intrinsic(t) || array_type(t) || word_type(
-        t
-    ) || t == B_STR_UINT || t == B_PARSE_UINT {
+    if identifier_token(t) || array_type(t) || word_type(t) {
         if t < RESULT_ID {
             builtin_usage(t);
         }
