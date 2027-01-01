@@ -303,8 +303,13 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
             ) {
                 // A result or the next tail activation can use loop storage.
                 retain_through(loop, 0);
-            } else if k == E_CALL && ty[n] >= STR && allocates(n) {
-                effects = 1;
+            } else if k == E_CALL {
+                if loop != 0 && tag[binding[n]] == D_FN && function_publishes(binding[n]) {
+                    retain_through(loop, 0);
+                }
+                if ty[n] >= STR && allocates(n) {
+                    effects = 1;
+                }
             }
             if k == S_IF {
                 effects = effects | scope_effects(f, extra[n], loop);
@@ -337,7 +342,7 @@ fn borrows_tail_inputs(f: i64) -> bool {
 }
 
 fn plan_scopes(f: i64) -> i64 {
-    if scalar_only || function_publishes(f) || allocations[val[f]] == 0 {
+    if scalar_only || allocations[val[f]] == 0 {
         return 0;
     }
     ensure_regions();
@@ -351,7 +356,8 @@ fn plan_scopes(f: i64) -> i64 {
         first = link[stream];
     }
     // A reference result can outlive this frame even when all loops rewind.
-    if scope_effects(f, first, 0) != 0 && ty[f] < STR && incoming[val[f]] != 0 {
+    let effects = scope_effects(f, first, 0);
+    if effects != 0 && ty[f] < STR && incoming[val[f]] != 0 && !function_publishes(f) {
         return mark_slot(f);
     }
     return 0;

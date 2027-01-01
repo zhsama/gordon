@@ -153,6 +153,42 @@ class LocalValues(unittest.TestCase):
             }
         """, b"pick0\nsave3\nsave6\n")
 
+    def test_only_loops_publishing_new_objects_retain_their_storage(self):
+        binary, _ = self.build("""
+            var first: str = "";
+            var second: str = "";
+            fn save(s:str) { second = s; }
+            fn forward(s:str) { save(s); }
+            fn compute(n:i64) -> i64 {
+                first = "xy";
+                var total = len(first);
+                for i in 0..n {
+                    let data = vec32(1024 + i%2);
+                    data[0] = i;
+                    total = total + data[0];
+                }
+                for i in 0..3 {
+                    let fresh = concat("a",str_int(i));
+                    if i == 1 { first = fresh; }
+                }
+                for j in 0..3 {
+                    for k in 0..2 {
+                        let fresh = concat("b",str_int(j+k));
+                        if j == 1 && k == 1 { forward(fresh); }
+                    }
+                }
+                return total;
+            }
+            fn main() {
+                println(compute(16000));
+                println(concat("c",str_int(3)));
+                println(first);
+                println(second);
+            }
+        """)
+        self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
+                         b"127992002\nc3\na1\nb2\n")
+
     def test_borrowed_and_stack_returns_need_no_arena(self):
         binary, marks = self.build("""
             struct Box { x: i64 }
