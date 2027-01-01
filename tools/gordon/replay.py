@@ -270,10 +270,11 @@ def _replay(trace, binary, *, paths=(), locked=False, jobs=1):
         compact = any(item.get("compact_models") is True for item in report["reports"])
         sparse_folds = any(item.get("sparse_folds") is True for item in report["reports"])
         pinned_divisions = any(item.get("pinned_divisions") is True for item in report["reports"])
+        propagated_divisors = any(item.get("propagated_divisors") is True for item in report["reports"])
         reports = verify(ir, timeout_ms=report["timeout_ms"], roots=report["roots"],
                          allow_io=report["allow_io"], trace=generated, jobs=jobs, tests="test_function" in report,
                          replay_models=models, compact_models=compact, sparse_folds=sparse_folds,
-                         pinned_divisions=pinned_divisions)
+                         pinned_divisions=pinned_divisions, propagated_divisors=propagated_divisors)
         if report["total"] and any(not item.terminates for item in reports):
             raise ValueError("cannot prove termination for a total verification record")
         # JSON distinguishes true from 1 and false from 0, unlike Python equality.

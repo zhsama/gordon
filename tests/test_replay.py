@@ -460,6 +460,33 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(old, lock.read_bytes())
         self.assertIn("source matched", self.cli(*args))
 
+    def test_remainder_probes_replay_with_the_recorded_tactic(self):
+        data = self.emit("""
+            fn index(keys:vec, key:i64)
+                requires len(keys)>0 && len(keys)<=2 && key>=0;
+                requires forall(i in 0..len(keys), keys[i]>=0);
+                requires forall(i in 0..len(keys), keys[i]<10);
+                requires forall(i in 0..len(keys), keys[i]!=5);
+                requires forall(i in 0..len(keys), keys[i]!=7);
+            {
+                let p = key % len(keys);
+                assert(p>=0 && p<len(keys));
+            }
+        """)
+        ir = json.loads(self.ir.read_bytes())
+        current, = verify(ir)
+        self.assertEqual(data["reports"], [current.record()])
+        self.assertIs(data["reports"][0].pop("propagated_divisors"), True)
+        self.update_report(data)
+        self.assertIn("SMT trace mismatch", self.cli("replay", self.trace, status=1))
+
+        # Regenerate the script as an older compiler would have done.
+        script, = self.trace.glob("*.smt2")
+        script.unlink()
+        legacy, = verify(ir, trace=self.trace, propagated_divisors=False)
+        self.assertEqual(data["reports"], [legacy.record()])
+        self.assertIn("replayed 1 function", self.cli("replay", self.trace))
+
     def test_transient_timeout_cannot_change_successful_evidence(self):
         data = self.emit("""
             fn scalar(n: i64) { assert(n == n); }

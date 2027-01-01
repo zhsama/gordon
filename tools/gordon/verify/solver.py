@@ -91,6 +91,8 @@ class Solver:
         self.used_sparse_folds = False
         self.allow_pinned_divisions = True
         self.used_pinned_divisions = False
+        self.allow_propagated_divisors = True
+        self.used_propagated_divisors = False
         self.definitions = {}
         self.models = []
         self.replay_models = None

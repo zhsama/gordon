@@ -38,7 +38,7 @@ def _prove(group, dependencies_terminate):
 
 class Program:
     def __init__(self, ir, timeout_ms, allow_io, trace, replay_models=None, compact_models=True,
-                 sparse_folds=True, pinned_divisions=True):
+                 sparse_folds=True, pinned_divisions=True, propagated_divisors=True):
         if ir["version"] != 1:
             raise VerificationError("unsupported Gordon IR version")
         self.types = Types(ir)
@@ -58,6 +58,7 @@ class Program:
         self.compact_models = compact_models
         self.sparse_folds = sparse_folds
         self.pinned_divisions = pinned_divisions
+        self.propagated_divisors = propagated_divisors
 
     def published(self, name):
         if name in self.reports:
@@ -210,6 +211,7 @@ class Program:
                     solver.allow_compact = self.compact_models
                     solver.allow_sparse_folds = self.sparse_folds
                     solver.allow_pinned_divisions = self.pinned_divisions
+                    solver.allow_propagated_divisors = self.propagated_divisors
                     try:
                         report = Function(self, fn, solver, group).run()
                     except IncompleteTrace:
@@ -222,15 +224,18 @@ class Program:
                     report.compact_models = solver.used_compact
                     report.sparse_folds = solver.used_sparse_folds
                     report.pinned_divisions = solver.used_pinned_divisions
+                    report.propagated_divisors = solver.used_propagated_divisors
                     return report
 
 
 def verify(ir: dict, function: str | None = None, timeout_ms: int = 5000, *,
            allow_io: bool = False, roots=None, trace=None, jobs=1, tests=False, replay_models=None,
-           compact_models=True, sparse_folds=True, pinned_divisions=True) -> list[Report]:
+           compact_models=True, sparse_folds=True, pinned_divisions=True,
+           propagated_divisors=True) -> list[Report]:
     if type(timeout_ms) is not int or not 0 < timeout_ms <= 2**31 - 1:
         raise VerificationError("timeout must be a positive 32-bit integer in milliseconds")
-    program = Program(ir, timeout_ms, allow_io, trace, replay_models, compact_models, sparse_folds, pinned_divisions)
+    program = Program(ir, timeout_ms, allow_io, trace, replay_models, compact_models, sparse_folds,
+                      pinned_divisions, propagated_divisors)
     if not program.functions:
         raise VerificationError("no functions to verify")
     targets = program.functions if roots is None else roots

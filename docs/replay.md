@@ -67,7 +67,16 @@ If Z3 returns `unknown` while recording or replaying a proof, Gordon discards th
 
 A single feasibility query can admit multiple valid models. For functions reusing candidate arrays, `models` in the report records only values actually used by subsequent queries, written as fixed-width lowercase hex in order of use. Replay regenerates all names, indices, and constraints from current types and declaration order, checks bit widths, substitutes the recorded candidates, and re-solves under exact semantics. Candidates are used only to witness feasible paths or counterexamples; an infeasible candidate still forces checking other possibilities and never proves unreachability. Functions not using candidates omit this field. Independently generated traces may choose different values.
 
-Functions using short outer-range probes record `"compact_models": true`; those using sparse fold induction or extended sparse candidates record `"sparse_folds": true`; those using pinned-divisor feasibility probes record `"pinned_divisions": true`. Older traces without these flags rebuild using the original query order. Both formats re-solve every query and compare scripts byte for byte; editing flags and recomputing hashes cannot skip any check.
+The report records the query strategies used by each function. A flag is present and set to `true` only when the function used that strategy.
+
+| Flag | Strategy |
+| --- | --- |
+| `compact_models` | Short outer-range probes |
+| `sparse_folds` | Sparse fold induction or extended sparse candidates |
+| `pinned_divisions` | Feasibility probes that fix dividends in division chains |
+| `propagated_divisors` | Propagation of fixed remainder divisors in larger conjunctions |
+
+Older traces without these flags use the original query order and tactics. Replay re-solves every query and compares the regenerated scripts byte for byte. Editing flags and recomputing hashes cannot skip a check.
 
 `contracts_erased` must be boolean and may be `true` only when an artifact digest is recorded. Replay notes that the original build used `--erase-contracts`, still checks the complete contracts in the IR, and does not judge which checks were stripped from machine code.
 

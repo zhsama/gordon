@@ -25,10 +25,12 @@ class Report:
     compact_models: bool = False
     sparse_folds: bool = False
     pinned_divisions: bool = False
+    propagated_divisors: bool = False
 
     def record(self):
         return {k: v for k, v in vars(self).items()
-                if k not in ("models", "compact_models", "sparse_folds", "pinned_divisions") or v}
+                if k not in ("models", "compact_models", "sparse_folds", "pinned_divisions",
+                             "propagated_divisors") or v}
 
     def __str__(self):
         claims = ", ".join(f"{n} {kind}" for kind, n in self.obligations.items())

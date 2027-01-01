@@ -186,6 +186,9 @@ class QuantifiedDivision(QuantifiedProgram):
         trace = self.directory / "trace"
         self.cli("verify", self.file, "--total", "--emit-smt", trace)
         self.cli("replay", trace, "--source", self.file)
+        reports = {r["name"]: r for r in json.loads((trace / "report.json").read_bytes())["reports"]}
+        self.assertIs(reports["index"]["propagated_divisors"], True)
+        self.assertNotIn("propagated_divisors", reports["main"])
         bad = source.replace("p >= 0 && p < len(keys)", "p == 0")
         error = self.check_failure(bad, "cannot prove assertion", trap="assertion")
         self.assertIn("len(keys)=2", error)
