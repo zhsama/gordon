@@ -256,11 +256,52 @@ class Binary64(unittest.TestCase):
         """
         for flags in ((), ("--avx2",), ("--sse2",), ("--scalar",)):
             self.compile(source, *flags)
-            for n in (0, 1, 8, 9, 10, 17, 21):
+            for n in (0, 1, 8, 9, 10, 17, 21, 33, 35):
                 want = 0
                 for i in range(1, n):
                     want = want * 3 + (i if 4 <= i <= 12 else -1)
                 self.assertEqual(self.run_values(n), [str(want)], (flags, n))
+
+    def test_recurrence_packing_preserves_partial_bytes_and_traps(self):
+        source = """
+            fn main(){
+                let n=parse_int(arg(1));
+                let last=parse_int(arg(2));
+                let out=buf(parse_int(arg(3)));
+                var count=parse_int(arg(4));
+                var acc=5;
+                var pos=1;
+                for i in 1..n {
+                    var x=to_f64(i)-28.25;
+                    var t=0;
+                    while t<3 && x<21.0 {
+                        x=0.0-x+to_f64(i)*0.125;
+                        t=t+1;
+                    }
+                    acc=acc<<1;
+                    if x<21.0 { acc=acc|1; }
+                    count=count+1;
+                    if count==8 {
+                        out[pos]=acc; pos=pos+1; acc=0; count=0;
+                    } else if i==last-1 {
+                        out[pos]=acc; pos=pos+1; acc=0; count=0;
+                    }
+                }
+                println(pos); println(count); println(acc);
+                for i in 0..len(out) { println(out[i]); }
+            }
+        """
+        samples = [(n, n, 12, 0) for n in (32, 33, 34, 65, 68)]
+        samples += [(69, 15, 12, 0), (69, 69, 12, 3), (69, -SIGN, 12, 0)]
+        for flags in (("--scalar",), (), ("--avx2",), ("--sse2",)):
+            self.compile(source, *flags)
+            outputs = [self.run_values(*sample) for sample in samples]
+            if flags == ("--scalar",):
+                reference = outputs
+            self.assertEqual(outputs, reference, flags)
+            p = subprocess.run([self.exe, "65", "65", "4", "0"], capture_output=True)
+            self.assertEqual(p.returncode, 101)
+            self.assertIn(b"index out of bounds", p.stderr)
 
     def test_fixed_pair_sweep_preserves_per_element_order_and_writeback(self):
         source = """
