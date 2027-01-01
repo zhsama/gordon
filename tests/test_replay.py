@@ -173,9 +173,11 @@ class ReplayTests(ReplayCase):
                     return "timeout"
                 return evaluate(solver, commands)
 
-            with patch.object(Solver, "_eval", interrupt):
-                _replay(self.trace, None)
-            self.assertEqual(count, 0)
+            try:
+                with patch.object(Solver, "_eval", interrupt):
+                    _replay(self.trace, None)
+            finally:
+                self.assertEqual(count, 0)
 
         for query in ("(check-sat)", "(check-sat-using (then", "(check-sat-using qfaufbv)"):
             with self.subTest(query=query):

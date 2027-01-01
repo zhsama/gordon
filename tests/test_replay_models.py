@@ -197,19 +197,21 @@ class ReplayModels(ReplayCase):
         def replay_with_pinned_timeouts(limit):
             hits = set()
             def interrupt(solver, commands):
-                if (len(hits) < limit and id(solver) not in hits
+                if (len(hits) < limit and solver not in hits
                         and "(then simplify propagate-values solve-eqs simplify smt)" in commands
                         and "(forall " in commands):
-                    hits.add(id(solver))
+                    hits.add(solver)
                     evaluate(solver, commands.split("(check-sat-using")[0])
                     return "unknown"
                 if commands == "(get-info :reason-unknown)":
                     return "timeout"
                 return evaluate(solver, commands)
 
-            with patch.object(Solver, "_eval", interrupt):
-                _replay(self.trace, None)
-            self.assertEqual(len(hits), limit)
+            try:
+                with patch.object(Solver, "_eval", interrupt):
+                    _replay(self.trace, None)
+            finally:
+                self.assertEqual(len(hits), limit)
 
         replay_with_pinned_timeouts(1)
         with self.assertRaisesRegex(VerificationError, "unknown.*timeout"):
@@ -353,3 +355,6 @@ class ReplayModels(ReplayCase):
         legacy, = verify(ir, trace=self.trace, propagated_divisors=False)
         self.assertEqual(data["reports"], [legacy.record()])
         self.assertIn("replayed 1 function", self.cli("replay", self.trace))
+        data["reports"][0]["propagated_divisors"] = True
+        self.update_report(data)
+        self.assertIn("SMT trace mismatch", self.cli("replay", self.trace, status=1))
