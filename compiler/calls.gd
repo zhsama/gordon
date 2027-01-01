@@ -387,6 +387,9 @@ fn generate_call(n: i64) {
     if id >= USER_NAME && inline_leaf(n, 0, 0) >= 0 {
         return;
     }
+    if id >= USER_NAME && hm_accel_call(n) {
+        return;
+    }
     if id >= B_PRINT && id <= B_EPRINTLN && tag[a] == E_CALL && (
         val[a] == B_ARG || val[a] == B_STR_INT
     ) {

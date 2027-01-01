@@ -69,6 +69,9 @@ __part_\name:
 .global rt_radix_sort, rt_int_heap_push, rt_int_heap_pop
 .include "sort.s"
 .include "heap.s"
+.global rt_hm_put, rt_hm_get_or, rt_hm_contains, rt_hm_remove
+.global rt_hm_put_fast, rt_hm_get_or_fast, rt_hm_contains_fast, rt_hm_remove_fast
+.include "hashmap.s"
 
 part rt_monotonic_ns
 rt_monotonic_ns:

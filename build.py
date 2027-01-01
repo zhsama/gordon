@@ -41,13 +41,13 @@ RELEASE_INPUTS = {
         a64_arith.gd a64_encode.gd neon.gd neon_arith.gd neon_data.gd neon_reduce.gd neon_search.gd sse_reduce.gd sse_search.gd la64_arith.gd la64_encode.gd ppc64_arith.gd ppc64_encode.gd ppc64_link.gd
         s390x_arith.gd s390x_encode.gd s390x_link.gd amd64.gd amd64_math.gd arm64.gd arm64_math.gd machine.gd rv64_arith.gd rv64_encode.gd rv_encode.gd array_loops.gd asm.gd asm_bits.gd asm_branch.gd asm_calls.gd asm_control.gd asm_expr.gd asm_extern.gd asm_frames.gd asm_ops.gd asm_packed.gd asm_parallel.gd asm_search.gd riscv64.gd riscv64_math.gd
         avx2.gd avx512.gd bit_lower.gd bitops.gd blocks.gd bounds.gd calls.gd check.gd checked.gd codec_accel.gd codesign.gd constraints.gd debug.gd debug_elf.gd distinct.gd effects.gd elf.gd expressions.gd fills.gd flags.gd float.gd float_simd.gd float_recurrence.gd float_pairs.gd float_pairs_x86.gd fold.gd frame_alloc.gd generics.gd imports.gd infer.gd
-        extern.gd histogram.gd inline.gd ir.gd library.gd link.gd liveness.gd llvm.gd llvm_control.gd llvm_expr.gd llvm_extern.gd llvm_math.gd llvm_module.gd llvm_parallel.gd loop_opts.gd loop_promo.gd macho.gd madd.gd main.gd masks.gd names.gd output.gd
+        extern.gd histogram.gd hm_accel.gd inline.gd ir.gd library.gd link.gd liveness.gd llvm.gd llvm_control.gd llvm_expr.gd llvm_extern.gd llvm_math.gd llvm_module.gd llvm_parallel.gd loop_opts.gd loop_promo.gd macho.gd madd.gd main.gd masks.gd names.gd output.gd
         packed.gd parallel.gd parallel_x86.gd parse.gd patterns.gd pe.gd periods.gd portable.gd portable_control.gd portable_expr.gd portable_parallel.gd predicates.gd quantifiers.gd quotients.gd range.gd
         records.gd recursion.gd reductions.gd regions.gd registers.gd reroll.gd rows.gd scan.gd search.gd search_avx.gd select.gd series.gd specialize.gd statements.gd
         std_accel.gd streams.gd strides.gd suite.gd tree.gd types.gd unsigned.gd wasm.gd wasm_control.gd wasm_effects.gd wasm_expr.gd wasm_library.gd wasm_math.gd wasm_module.gd a64_frame.gd x64_encode.gd x64_math.gd word_search.gd x86.gd zero_elim.gd
     """,
     "runtime": """
-        arena.s array_loops.s base64.s crypto.s json_simd.s decimal.gd uint_io.gd uint_math.gd direct.c direct.ld direct.py embed.py freeze.py linux.json LICENSE-Zig flag_queue.s flags.s float_io.gd float_text.gd heap.s io.s library.h llvm.c macos.json macos.py madd.s parallel.c parallel.s partition.s parallel_linux.h reduce.h schedule.c schedule.h spawn_legacy.h spawn_mainframe.h spawn_risc.h portable_core.h portable_io.h rows.s runtime.s scan.s snapshots.s sort.s streams.s strides.s strings.s wasm.c wasm.json wasm.py wasm_alloc.h wasm_io.h windows.c windows.json windows.py x86.py x86.json
+        arena.s array_loops.s base64.s crypto.s json_simd.s decimal.gd uint_io.gd uint_math.gd direct.c direct.ld direct.py embed.py freeze.py linux.json LICENSE-Zig flag_queue.s flags.s float_io.gd float_text.gd hashmap.s heap.s io.s library.h llvm.c macos.json macos.py madd.s parallel.c parallel.s partition.s parallel_linux.h reduce.h schedule.c schedule.h spawn_legacy.h spawn_mainframe.h spawn_risc.h portable_core.h portable_io.h rows.s runtime.s scan.s snapshots.s sort.s streams.s strides.s strings.s wasm.c wasm.json wasm.py wasm_alloc.h wasm_io.h windows.c windows.json windows.py x86.py x86.json
     """,
     "tools": "bench_report.py bench_samples.py benchmarks.html check_abi.py check_exports.py check_host.py check_seed.py check_targets.py check_x86.py cli.py distribute.py",
     "tools/gordon": """
@@ -60,9 +60,9 @@ RELEASE_INPUTS = {
         solver.py trials.py values.py
     """,
     "std": """
-        gordon.lock gordon.toml src/base64.gd src/binary.gd src/bytes.gd src/collections.gd src/crc32c.gd src/heap.gd src/json.gd
+        gordon.lock gordon.toml src/base64.gd src/binary.gd src/bytes.gd src/collections.gd src/crc32c.gd src/hashmap.gd src/heap.gd src/json.gd
         src/lib.gd src/option.gd src/parse.gd src/radix.gd src/sha256.gd src/strings.gd src/utf8.gd src/vec.gd src/writer.gd
-        tests/base64.gd tests/binary.gd tests/collections.gd tests/crc32c.gd tests/heap.gd tests/integers.gd tests/json.gd tests/option.gd
+        tests/base64.gd tests/binary.gd tests/collections.gd tests/crc32c.gd tests/hashmap.gd tests/heap.gd tests/integers.gd tests/json.gd tests/option.gd
         tests/sha256.gd tests/text.gd tests/utf8.gd tests/vec.gd tests/writer.gd
     """,
     "examples/backends": "calls.gd",

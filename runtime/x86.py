@@ -20,7 +20,7 @@ SNAPSHOT = HERE / "x86.json"
 ASSEMBLY = ("runtime.s", "arena.s", "snapshots.s", "strings.s", "io.s", "streams.s",
             "scan.s", "crypto.s", "base64.s", "json_simd.s", "strides.s",
             "partition.s", "array_loops.s", "madd.s", "rows.s", "flag_queue.s",
-            "flags.s", "parallel.s", "sort.s", "heap.s")
+            "flags.s", "parallel.s", "sort.s", "heap.s", "hashmap.s")
 SOURCES = (*ASSEMBLY, "x86.py")
 
 
