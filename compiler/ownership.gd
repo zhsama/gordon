@@ -76,231 +76,204 @@ fn branch_owner(f: i64, loop: i64, a: i64, b: i64) -> i64 {
     return cursor;
 }
 
-// The target, function and later declaration have distinct node IDs.
-// alias_seen uses them to mark a queued dependency, a resolved owner,
-// or a bound that only applies in the loop where the walk stopped.
-var alias_seen: vec32 = vec32(0);
-var pending_aliases: vec32 = vec32(0);
-var pending_count: i64 = 0;
-var alias_budget: i64 = 0;
+// Every initializer and assignment contributes a possible source, including
+// writes after a read. The shortest input lifetime wins, capped at the
+// declaration scope. The frame is depth 1 and each loop adds one level.
+// Until a binding is resolved, ref_limit holds its declaration depth and
+// region_of holds the enclosing loop. Settled slots return to depth zero.
+var ref_base: i64 = 0;
+var ref_limit: vec32 = vec32(0);
+var ref_first_edge: vec32 = vec32(0);
+var ref_target: vec32 = vec32(0);
+var ref_next_edge: vec32 = vec32(0);
+var ref_edges: i64 = 0;
+var pending_owners: vec32 = vec32(0);
+var next_pending_owner: vec32 = vec32(0);
+var deepest_pending: i64 = 0;
 
-fn later_owner(f: i64, loop: i64, d: i64, src: i64, via: i64) -> i64 {
-    if tag[src] != S_LET && tag[src] != S_VAR && !(tag[src] == D_PARAM && extra[src] != 0) {
-        return loop;
-    }
-    // Only bindings after d can enter this queue. Index from the end of
-    // the function so unrelated functions share the same scratch space.
-    let end = last_local[val[f]];
-    let need = end - binding[d];
-    if need > len(alias_seen) {
-        let cap = grow_capacity(len(alias_seen), need);
-        alias_seen = vec32(cap);
-        pending_aliases = vec32(cap);
-    }
-    let idx = end - binding[src];
-    if alias_seen[idx] == d {
-        return f;
-    }
-    if alias_seen[idx] == f {
-        return region_of[src];
-    }
-    if alias_budget == 0 || (alias_seen[idx] == src && region_of[src] == loop) {
-        return loop;
-    }
-    alias_seen[idx] = d;
-    // Until this declaration gets an owner, remember its first predecessor.
-    region_of[src] = via;
-    pending_aliases[pending_count] = src;
-    pending_count = pending_count + 1;
-    return f;
+fn ref_slot(d: i64) -> i64 {
+    return binding[d] - ref_base;
 }
 
-// via owns the expression being inspected. Charge lookahead only while
-// following later bindings. A zero target rechecks the closed graph and
-// must never grow the queue or treat a provisional bound as final.
-fn update_owner(f: i64, loop: i64, d: i64, n: i64, fields: i64, via: i64) -> i64 {
-    if d != 0 && d != via {
-        if alias_budget == 0 {
-            return loop;
-        }
-        alias_budget = alias_budget - 1;
+fn settle_owner(d: i64, depth: i64, loop: i64) {
+    if depth >= len(pending_owners) {
+        pending_owners = resize_ids(
+            pending_owners,
+            len(pending_owners),
+            grow_capacity(len(pending_owners), depth + 1)
+        );
     }
-    if ty[n] < STR {
-        return f;
+    if depth > deepest_pending {
+        deepest_pending = depth;
+    }
+    let i = ref_slot(d);
+    ref_limit[i] = 0;
+    region_of[d] = loop;
+    next_pending_owner[i] = pending_owners[depth];
+    pending_owners[depth] = d;
+}
+
+fn declare_reference(d: i64, level: i64, loop: i64) {
+    let i = ref_slot(d);
+    ref_limit[i] = level;
+    ref_first_edge[i] = 0;
+    region_of[d] = loop;
+}
+
+fn add_reference_use(src: i64, d: i64) {
+    // A parameter can never shorten the lifetime of its users.
+    if region_of[src] == current_fn {
+        return;
+    }
+    let i = ref_slot(src);
+    // Repeated writes and repeated arguments need only one edge.
+    if ref_first_edge[i] != 0 && ref_target[ref_first_edge[i]] == d {
+        return;
+    }
+    ref_edges = ref_edges + 1;
+    if ref_edges >= len(ref_target) {
+        let size = grow_capacity(len(ref_target), len(ref_first_edge));
+        ref_target = resize_ids(ref_target, len(ref_target), size);
+        ref_next_edge = resize_ids(ref_next_edge, len(ref_next_edge), size);
+    }
+    ref_target[ref_edges] = d;
+    ref_next_edge[ref_edges] = ref_first_edge[i];
+    ref_first_edge[i] = ref_edges;
+}
+
+fn collect_sources(d: i64, n: i64, level: i64, loop: i64) {
+    if ty[n] < STR || ref_limit[ref_slot(d)] == 0 {
+        return;
     }
     let base = reference_base(n);
     let k = tag[base];
-    if k == E_STR {
-        return f;
-    }
     if k == E_NAME {
         let src = binding[base];
-        if src == d || src == via || tag[src] == D_GLOBAL || tag[src] == D_CONST {
-            return f;
+        if tag[src] == S_VAR || tag[src] == S_LET || tag[src] == D_PARAM {
+            add_reference_use(src, d);
         }
-        // Arm bindings follow all enclosing locals. A visible field from
-        // this match or a nested arm is covered by its subject's owner.
-        if fields != 0 && tag[src] == D_PARAM && binding[src] >= binding[fields] {
-            return f;
-        }
-        if d == 0 || binding[src] < binding[d] {
-            return reference_owner(f, base, loop);
-        }
-        return later_owner(f, loop, d, src, via);
-    }
-    var result = f;
-    if k == E_CALL && borrows_result(base) {
+    } else if k == E_CALL && borrows_result(base) {
         var arg = left[base];
-        while arg != 0 && result != loop {
-            let source = update_owner(f, loop, d, arg, fields, via);
-            result = branch_owner(f, loop, result, source);
+        while arg != 0 {
+            collect_sources(d, arg, level, loop);
             arg = link[arg];
         }
     } else if k == E_MATCH {
-        result = update_owner(f, loop, d, left[base], fields, via);
-        var arm = right[base];
-        while arm != 0 && result != loop {
-            let first = if fields == 0 { left[arm] } else { fields };
-            let body = update_owner(f, loop, d, right[arm], first, via);
-            result = branch_owner(f, loop, result, body);
-            arm = link[arm];
+        collect_match_sources(d, base, level, loop);
+    } else if k != E_STR {
+        let depth = ref_limit[ref_slot(d)];
+        settle_owner(d, depth, region_of[d]);
+    }
+}
+
+// Expand the subject once. All its reference fields share the same
+// lifetime, but only a field used in a result can carry it out of an arm.
+fn collect_match_sources(d: i64, n: i64, level: i64, loop: i64) {
+    var field = 0;
+    var arm = right[n];
+    while arm != 0 {
+        var p = left[arm];
+        while p != 0 {
+            if ty[p] >= STR {
+                declare_reference(p, level, loop);
+                if field == 0 {
+                    field = p;
+                    collect_sources(field, left[n], level, loop);
+                } else {
+                    add_reference_use(field, p);
+                }
+            }
+            p = link[p];
         }
-    } else {
-        return loop;
-    }
-    return result;
-}
-
-fn binding_owner(f: i64, loop: i64, d: i64, src: i64) -> i64 {
-    let init = if tag[src] == D_PARAM { extra[src] } else { left[src] };
-    var owner = if d == src {
-        reference_owner(f, init, loop)
-    } else {
-        update_owner(f, loop, d, init, 0, src)
-    };
-    if tag[src] == S_VAR {
-        var update = extra[src];
-        while update != 0 && owner != loop {
-            let source = update_owner(f, loop, d, right[update], 0, src);
-            owner = branch_owner(f, loop, owner, source);
-            update = binding[update];
-        }
-    }
-    return owner;
-}
-
-fn remember_loop_source(f: i64, loop: i64, d: i64, last: i64) {
-    // The walk stopped at this dependency. Only its predecessors are
-    // known to reach the same bound, and only in this enclosing scope.
-    let end = last_local[val[f]];
-    var src = last;
-    while src != d {
-        let via = region_of[src];
-        alias_seen[end - binding[src]] = src;
-        region_of[src] = loop;
-        src = via;
-    }
-}
-
-fn resolve_aliases(f: i64, loop: i64, d: i64, owner: i64, work: i64) {
-    // A consumer's other inputs can be shorter-lived than the shared source.
-    // Start at the longest lifetime and use the final target for back edges.
-    region_of[d] = owner;
-    let end = last_local[val[f]];
-    var lo = end;
-    var hi = 0;
-    var k = 0;
-    while k < pending_count {
-        let src = pending_aliases[k];
-        region_of[src] = f;
-        if owner == f {
-            alias_seen[end - binding[src]] = f;
+        if d == 0 {
+            collect_writes(right[arm], level, loop);
         } else {
-            if binding[src] < lo {
-                lo = binding[src];
-            }
-            if binding[src] > hi {
-                hi = binding[src];
-            }
+            collect_sources(d, right[arm], level, loop);
         }
-        k = k + 1;
+        arm = link[arm];
     }
-    if owner == f {
+}
+
+fn collect_writes(first: i64, level: i64, loop: i64) {
+    var n = first;
+    while n != 0 {
+        let k = tag[n];
+        let a = left[n];
+        if (k == S_VAR || k == S_LET) && ty[n] >= STR {
+            declare_reference(n, level, loop);
+            collect_sources(n, a, level, loop);
+        } else if k == S_SET && tag[a] == E_NAME && ty[a] >= STR && tag[binding[a]] == S_VAR {
+            collect_sources(binding[a], right[n], level, loop);
+        } else if k == S_WHILE {
+            collect_writes(right[n], level + 1, n);
+        } else if k == S_IF {
+            collect_writes(right[n], level, loop);
+            collect_writes(extra[n], level, loop);
+        } else if k == S_MATCH {
+            collect_match_sources(0, n, level, loop);
+        } else if k == S_ARENA {
+            collect_writes(a, level, loop);
+        }
+        n = link[n];
+    }
+}
+
+fn resolve_reference_writes(f: i64, first: i64) {
+    let end = last_local[val[f]];
+    ref_base = end;
+    var needed = false;
+    while local_ids[ref_base] != 0 {
+        let d = local_ids[ref_base];
+        if tag[d] == S_VAR && extra[d] != 0 {
+            needed = true;
+        }
+        ref_base = ref_base - 1;
+    }
+    if !needed {
         return;
     }
-    // Initializers depend on earlier declarations. Visit them in that
-    // order when a scan of the intervening locals costs at most as much
-    // as the first walk. Sparse sets keep reverse discovery order.
-    if hi - lo < work {
-        k = pending_count;
-        while lo <= hi {
-            if alias_seen[end - lo] == d {
-                k = k - 1;
-                pending_aliases[k] = local_ids[lo];
+    let count = end - ref_base + 1;
+    if count > len(ref_limit) {
+        let cap = grow_capacity(len(ref_limit), count);
+        ref_limit = vec32(cap);
+        ref_first_edge = vec32(cap);
+        next_pending_owner = vec32(cap);
+    }
+    ref_edges = 0;
+    collect_writes(first, 1, 0);
+    // Edges can only preserve or reduce depth. Starting at the deepest
+    // pending scope makes the first visit final, even for cycles. Each
+    // reached binding and its outgoing edges are processed once.
+    while deepest_pending > 0 {
+        let src = pending_owners[deepest_pending];
+        if src == 0 {
+            deepest_pending = deepest_pending - 1;
+        } else {
+            pending_owners[deepest_pending] = next_pending_owner[ref_slot(src)];
+            var edge = ref_first_edge[ref_slot(src)];
+            while edge != 0 {
+                let d = ref_target[edge];
+                let depth = ref_limit[ref_slot(d)];
+                if depth > 0 {
+                    if depth < deepest_pending {
+                        settle_owner(d, depth, region_of[d]);
+                    } else {
+                        settle_owner(d, deepest_pending, region_of[src]);
+                    }
+                }
+                edge = ref_next_edge[edge];
             }
-            lo = lo + 1;
         }
     }
-    // A second pass checks for convergence without unbounded cycle walks.
-    var changed = false;
-    var pass = 0;
-    while pass < 2 {
-        pass = pass + 1;
-        changed = false;
-        var i = pending_count;
-        while i > 0 {
-            i = i - 1;
-            let src = pending_aliases[i];
-            let bound = binding_owner(f, loop, 0, src);
-            if region_of[src] != bound {
-                region_of[src] = bound;
-                changed = true;
-            }
+    // Unreached components can only borrow parameters or static data.
+    var i = 1;
+    while i < count {
+        if ref_limit[i] != 0 {
+            ref_limit[i] = 0;
+            region_of[local_ids[ref_base + i]] = f;
         }
-        if !changed {
-            break;
-        }
-    }
-    var j = 0;
-    while j < pending_count {
-        let src = pending_aliases[j];
-        j = j + 1;
-        // No dependency can be shorter-lived than the target. Other
-        // bounds are reusable only once the whole graph has settled.
-        if !changed || region_of[src] == owner {
-            alias_seen[end - binding[src]] = f;
-        }
-    }
-}
-
-fn variable_owner(f: i64, d: i64, loop: i64) -> i64 {
-    if extra[d] == 0 {
-        return reference_owner(f, left[d], loop);
-    }
-    // The parser emits the function after its body. The remaining node
-    // span accounts for wide expressions that need few stack slots.
-    if alias_budget < 0 {
-        let span = f - d;
-        let slots = frame_sizes[val[f]];
-        alias_budget = 512 + 2 * (if span > slots { span } else { slots });
-    }
-    pending_count = 0;
-    var owner = binding_owner(f, loop, d, d);
-    let before = alias_budget;
-    var i = 0;
-    while owner != loop && i < pending_count {
-        let source = binding_owner(f, loop, d, pending_aliases[i]);
-        owner = branch_owner(f, loop, owner, source);
         i = i + 1;
     }
-    if i != 0 {
-        if owner == loop {
-            remember_loop_source(f, loop, d, pending_aliases[i - 1]);
-        } else {
-            resolve_aliases(f, loop, d, owner, before - alias_budget);
-        }
-    }
-    return owner;
 }
 
 fn retain_assignment(f: i64, n: i64, loop: i64) {

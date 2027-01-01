@@ -265,3 +265,67 @@ class ReferenceUpdates(ValueCases):
             }
             fn main() { println(last("initial")); }
         """, b"row99new99\n")
+
+    def test_match_only_retains_the_payload_when_the_result_uses_it(self):
+        binary, _ = self.build("""
+            enum Token { Listed(str), Absent }
+            fn choose(original:str) -> str {
+                var result = original;
+                for i in 0..2048 {
+                    let scratch = buf(4096+i%2);
+                    scratch[0] = i;
+                    var selected = original;
+                    selected = match Listed(concat("key",str_int(i))) {
+                        Listed(name) => { if len(name)>3 { original } else { "short" } },
+                        Absent => { "missing" }
+                    };
+                    result = selected;
+                }
+                return result;
+            }
+            fn last(original:str) -> str {
+                var result = original;
+                for i in 0..3 {
+                    let label = match Listed(concat("row",str_int(i))) {
+                        Listed(name) => { name },
+                        Absent => { original }
+                    };
+                    var selected = label;
+                    result = selected;
+                    selected = original;
+                }
+                return result;
+            }
+            fn main() {
+                println(choose("steady"));
+                let saved = last("initial");
+                let next = concat("new",str_int(7));
+                println(saved);
+                println(next);
+            }
+        """)
+        self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
+                         b"steady\nrow2\nnew7\n")
+
+    def test_a_long_alias_chain_preserves_the_last_escaping_value(self):
+        depth = 140
+        chain = "".join(f"let v{i+1}=v{i};" for i in range(depth))
+        self.check_both(f"""
+            fn last(seed:str) -> str {{
+                var result = seed;
+                for i in 0..3 {{
+                    let v0 = concat("row",str_int(i));
+                    {chain}
+                    var selected = v{depth};
+                    result = selected;
+                    selected = seed;
+                }}
+                return result;
+            }}
+            fn main() {{
+                let saved = last("initial");
+                let next = concat("new",str_int(7));
+                println(saved);
+                println(next);
+            }}
+        """, b"row2\nnew7\n")

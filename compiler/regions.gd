@@ -326,9 +326,7 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
         } else if k > E_NAME {
             // Resolve child expressions before their enclosing alias or assignment.
             effects = effects | scope_effects(f, a, loop) | scope_effects(f, right[n], loop);
-            if k == S_VAR && ty[n] >= STR {
-                region_of[n] = variable_owner(f, n, loop);
-            } else if k == S_LET && ty[n] >= STR {
+            if ty[n] >= STR && (k == S_LET || (k == S_VAR && extra[n] == 0)) {
                 region_of[n] = reference_owner(f, a, loop);
             } else if k == S_SET && loop != 0 && tag[a] == E_NAME && ty[a] >= STR {
                 retain_assignment(f, n, loop);
@@ -377,7 +375,6 @@ fn plan_scopes(f: i64, effect: i64) -> i64 {
         return 0;
     }
     ensure_regions();
-    alias_budget = -1;
     set_parameter_owners(left[f], f);
     var first = right[f];
     let stream = extra[left[f]];
@@ -385,6 +382,7 @@ fn plan_scopes(f: i64, effect: i64) -> i64 {
         // The caller opened the stream. Start after its storage is released.
         first = link[stream];
     }
+    resolve_reference_writes(f, first);
     let effects = scope_effects(f, first, 0);
     if (effects & (SCOPE_ALLOC | TAIL_ALLOC)) == 0 || incoming[val[f]] == 0 || function_publishes(f) {
         return 0;

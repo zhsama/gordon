@@ -204,11 +204,6 @@ fn prepare_match(n: i64) {
                 bad(p, "result cannot be a pattern binding in ensures");
             }
             ty[p] = ty[f];
-            if tag[n] == S_MATCH && ty[p] >= STR && emit_code && !scalar_only {
-                // A rebind may need this payload's source before scope
-                // planning reaches the arm.
-                extra[p] = left[n];
-            }
             p = link[p];
             f = link[f];
         }
