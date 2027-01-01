@@ -41,6 +41,7 @@ jobs:
             test_generics.Generics.test_inferred_application_reuses_a_name_already_interned_as_the_entry \
             test_generics.Generics.test_explicit_type_nesting_does_not_depend_on_declaration_order \
             test_generics.Generics.test_type_identity_arity_scopes_and_unbounded_specialization_diagnostics \
+            test_compiler.Native.test_forward_constant_chains_follow_only_selected_dependencies \
             test_compiler.Native.test_reject_invalid_programs_during_check \
             test_compiler.Native.test_type_argument_diagnostics_use_the_current_file_and_scope
       - name: Check type inference and shared string costs against matched controls

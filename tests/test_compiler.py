@@ -165,6 +165,35 @@ class Native(unittest.TestCase):
             run = self.invoke(GORDONC, "--check", self.main, status=1)
             self.assertIn(message, run.stderr.decode())
 
+    def test_forward_constant_chains_follow_only_selected_dependencies(self):
+        chain = [f"const N{i}:i64 = N{i+1} + 1;" for i in range(1024)]
+        program = """
+            var data:buf = buf(if ENABLED { N0 } else { 1 / 0 });
+            const ENABLED:bool = ONE == 1 || 1 / 0 == 0;
+            const ONE:i64 = 1;
+            fn main() { println(len(data)); }
+        """
+        declarations = [*chain, "const N1024:i64 = 1;"]
+        for source in (program + "\n".join(declarations), "\n".join(reversed(declarations)) + program):
+            executable = self.compile(source)
+            self.assertEqual(self.invoke(executable).stdout, b"1025\n")
+        self.main.write_text(program + "\n".join([*chain, "const N1024:i64 = N0;"]))
+        result = self.invoke(GORDONC, "--check", self.main, status=1)
+        self.assertIn(b"cyclic constant: N0", result.stderr)
+
+    def test_constant_expression_depth_is_local_to_each_declaration(self):
+        # Parentheses split the operator chain below the parser's own limit.
+        def expression(start):
+            return "(" + start + "+1" * 256 + ")" + "+1" * 255
+
+        source = (f"const TOTAL:i64={expression('BASE')};"
+                  f"const BASE:i64={expression('0')};"
+                  "fn main() { println(TOTAL); }")
+        self.assertEqual(self.invoke(self.compile(source)).stdout, b"1022\n")
+        self.main.write_text(source.replace(";const BASE", "+1;const BASE"))
+        result = self.invoke(GORDONC, "--check", self.main, status=1)
+        self.assertIn(b"constant expression too deep", result.stderr)
+
     def test_loop_comparisons_preserve_checked_operands_on_the_right_edge(self):
         program = self.compile("""
             fn copy(a:vec, b:vec, limit:i64, stop:i64) {

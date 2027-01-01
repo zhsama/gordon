@@ -466,7 +466,7 @@ fn check_program(entry: i64, library: bool) -> i64 {
     var d = first_decl;
     while d != 0 {
         if tag[d] == D_GLOBAL || tag[d] == D_CONST {
-            check_initializer(d, 0);
+            check_initializer(d);
         } else if tag[d] == D_FN {
             check_fn(d);
         }

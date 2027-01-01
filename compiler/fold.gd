@@ -148,40 +148,42 @@ fn fold_literal(n: i64, k: i64, a: i64) {
     }
 }
 
-fn constant(n: i64, depth: i64) {
-    if depth > 512 {
-        bad(n, "constant expression too deep");
-    }
+// Return the next operand to fold, or zero when this node is a literal.
+// Both arms are type checked, but only the selected one is evaluated.
+fn constant_operand(n: i64, depth: i64) -> i64 {
     let k = tag[n];
-    if k == E_NAME && tag[binding[n]] == D_CONST {
-        let d = binding[n];
-        check_initializer(d, depth + 1);
-        set_literal(n, val[left[d]]);
-        return;
-    } else if k == E_CALL && val[n] == K_IF {
-        constant(left[n], depth + 1);
-        constant(selected_arm(left[n]), depth + 1);
-    } else if k == E_CALL && (integer_intrinsic(val[n]) || rotation(val[n])) {
-        constant(left[n], depth + 1);
-        constant(link[left[n]], depth + 1);
-    } else if k == E_UNARY || k == E_BINARY || (
+    let op = val[n];
+    if k == E_UNARY || k == E_BINARY || (
         k == E_CALL && (
-            val[n] == B_LEN || float_intrinsic(val[n]) || bit_intrinsic(val[n]) || word_type(val[n])
+            integer_intrinsic(op) || float_intrinsic(op) || bit_intrinsic(op) || word_type(op) || op == B_LEN || op == K_IF
         )
     ) {
-        constant(left[n], depth + 1);
-        // Both sides have already been type checked. Respect short-circuiting
-        // even when the unused side would fail to evaluate at compile time.
-        let skip = (val[n] == T_AND && val[left[n]] == 0) || (val[n] == T_OR && val[left[n]] == 1);
-        if k == E_BINARY && !skip {
-            constant(right[n], depth + 1);
+        let a = left[n];
+        if depth >= 512 {
+            bad(a, "constant expression too deep");
         }
+        // Zero marks an absent operand. The next four tags are literals.
+        if tag[a] > E_FLOAT {
+            return a;
+        }
+        var b = 0;
+        if k == E_BINARY {
+            let skip = (op == T_AND && val[a] == 0) || (op == T_OR && val[a] == 1);
+            if !skip {
+                b = right[n];
+            }
+        } else if k == E_CALL && op == K_IF {
+            b = selected_arm(a);
+        } else if k == E_CALL && (integer_intrinsic(op) || rotation(op)) {
+            b = link[a];
+        }
+        if tag[b] > E_FLOAT {
+            return b;
+        }
+        fold_literal(n, k, a);
     }
-    if is_literal(left[n]) {
-        fold_literal(n, k, left[n]);
-    }
-    if !is_literal(n) {
-        if k == E_CALL && integer_intrinsic(val[n]) {
+    if tag[n] > E_FLOAT {
+        if k == E_CALL && integer_intrinsic(op) {
             if ty[n] == U64 {
                 bad(n, "unsigned integer overflow in constant initializer");
             }
@@ -189,21 +191,75 @@ fn constant(n: i64, depth: i64) {
         }
         bad(n, "expected a constant initializer");
     }
+    return 0;
 }
 
-fn check_initializer(d: i64, depth: i64) {
-    if binding[d] == 2 {
-        return;
-    }
-    if binding[d] == 1 {
-        named_error(d, "cyclic constant: ", val[d]);
-    }
-    binding[d] = 1;
+fn initializer_value(d: i64) -> i64 {
     let e = left[d];
     check_expr(e, ty[d]);
     require_type(e, ty[d]);
+    return e;
+}
+
+// Constant expressions leave extra unused. Link each selected operand to
+// its parent while folding it, then clear the link before resuming.
+fn constant(root: i64) {
+    if is_literal(root) {
+        return;
+    }
+    var n = root;
+    var depth = 1;
+    while n != 0 {
+        var child = 0;
+        if tag[n] == E_NAME && tag[binding[n]] == D_CONST {
+            let d = binding[n];
+            if binding[d] == 0 {
+                let e = initializer_value(d);
+                if is_literal(e) {
+                    binding[d] = 2;
+                } else {
+                    // Save the enclosing depth while this reference is
+                    // active. Each initializer has its own syntax budget.
+                    binding[d] = depth + 2;
+                    depth = 0;
+                    child = e;
+                }
+            } else if binding[d] != 2 {
+                named_error(d, "cyclic constant: ", val[d]);
+            }
+            if child == 0 {
+                set_literal(n, val[left[d]]);
+            }
+        } else {
+            child = constant_operand(n, depth);
+        }
+        if child != 0 {
+            extra[child] = n;
+            n = child;
+            depth = depth + 1;
+        } else {
+            let parent = extra[n];
+            extra[n] = 0;
+            if tag[parent] == E_NAME {
+                let d = binding[parent];
+                depth = binding[d] - 2;
+                binding[d] = 2;
+            } else {
+                depth = depth - 1;
+            }
+            n = parent;
+        }
+    }
+}
+
+fn check_initializer(d: i64) {
+    if binding[d] == 2 {
+        return;
+    }
+    binding[d] = 1;
+    let e = initializer_value(d);
     if tag[d] == D_GLOBAL && tag[e] == E_CALL && array_type(val[e]) {
-        constant(left[e], depth + 1);
+        constant(left[e]);
         if val[left[e]] < 0 {
             bad(e, "negative allocation size");
         }
@@ -215,7 +271,7 @@ fn check_initializer(d: i64, depth: i64) {
             bad(e, "global allocation size exceeds the runtime limit");
         }
     } else {
-        constant(e, depth + 1);
+        constant(e);
     }
     binding[d] = 2;
 }
