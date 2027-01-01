@@ -60,8 +60,8 @@ RELEASE_INPUTS = {
         solver.py trials.py values.py
     """,
     "std": """
-        gordon.lock gordon.toml src/binary.gd src/bytes.gd src/collections.gd src/lib.gd src/option.gd src/parse.gd src/radix.gd src/strings.gd
-        src/utf8.gd src/vec.gd src/writer.gd tests/binary.gd tests/collections.gd tests/integers.gd tests/option.gd tests/text.gd
+        gordon.lock gordon.toml src/binary.gd src/bytes.gd src/collections.gd src/heap.gd src/lib.gd src/option.gd src/parse.gd src/radix.gd src/strings.gd
+        src/utf8.gd src/vec.gd src/writer.gd tests/binary.gd tests/collections.gd tests/heap.gd tests/integers.gd tests/option.gd tests/text.gd
         tests/utf8.gd tests/vec.gd tests/writer.gd
     """,
     "examples/backends": "calls.gd",
