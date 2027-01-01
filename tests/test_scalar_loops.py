@@ -168,6 +168,47 @@ class ScalarLoops(unittest.TestCase):
         """)
         self.assert_all_match(built, ())
 
+    def test_prefix_swaps_copy_and_shift_boundaries(self):
+        source = """
+            fn run(n: i64, bound: i64) {
+                let a = vec(n);
+                let b = vec(n);
+                for i in 0..n { b[i] = (i + 1) % n; }
+                for i in 0..n { a[i] = b[i]; }
+                var flips = 0;
+                while true {
+                    let k = a[0];
+                    if k == 0 { break; }
+                    let half = (k + 1) >> 1;
+                    for i in 0..half {
+                        let tmp = a[i]; a[i] = a[k - i]; a[k - i] = tmp;
+                    }
+                    flips = flips + 1;
+                }
+                println(flips);
+                for i in 0..n { println(a[i]); }
+                var i = 0;
+                while i < bound {
+                    let j = i + 1;
+                    a[i] = a[j];
+                    i = j;
+                }
+                println(i);
+                for j in 0..n { println(a[j]); }
+                for j in 0..n {
+                    let tmp = b[j]; b[j] = b[bound - j]; b[bound - j] = tmp;
+                }
+                for j in 0..n { println(b[j]); }
+            }
+            fn main() { run(parse_int(arg(1)), parse_int(arg(2))); }
+        """
+        for kind in ("vec", "vec32"):
+            built = self.build_modes(source.replace("vec(", kind + "("))
+            for n in (0, 1, 2, 7, 8, 9, 10, 15, 16, 17, 31):
+                self.assert_all_match(built, (n, n - 1))
+            for bound in (-1, 3, 8):
+                self.assert_all_match(built, (8, bound))
+
     def test_scaled_lea_direct_dest_all_registers_and_u64_boundaries(self):
         # Exercises scaled_regs (*2/4/8, <<1/2/3, with/without base, disp8/disp32)
         # across >8 live registers including R12/R13, self-referential updates, and u64 ops.

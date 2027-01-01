@@ -46,7 +46,9 @@ fn generate_loop(n: i64) {
     // A bulk prefix cannot skip a checked header or backedge.
     if extra[n] == 0 {
         if !scalar_only && slot[n] == 0 && (
-            affine_loop(n) || repeated_sum(n) || modulo_fill(n) || parity_loop(n)
+            affine_loop(n) || repeated_sum(n) || modulo_fill(n) || parity_loop(n) || reverse_range(
+                n
+            ) || reverse_prefixes(n, 0) || shift_elements(n)
         ) {
             return;
         }
@@ -376,6 +378,14 @@ fn generate_block(first: i64) {
         } else if k == S_EXPR {
             generate(a);
         } else if k == S_IF {
+            let next = link[n];
+            if !scalar_only && tag[next] == S_VAR && tag[link[next]] == S_WHILE && reverse_prefixes(
+                link[next],
+                n
+            ) {
+                n = link[link[next]];
+                continue;
+            }
             n = generate_if(n);
             continue;
         } else if k == S_MATCH {

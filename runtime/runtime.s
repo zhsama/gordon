@@ -48,6 +48,8 @@ __part_\name:
 .include "scan.s"
 .global rt_stride_bytes, rt_stride_dwords, rt_stride_words, rt_copy_elements
 .include "strides.s"
+.global rt_prefix_reverse
+.include "partition.s"
 .global rt_madd32, rt_madd32_capped, rt_maddf, rt_maddf_capped
 .include "madd.s"
 .global rt_rows32
