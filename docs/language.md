@@ -126,7 +126,7 @@ fn main() {
 fn main() {
     let word = 0x8000_0000_0000_002au64;
     assert(word >> 63u64 == 1u64);
-    assert(word & 0xffu64 == 42u64);
+    assert((word & 0xffu64) == 42u64);
     assert(word / 2u64 == 0x4000_0000_0000_0015u64);
     assert(i64(word) < 0);
     println(u64(-1));
