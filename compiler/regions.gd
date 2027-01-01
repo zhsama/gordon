@@ -348,7 +348,7 @@ fn variable_owner(f: i64, d: i64, loop: i64) -> i64 {
         } else if tag[base] != E_STR {
             return loop;
         }
-        update = extra[update];
+        update = binding[update];
     }
     return owner;
 }

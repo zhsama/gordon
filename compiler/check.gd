@@ -117,10 +117,11 @@ fn check_assignment(n: i64) {
             }
             if tag[d] == D_GLOBAL {
                 mark_publisher(current_fn);
-            } else {
-                // A later assignment can reach an earlier read via a loop backedge.
-                // Link all rebindings before inferring reference lifetimes.
-                extra[n] = extra[d];
+            } else if !scalar_only {
+                // A later write can reach an earlier read via a loop backedge.
+                // Link S_SET nodes next to their target names in binding.
+                // Only the list head needs space in the sparse extra table.
+                binding[n] = extra[d];
                 extra[d] = n;
             }
         }
