@@ -89,8 +89,8 @@ class LoopRegions(ValueCases):
                 }
             }
             fn carry(n:i64, seed:str) -> str {
-                let fresh = concat("item", str_int(n));
                 var next = seed;
+                let fresh = concat("item", str_int(n));
                 if n == 2 { next = fresh; }
                 if n == 0 { return concat(next, fresh); }
                 return carry(n-1, next);
@@ -244,6 +244,39 @@ class LoopRegions(ValueCases):
         """)
         self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
                          b"second\nfirst\nempty\n")
+
+    def test_later_aliases_can_share_a_borrow_without_sharing_other_writes(self):
+        binary, _ = self.build("""
+            enum Entry[T] { Some(T), None }
+            fn keep[T](x:T) -> T { return x; }
+            fn last(entry:Entry[str]) -> str {
+                var saved = concat("initial", "!");
+                for i in 0..4096 {
+                    let scratch = buf(4096+i%2);
+                    scratch[0] = i;
+                    var transient = "";
+                    var selected = "missing";
+                    match entry {
+                        Some(label) => {
+                            let shared = keep(label);
+                            let fresh = concat("item",str_int(i));
+                            if scratch[0] == 0 { transient = fresh; }
+                            else { transient = shared; }
+                            assert(len(transient) > 0);
+                            var next = selected;
+                            next = shared;
+                            selected = next;
+                        }
+                        None => {}
+                    }
+                    saved = selected;
+                }
+                return saved;
+            }
+            fn main() { println(last(Some("input"))); println(last(None())); }
+        """)
+        self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
+                         b"input\nmissing\n")
 
     def test_rebinding_from_an_enclosing_pattern_preserves_its_payload(self):
         self.check_both("""

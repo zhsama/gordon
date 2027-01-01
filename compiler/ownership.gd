@@ -76,9 +76,50 @@ fn branch_owner(f: i64, loop: i64, a: i64, b: i64) -> i64 {
     return cursor;
 }
 
-// Rebindings are inspected before their expressions have owners. Follow only
-// borrowed results and already classified declarations, even across backedges.
-fn update_owner(f: i64, loop: i64, d: i64, n: i64, fields: i64) -> i64 {
+// Queue later bindings once per target. A target can reach itself through
+// any number of assignments. Separate targets can share a source without
+// sharing the lifetime of their other alternatives.
+var alias_seen: vec32 = vec32(0);
+var pending_aliases: vec32 = vec32(0);
+var pending_count: i64 = 0;
+var alias_budget: i64 = 0;
+
+fn later_owner(f: i64, loop: i64, d: i64, src: i64) -> i64 {
+    if tag[src] != S_LET && tag[src] != S_VAR && !(tag[src] == D_PARAM && extra[src] != 0) {
+        return loop;
+    }
+    // Only bindings after d can enter this queue. Index from the end of
+    // the function so unrelated functions share the same scratch space.
+    let end = last_local[val[f]];
+    let need = end - binding[d];
+    if need > len(alias_seen) {
+        let cap = grow_capacity(len(alias_seen), need);
+        alias_seen = vec32(cap);
+        pending_aliases = vec32(cap);
+    }
+    let idx = end - binding[src];
+    if alias_seen[idx] == d || alias_seen[idx] == f {
+        return f;
+    }
+    if alias_budget == 0 {
+        return loop;
+    }
+    alias_seen[idx] = d;
+    pending_aliases[pending_count] = src;
+    pending_count = pending_count + 1;
+    return f;
+}
+
+fn update_owner(f: i64, loop: i64, d: i64, n: i64, fields: i64, later: bool) -> i64 {
+    if later {
+        if alias_budget == 0 {
+            return loop;
+        }
+        alias_budget = alias_budget - 1;
+    }
+    if ty[n] < STR {
+        return f;
+    }
     let base = reference_base(n);
     let k = tag[base];
     if k == E_STR {
@@ -97,23 +138,22 @@ fn update_owner(f: i64, loop: i64, d: i64, n: i64, fields: i64) -> i64 {
         if fields != 0 && tag[src] == D_PARAM && binding[src] >= binding[fields] {
             return f;
         }
-        return loop;
+        return later_owner(f, loop, d, src);
     }
     var result = f;
     if k == E_CALL && borrows_result(base) {
         var arg = left[base];
         while arg != 0 && result != loop {
-            if ty[arg] >= STR {
-                result = branch_owner(f, loop, result, update_owner(f, loop, d, arg, fields));
-            }
+            let source = update_owner(f, loop, d, arg, fields, later);
+            result = branch_owner(f, loop, result, source);
             arg = link[arg];
         }
     } else if k == E_MATCH {
-        result = update_owner(f, loop, d, left[base], fields);
+        result = update_owner(f, loop, d, left[base], fields, later);
         var arm = right[base];
         while arm != 0 && result != loop {
             let first = if fields == 0 { left[arm] } else { fields };
-            let body = update_owner(f, loop, d, right[arm], first);
+            let body = update_owner(f, loop, d, right[arm], first, later);
             result = branch_owner(f, loop, result, body);
             arm = link[arm];
         }
@@ -126,10 +166,35 @@ fn update_owner(f: i64, loop: i64, d: i64, n: i64, fields: i64) -> i64 {
 fn variable_owner(f: i64, d: i64, loop: i64) -> i64 {
     var owner = reference_owner(f, left[d], loop);
     var update = extra[d];
-    while update != 0 && owner != loop {
-        let source = update_owner(f, loop, d, right[update], 0);
+    if owner == loop || update == 0 {
+        return owner;
+    }
+    pending_count = 0;
+    var i = 0;
+    while owner != loop && (update != 0 || i < pending_count) {
+        var value = 0;
+        if update != 0 {
+            value = right[update];
+            update = binding[update];
+        } else {
+            let src = pending_aliases[i];
+            i = i + 1;
+            value = if tag[src] == D_PARAM { extra[src] } else { left[src] };
+            if tag[src] == S_VAR {
+                update = extra[src];
+            }
+        }
+        let source = update_owner(f, loop, d, value, 0, i != 0);
         owner = branch_owner(f, loop, owner, source);
-        update = binding[update];
+    }
+    // Only a graph made entirely of borrowed inputs is independent of
+    // this target's scope. Never cache a shorter bound on a shared source.
+    if owner == f && i != 0 {
+        let end = last_local[val[f]];
+        while i > 0 {
+            i = i - 1;
+            alias_seen[end - binding[pending_aliases[i]]] = f;
+        }
     }
     return owner;
 }

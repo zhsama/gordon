@@ -377,6 +377,9 @@ fn plan_scopes(f: i64, effect: i64) -> i64 {
         return 0;
     }
     ensure_regions();
+    // A shared initializer can be arbitrarily wide. Keep all speculative
+    // lookahead linear in the size of the function, then retain conservatively.
+    alias_budget = 512 + 2 * frame_sizes[val[f]];
     set_parameter_owners(left[f], f);
     var first = right[f];
     let stream = extra[left[f]];
