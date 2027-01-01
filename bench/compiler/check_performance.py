@@ -86,6 +86,33 @@ def rebindings(late, local):
     """
 
 
+def shared_payload(inline):
+    n = 256
+    params = ",".join(f"x{i}:T" for i in range(n))
+    names = ",".join(f"x{i}" for i in range(n))
+    fields = ",".join(["str"] * n)
+    values = ",".join(['"ok"'] + ['"other"'] * (n - 1))
+    call = "first(" + ",".join(["row"] * n) + ")"
+    subject = f"match {call}" if inline else f"let temp={call}; match temp"
+    return f"""
+        enum Row {{ Full({fields}) }}
+        fn first[T]({params})->T {{ return x0; }}
+        fn main() {{
+            let row=Full({values});
+            var saved="";
+            for i in 0..2048 {{
+                let scratch=buf(4096+i);
+                var selected="";
+                {subject} {{
+                    Full({names})=>{{ selected=first({names}); }}
+                }}
+                saved=selected;
+            }}
+            assert(saved=="ok");
+        }}
+    """
+
+
 def limit_memory():
     resource.setrlimit(resource.RLIMIT_AS, (8 << 20, 8 << 20))
 
@@ -97,13 +124,15 @@ def commands(directory):
         paths[1].write_text(stress)
         yield name, [[COMPILER, "--check", path] for path in paths]
 
-    # Lifetime planning runs during code generation. Moving the shared
-    # source after the targets must not rescan every write for each target.
-    # Read the final target so a depleted lookahead budget cannot silently
-    # retain every iteration's scratch buffer.
-    for name, local in (("shared reference writes", False), ("shared local reference writes", True)):
-        for path, late in zip(paths, (False, True)):
-            path.write_text(rebindings(late, local))
+    # Lifetime planning runs during code generation. A missed opportunity
+    # to reclaim the scratch buffers would exhaust the address space.
+    for name, control, stress in (
+        ("shared reference writes", rebindings(False, False), rebindings(True, False)),
+        ("shared local reference writes", rebindings(False, True), rebindings(True, True)),
+        ("shared match subject", shared_payload(False), shared_payload(True)),
+    ):
+        for path, source in zip(paths, (control, stress)):
+            path.write_text(source)
         yield name, [[COMPILER, path, "-o", path.with_suffix("")] for path in paths]
         for path in paths:
             subprocess.run([path.with_suffix("")], preexec_fn=limit_memory, check=True, timeout=5)
