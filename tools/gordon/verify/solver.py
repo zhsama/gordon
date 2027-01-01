@@ -386,6 +386,9 @@ class Solver:
                     raise IncompleteTrace
                 if self.trace is not None and self.incomplete_trace is None:
                     self.incomplete_trace = f"{label}: {reason}"
+                    # Only diagnostics can survive this attempt. Fallback
+                    # queries no longer follow the recorded model sequence.
+                    self.replay_models = None
                 raise Unknown(reason)
             if status == "unsat":
                 return None

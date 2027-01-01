@@ -67,6 +67,39 @@ class ReplayModels(ReplayCase):
         self.update_report(data)
         self.assertIn("results differ", self.cli("replay", self.trace, status=1))
 
+    def test_timeout_fallback_cannot_shift_recorded_models(self):
+        data = self.emit("""
+            fn check(a:vec)
+                requires len(a)==1;
+                requires forall(i in 0..len(a), exists(j in 0..len(a), a[j]%len(a)==i));
+            {
+                let r=3%len(a);
+                for k in 0..1 {}
+                assert(r==0);
+            }
+        """, "--total")
+        # The fallback for range progress requests an extra candidate.
+        trial = ("(not (bvsgt ", "(check-sat-using qfaufbv)")
+        self.replay_with_timeouts(1, *trial)
+        with self.assertRaisesRegex(VerificationError, "range progress.*unknown.*timeout"):
+            self.replay_with_timeouts(2, *trial)
+
+        # A clean retry must still check the last recorded proposal.
+        models = data["reports"][0]["models"]
+        original = models[-1]
+        models[-1] = original[:-1]
+        self.update_report(data)
+        with self.assertRaisesRegex(VerificationError, "invalid model candidate"):
+            self.replay_with_timeouts(1, *trial)
+        models[-1] = original
+
+        ir = json.loads(self.ir.read_bytes())
+        ir["functions"][0]["body"][-1]["value"]["args"][0]["op"] = "!="
+        self.ir.write_text(json.dumps(ir))
+        self.update_report(dict(data, program_sha256=hashlib.sha256(self.ir.read_bytes()).hexdigest()))
+        with self.assertRaisesRegex(VerificationError, "cannot prove assertion; counterexample"):
+            self.replay_with_timeouts(2, *trial)
+
     def test_nested_model_rechecks_outer_coverage_and_binds_the_strategy(self):
         # The divisor fits in a small model, but only the last outer
         # index rules out !flag. The other branch must remain reachable.
@@ -193,29 +226,10 @@ class ReplayModels(ReplayCase):
         self.assertEqual(traces["1"], traces["7"])
 
         # Transient timeout on a pinned trial retries cleanly; repeated timeouts fail.
-        evaluate = Solver._eval
-        def replay_with_pinned_timeouts(limit):
-            hits = set()
-            def interrupt(solver, commands):
-                if (len(hits) < limit and solver not in hits
-                        and "(then simplify propagate-values solve-eqs simplify smt)" in commands
-                        and "(forall " in commands):
-                    hits.add(solver)
-                    evaluate(solver, commands.split("(check-sat-using")[0])
-                    return "unknown"
-                if commands == "(get-info :reason-unknown)":
-                    return "timeout"
-                return evaluate(solver, commands)
-
-            try:
-                with patch.object(Solver, "_eval", interrupt):
-                    _replay(self.trace, None)
-            finally:
-                self.assertEqual(len(hits), limit)
-
-        replay_with_pinned_timeouts(1)
+        trial = ("(then simplify propagate-values solve-eqs simplify smt)", "(forall ")
+        self.replay_with_timeouts(1, *trial)
         with self.assertRaisesRegex(VerificationError, "unknown.*timeout"):
-            replay_with_pinned_timeouts(2)
+            self.replay_with_timeouts(2, *trial)
 
         # Removing, tampering, partially deleting, or swapping pinned_divisions must fail.
         for bad in (False, 0, 1, "true", None):

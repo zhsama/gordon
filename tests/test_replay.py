@@ -54,6 +54,27 @@ class ReplayCase(unittest.TestCase):
         digest = hashlib.sha256(self.report.read_bytes()).hexdigest()
         (self.trace / "report.sha256").write_text(digest + "\n")
 
+    def replay_with_timeouts(self, count, *fragments):
+        evaluate = Solver._eval
+        hits = set()
+
+        def interrupt(solver, commands):
+            if (len(hits) < count and solver not in hits
+                    and all(fragment in commands for fragment in fragments)):
+                hits.add(solver)
+                # Keep the declarations and push/pop balanced in the real solver.
+                evaluate(solver, commands.split("(check-sat", 1)[0])
+                return "unknown"
+            if commands == "(get-info :reason-unknown)":
+                return "timeout"
+            return evaluate(solver, commands)
+
+        try:
+            with patch.object(Solver, "_eval", interrupt):
+                _replay(self.trace, None)
+        finally:
+            self.assertEqual(len(hits), count)
+
 
 class ReplayTests(ReplayCase):
     def test_filtered_nested_calls_preserve_entry_order_locations_and_io(self):
@@ -160,30 +181,11 @@ class ReplayTests(ReplayCase):
                 assert(forall(j in 0..n, j >= 0));
             }
         """)
-        evaluate = Solver._eval
-
-        def replay_with_timeouts(trial, count):
-            def interrupt(solver, commands):
-                nonlocal count
-                if count and trial in commands:
-                    count -= 1
-                    evaluate(solver, commands.split("(check-sat", 1)[0])
-                    return "unknown"
-                if commands == "(get-info :reason-unknown)":
-                    return "timeout"
-                return evaluate(solver, commands)
-
-            try:
-                with patch.object(Solver, "_eval", interrupt):
-                    _replay(self.trace, None)
-            finally:
-                self.assertEqual(count, 0)
-
         for query in ("(check-sat)", "(check-sat-using (then", "(check-sat-using qfaufbv)"):
             with self.subTest(query=query):
-                replay_with_timeouts(query, 1)
+                self.replay_with_timeouts(1, query)
                 with self.assertRaisesRegex(VerificationError, "unknown.*timeout"):
-                    replay_with_timeouts(query, 2)
+                    self.replay_with_timeouts(2, query)
 
         # An inconclusive trial cannot mask a counterexample on the final pass.
         ir = json.loads(self.ir.read_bytes())
@@ -191,7 +193,7 @@ class ReplayTests(ReplayCase):
         self.ir.write_text(json.dumps(ir))
         self.update_report(dict(data, program_sha256=hashlib.sha256(self.ir.read_bytes()).hexdigest()))
         with self.assertRaisesRegex(VerificationError, "cannot prove assertion; counterexample"):
-            replay_with_timeouts("(check-sat-using qfaufbv)", 2)
+            self.replay_with_timeouts(2, "(check-sat-using qfaufbv)")
 
     def test_erasure_requires_an_executable_record_and_an_explicit_boolean(self):
         data = self.emit()
