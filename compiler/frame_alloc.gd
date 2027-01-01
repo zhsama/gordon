@@ -238,6 +238,24 @@ fn assign_register_groups(
     }
 }
 
+// Leaves hold inclusive live ends in stack-slot order. Each parent records
+// the earliest end in its subtree, so first-fit can skip entire busy ranges.
+fn occupy_slot(leaf: i64, end: i64) {
+    var node = leaf;
+    var earliest = end;
+    while slot_busy[node] != earliest {
+        slot_busy[node] = earliest;
+        if node == 1 {
+            return;
+        }
+        let sibling = slot_busy[node ^ 1];
+        if sibling < earliest {
+            earliest = sibling;
+        }
+        node = node >> 1;
+    }
+}
+
 // Keep struct old(r) snapshots at their original offsets because effects.gd
 // computes field addresses directly from slot[effect]. Pack all other spilled
 // locals by interval first-fit and keep multi-word non-local runs contiguous.
@@ -247,17 +265,22 @@ fn compact_frame(f: i64, first: i64, count: i64, param_count: i64, stacked: bool
         frame_compacted = false;
         return;
     }
-    if total + 1 > len(frame_slots) {
-        let cap = grow_capacity(len(frame_slots), total + 1);
-        frame_slots = vec32(cap);
-        slot_mask = buf(cap);
-        slot_busy = vec32(cap);
+    var base = 1;
+    while base < total {
+        base = base * 2;
+    }
+    if total >= len(frame_slots) {
+        let cap = if base < 32 { 32 } else { base };
+        frame_slots = vec32(cap + 1);
+        slot_mask = buf(cap + 1);
+        slot_busy = vec32(cap * 2);
     }
     var s = 0;
-    while s <= total {
-        frame_slots[s] = 0;
-        slot_mask[s] = 0;
+    while s < base {
+        frame_slots[s + 1] = 0;
+        slot_mask[s + 1] = 0;
         slot_busy[s] = 0;
+        slot_busy[base + s] = 0;
         s = s + 1;
     }
     var max_pinned = 0;
@@ -272,7 +295,7 @@ fn compact_frame(f: i64, first: i64, count: i64, param_count: i64, stacked: bool
                 while k <= span {
                     slot_mask[base_slot + k] = 2;
                     frame_slots[base_slot + k] = base_slot + k;
-                    slot_busy[base_slot + k] = 0x7fffffff;
+                    occupy_slot(base + base_slot + k - 1, 0x7fffffff);
                     k = k + 1;
                 }
                 if base_slot + span > max_pinned {
@@ -298,11 +321,15 @@ fn compact_frame(f: i64, first: i64, count: i64, param_count: i64, stacked: bool
         let d = local_ids[first + idx];
         if registers[d] == 0 {
             let start = live_start[idx];
-            var w = 1;
-            while slot_busy[w] >= start {
-                w = w + 1;
+            var node = 1;
+            while node < base {
+                node = node * 2;
+                if slot_busy[node] >= start {
+                    node = node + 1;
+                }
             }
-            slot_busy[w] = live_end[idx];
+            occupy_slot(node, live_end[idx]);
+            let w = node - base + 1;
             frame_slots[slot[d]] = w;
             if w > words {
                 words = w;
@@ -310,17 +337,19 @@ fn compact_frame(f: i64, first: i64, count: i64, param_count: i64, stacked: bool
         }
         k = k + 1;
     }
+    // Whole-function spills only use slots untouched by the interval pass.
+    var free_slot = base;
     idx = 0;
     while idx < count {
         let d = local_ids[first + idx];
         if (scoped_count == 0 || live_start[idx] == 0) && !coalesced_alias(d) && !(
             stacked && idx < param_count
         ) && registers[d] == 0 {
-            var w = 1;
-            while slot_busy[w] != 0 {
-                w = w + 1;
+            while slot_busy[free_slot] != 0 {
+                free_slot = free_slot + 1;
             }
-            slot_busy[w] = 0x7fffffff;
+            let w = free_slot - base + 1;
+            free_slot = free_slot + 1;
             frame_slots[slot[d]] = w;
             if w > words {
                 words = w;

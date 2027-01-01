@@ -7,6 +7,8 @@ var def_calls: vec = vec(0);
 var block_calls: vec = vec(0);
 var scan_order: vec32 = vec32(0);
 var active_decls: vec32 = vec32(0);
+var older_use: vec32 = vec32(0);
+var newer_use: vec32 = vec32(0);
 
 var scan_first: i64 = 0;
 var scan_end: i64 = 0;
@@ -44,6 +46,8 @@ fn ensure_local_scratch(count: i64) {
         block_calls = vec(cap);
         scan_order = vec32(cap);
         active_decls = vec32(cap);
+        older_use = vec32(cap + 1);
+        newer_use = vec32(cap + 1);
         local_group = buf(cap);
     }
     var i = 0;
@@ -67,30 +71,58 @@ fn call_clobbers(n: i64) -> bool {
     return slot[n] == 0 || (!array_type(id) && !is_constructor(n));
 }
 
-fn extend_active(loop_start: i64, loop_end: i64) {
-    var i = 0;
-    while i < decl_top {
-        let idx = active_decls[i];
-        if live_start[idx] < loop_start && live_end[idx] >= loop_start {
-            live_end[idx] = loop_end;
-        }
-        i = i + 1;
-    }
+// Active intervals are linked in last-use order. Links are one-based so
+// zero can serve as the sentinel, with older_use[0] the most recent entry.
+fn unlink_use(idx: i64) {
+    let older = older_use[idx + 1];
+    let newer = newer_use[idx + 1];
+    newer_use[older] = newer;
+    older_use[newer] = older;
 }
 
-// Keep operands read earlier in an expression (or in the preceding scaled
-// selection initializer) live across embedded match arms and quantifiers.
-fn extend_expr_uses(expr_start: i64, expr_end: i64) {
-    if expr_end <= expr_start {
+fn record_use(idx: i64) {
+    if live_end[idx] == scan_pos {
         return;
     }
-    var i = 0;
-    while i < decl_top {
-        let idx = active_decls[i];
-        if live_end[idx] >= expr_start {
-            live_end[idx] = expr_end;
-        }
-        i = i + 1;
+    if live_end[idx] != 0 {
+        unlink_use(idx);
+    }
+    let last = older_use[0];
+    newer_use[last] = idx + 1;
+    older_use[idx + 1] = last;
+    newer_use[idx + 1] = 0;
+    older_use[0] = idx + 1;
+    live_end[idx] = scan_pos;
+}
+
+fn start_interval(d: i64) {
+    let idx = binding[d] - scan_first;
+    live_start[idx] = scan_pos;
+    record_use(idx);
+    def_calls[idx] = scan_calls;
+    scan_order[scoped_count] = idx;
+    scoped_count = scoped_count + 1;
+    active_decls[decl_top] = idx;
+    decl_top = decl_top + 1;
+}
+
+fn pop_interval() -> i64 {
+    decl_top = decl_top - 1;
+    let idx = active_decls[decl_top];
+    unlink_use(idx);
+    return idx;
+}
+
+// Loop bodies pop their own declarations before this walk. For expressions,
+// include earlier operands sharing the entry position with a match or quantifier.
+fn extend_uses(start: i64) {
+    if scan_pos <= start {
+        return;
+    }
+    var entry = older_use[0];
+    while entry != 0 && live_end[entry - 1] >= start {
+        live_end[entry - 1] = scan_pos;
+        entry = older_use[entry];
     }
 }
 
@@ -104,17 +136,9 @@ fn scan_match_arms(n: i64, depth: i64, is_stmt: bool) {
         let mark = decl_top;
         if !scan_contracts {
             scan_pos = scan_pos + 1;
-            let arm_start = scan_pos;
             var p = left[arm];
             while p != 0 {
-                let idx = binding[p] - scan_first;
-                live_start[idx] = arm_start;
-                live_end[idx] = arm_start;
-                def_calls[idx] = base_calls;
-                scan_order[scoped_count] = idx;
-                scoped_count = scoped_count + 1;
-                active_decls[decl_top] = idx;
-                decl_top = decl_top + 1;
+                start_interval(p);
                 p = link[p];
             }
         }
@@ -124,7 +148,7 @@ fn scan_match_arms(n: i64, depth: i64, is_stmt: bool) {
             let expr_start = scan_pos;
             scan_expr(right[arm], depth);
             if !scan_contracts {
-                extend_expr_uses(expr_start, scan_pos);
+                extend_uses(expr_start);
             }
         }
         let arm_calls = scan_calls - base_calls;
@@ -133,11 +157,11 @@ fn scan_match_arms(n: i64, depth: i64, is_stmt: bool) {
         }
         let unsafe_vol = scan_any_calls != any_before;
         while decl_top > mark {
-            decl_top = decl_top - 1;
+            let idx = pop_interval();
             // Avoid placing pattern fields in volatile registers when a call or
             // loop may run in the arm.
             if unsafe_vol {
-                block_calls[active_decls[decl_top]] = -1;
+                block_calls[idx] = -1;
             }
         }
         arm = link[arm];
@@ -163,7 +187,7 @@ fn scan_expr(n: i64, depth: i64) {
             if pos >= scan_first && pos <= scan_end {
                 let idx = pos - scan_first;
                 if live_start[idx] != 0 {
-                    live_end[idx] = scan_pos;
+                    record_use(idx);
                 }
             }
         }
@@ -228,7 +252,7 @@ fn scan_expr(n: i64, depth: i64) {
             scan_calls = scan_calls + (1 << (depth * 3));
         }
         if !scan_contracts {
-            extend_active(loop_start, scan_pos);
+            extend_uses(loop_start);
         }
     }
 }
@@ -247,38 +271,31 @@ fn scan_block(first_stmt: i64, depth: i64) {
                 scan_expr(left[n], depth);
                 if scan_pos != before {
                     scan_pos = scan_pos + 1;
-                    extend_expr_uses(before, scan_pos);
+                    extend_uses(before);
                 }
                 if packed_flags(n) {
                     scan_calls = scan_calls + (1 << (depth * 3));
                     scan_any_calls = scan_any_calls + 1;
                 }
-                let idx = binding[n] - scan_first;
-                live_start[idx] = scan_pos;
-                live_end[idx] = scan_pos;
-                def_calls[idx] = scan_calls;
+                start_interval(n);
                 if k == S_LET && ty[n] == STR && input_call(left[n]) {
                     scan_calls = scan_calls + 8;
                     scan_any_calls = scan_any_calls + 1;
                 }
-                scan_order[scoped_count] = idx;
-                scoped_count = scoped_count + 1;
-                active_decls[decl_top] = idx;
-                decl_top = decl_top + 1;
             }
         } else if k == S_SET {
             let before_pos = scan_pos;
             scan_expr(left[n], depth);
             scan_expr(right[n], depth);
-            extend_expr_uses(before_pos, scan_pos);
+            extend_uses(before_pos);
         } else if k == S_EXPR {
             let before_pos = scan_pos;
             scan_expr(left[n], depth);
-            extend_expr_uses(before_pos, scan_pos);
+            extend_uses(before_pos);
         } else if k == S_RETURN {
             let before_pos = scan_pos;
             scan_expr(left[n], depth);
-            extend_expr_uses(before_pos, scan_pos);
+            extend_uses(before_pos);
             if scan_arena_depth != 0 {
                 scan_calls = scan_calls + (1 << (depth * 3));
                 scan_any_calls = scan_any_calls + 1;
@@ -286,7 +303,7 @@ fn scan_block(first_stmt: i64, depth: i64) {
         } else if k == S_IF {
             let before_pos = scan_pos;
             scan_expr(left[n], depth);
-            extend_expr_uses(before_pos, scan_pos);
+            extend_uses(before_pos);
             let before = scan_calls;
             scan_block(right[n], depth);
             let yes_calls = scan_calls - before;
@@ -302,7 +319,7 @@ fn scan_block(first_stmt: i64, depth: i64) {
         } else if k == S_MATCH {
             let before_pos = scan_pos;
             scan_expr(left[n], depth);
-            extend_expr_uses(before_pos, scan_pos);
+            extend_uses(before_pos);
             scan_match_arms(n, depth, true);
         } else if k == S_WHILE {
             scan_any_calls = scan_any_calls + 1;
@@ -319,7 +336,7 @@ fn scan_block(first_stmt: i64, depth: i64) {
                 rule = link[rule];
             }
             scan_block(right[n], inner);
-            extend_active(loop_start, scan_pos);
+            extend_uses(loop_start);
         } else if k == S_ARENA {
             scan_calls = scan_calls + (2 << (depth * 3));
             scan_any_calls = scan_any_calls + 1;
@@ -330,8 +347,7 @@ fn scan_block(first_stmt: i64, depth: i64) {
         n = link[n];
     }
     while decl_top > mark {
-        decl_top = decl_top - 1;
-        let idx = active_decls[decl_top];
+        let idx = pop_interval();
         block_calls[idx] = scan_calls - def_calls[idx];
     }
 }
@@ -344,6 +360,8 @@ fn scan_function(f: i64, first: i64, end: i64) {
     scan_any_calls = 0;
     scoped_count = 0;
     decl_top = 0;
+    older_use[0] = 0;
+    newer_use[0] = 0;
     scan_arena_depth = 0;
     scan_contracts = false;
     scan_block(right[f], 0);

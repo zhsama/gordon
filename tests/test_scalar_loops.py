@@ -703,6 +703,42 @@ class ScalarLoops(unittest.TestCase):
                      ("-1", "10", "0"), ("0", "37", "0")):
             self.assert_all_match(built, args)
 
+    def test_sparse_nested_loop_uses_survive_spill_slot_reuse(self):
+        # Interleave the outer bindings so each loop reads a different sparse
+        # subset. The inner temporaries must not overwrite next iteration's inputs.
+        width, groups = 19, 5
+        inputs = range(width * groups)
+        declarations = " ".join(f"let v{i} = n + {i};" for i in inputs)
+        temps = " ".join(f"let t{i} = j + {i};" for i in range(width))
+        temp_sum = " + ".join(f"t{i}" for i in range(width))
+        loops = []
+        for group in range(groups):
+            values = " + ".join(f"v{i}" for i in inputs[group::groups])
+            loops.append(f"""
+                for i in 0..n {{
+                    let offset = i + n;
+                    for j in 0..3 {{
+                        total = total + offset + {values};
+                        {temps}
+                        total = total + {temp_sum};
+                    }}
+                }}
+            """)
+        built = self.build_modes(f"""
+            fn main() {{
+                let n = parse_int(arg(1));
+                var total = 0;
+                {declarations}
+                {"".join(loops)}
+                println(total);
+            }}
+        """)
+        for n in (0, 1, 4):
+            expected = sum(i + n + sum(n + x for x in inputs[g::groups])
+                           + sum(j + x for x in range(width))
+                           for g in range(groups) for i in range(n) for j in range(3))
+            self.assert_all_match(built, [n], (0, f"{expected}\n", ""))
+
     def test_compacted_slots_rex_byte_stores_flags_six_param_and_over_promo_cap(self):
         # Complementary regressions from register/liveness review:
         #   - compacted frame slot reuse across disjoint pre/post locals & versioned loops
