@@ -1,5 +1,6 @@
 """Lossless Gordon tokens for the formatter, documentation tools and LSP."""
 
+import math
 import re
 from dataclasses import dataclass
 
@@ -35,19 +36,20 @@ EXTERN_RESULTS = ("i64", "u64", "f64", "void")
 
 IDENTIFIER = r"[a-zA-Z_][a-zA-Z_0-9]*"
 QUALIFIED = rf"{IDENTIFIER}(?:::{IDENTIFIER})*"
-_DECIMAL = r"[0-9](?:_?[0-9])*"
+_DECIMAL = r"[0-9]+(?:_[0-9]+)*"
 _EXPONENT = rf"[eE][+-]?{_DECIMAL}"
+_FLOAT = rf"{_DECIMAL}(?:\.{_DECIMAL}(?:{_EXPONENT})?|{_EXPONENT})"
+_INTEGER = rf"(?:0x[0-9a-fA-F]+(?:_[0-9a-fA-F]+)*|{_DECIMAL})(?:u64)?"
+_INVALID_SUFFIX = r"(?:[eE][+-]?|[a-zA-Z_0-9]|\.(?!\.))[a-zA-Z_0-9]*"
 _TOKEN = re.compile(
     r"(?P<space>[ \t\n\r]+)"
     r"|(?P<comment>//[^\r\n]*)"
     rf"|(?P<name>{QUALIFIED})"
-    rf"|(?P<float>{_DECIMAL}(?:\.{_DECIMAL}(?:{_EXPONENT})?|{_EXPONENT}))"
-    rf"|(?P<number>(?:0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|{_DECIMAL})(?:u64)?)"
+    rf"|(?:(?P<float>{_FLOAT})|(?P<number>{_INTEGER}))(?P<invalid_suffix>{_INVALID_SUFFIX})?"
     r"|(?P<invalid_float>\.[0-9][a-zA-Z_0-9]*)"
     r"|(?P<quote>['\"])"
     r"|(?P<symbol>->|=>|\.\.|&&|\|\||==|!=|<=|>=|<<|>>|[(){}\[\].,:;=+*/%~!<>&|^-])"
 )
-_INVALID_SUFFIX = re.compile(r"(?:[eE][+-]?|[a-zA-Z_0-9]|\.(?!\.))[a-zA-Z_0-9]*")
 _HEX_BYTE = re.compile(r"[0-9a-fA-F]{2}")
 
 
@@ -75,7 +77,7 @@ def _literal_end(text: str, start: int, kind: str) -> int:
     raise error(text, start, f"unterminated {kind} literal")
 
 
-def _uint_error(digits: str) -> str | None:
+def _integer_error(digits: str, unsigned: bool) -> str | None:
     # Compare significant digits without imposing Python's decimal conversion limit.
     digits = digits.replace("_", "")
     if digits.startswith("0x"):
@@ -83,42 +85,56 @@ def _uint_error(digits: str) -> str | None:
             return "hexadecimal literal exceeds 64 bits"
     else:
         digits = digits.lstrip("0")
-        if (len(digits), digits) > (20, "18446744073709551615"):
-            return "decimal literal exceeds u64 range"
+        # The parser decides whether the magnitude 2**63 follows a unary minus.
+        limit = "18446744073709551615" if unsigned else "9223372036854775808"
+        if (len(digits), digits) > (len(limit), limit):
+            return "decimal literal exceeds u64 range" if unsigned else "decimal literal exceeds i64 range"
     return None
 
 
 def tokens(text: str, *, recover_numbers: bool = False) -> list[Token]:
     """Return spelling-preserving tokens, including comments, without whitespace or EOF."""
     result = []
+    match_token = _TOKEN.match
+    size = len(text)
     pos = 0
-    while pos < len(text):
-        match = _TOKEN.match(text, pos)
+    while pos < size:
+        match = match_token(text, pos)
         if not match:
             raise error(text, pos, f"unexpected character {text[pos]!r}")
         kind = match.lastgroup
         end = match.end()
+        if kind == "space":
+            pos = end
+            continue
         problem = None
         if kind == "quote":
             kind = "string" if text[pos] == '"' else "char"
             end = _literal_end(text, pos, kind)
+        word = text[pos:end]
+        if kind == "float":
+            # Without a positive exponent, overflow requires at least 309 digits.
+            if len(word) >= 309 or ("-" not in word and ("e" in word or "E" in word)):
+                if not math.isfinite(float(word)):
+                    problem = "decimal literal exceeds f64 range"
+        elif kind == "number" and len(word) > 18:
+            # Up to 18 decimal digits or 0x plus 16 hex digits always fit.
+            unsigned = word.endswith("u64")
+            problem = _integer_error(word[:-3] if unsigned else word, unsigned)
+        elif kind == "invalid_suffix":
+            suffix = match.start(kind)
+            integer = match.start("number") >= 0 and (
+                text[suffix] not in ".eE" or text.endswith("u64", pos, suffix)
+            )
+            problem = "invalid integer literal" if integer else "invalid floating-point literal"
         elif kind == "invalid_float":
             problem = "invalid floating-point literal"
-        elif kind in ("number", "float"):
-            unsigned = kind == "number" and text.endswith("u64", pos, end)
-            if suffix := _INVALID_SUFFIX.match(text, end):
-                integer = kind == "number" and (unsigned or text[end] not in ".eE")
-                problem = "invalid integer literal" if integer else "invalid floating-point literal"
-                end = suffix.end()
-            elif unsigned:
-                problem = _uint_error(text[pos:end - 3])
         if problem:
             if not recover_numbers:
                 raise error(text, pos, problem)
             # Keep an unfinished suffix or exponent in one token for signature help.
             kind = "invalid_number"
-        if kind != "space":
-            result.append(Token(kind, text[pos:end], pos, end))
+        result.append(Token(kind, word, pos, end))
         pos = end
     return result
 

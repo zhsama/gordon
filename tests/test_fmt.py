@@ -37,6 +37,17 @@ class LexerTests(unittest.TestCase):
         self.assertEqual(stream[-3].text, ">>")
         self.assertEqual(stream[-1].end, len(text))
 
+    def test_literal_limits_preserve_magnitudes_and_recover_whole_tokens(self):
+        for word in ("-0009_223_372_036_854_775_808", "0x0_ffff_ffff_ffff_ffff",
+                     "1.7976931348623158e308", "1e-900", "9" * 308 + ".0", "0" * 5000 + "1"):
+            with self.subTest(word=word[:32]):
+                self.assertIn(word, format_source(f"println({word});"))
+        for word in ("9223372036854775809", "0x10000000000000000", "1e+3_09"):
+            with self.subTest(word=word):
+                stream = tokens(word + "+2", recover_numbers=True)
+                self.assertEqual([(t.kind, t.text) for t in stream],
+                                 [("invalid_number", word), ("symbol", "+"), ("number", "2")])
+
     def test_reject_invalid_tokens_with_byte_columns(self):
         with self.assertRaisesRegex(ValueError, r"^2:8: error:"):
             tokens('// first\r\n"🪐" @')
@@ -387,11 +398,16 @@ class FormatCommandTests(unittest.TestCase):
             second = Path(tmp) / "two.gd"
             first.write_bytes(b"fn one(){}")
             first.chmod(0o640)
-            second.write_bytes(b'fn two(){\n"bad}')
-            status, output, errors = self.command(str(first), str(second))
-            self.assertEqual((status, output), (1, ""))
-            self.assertIn("two.gd:2:1: error:", errors)
-            self.assertEqual(first.read_bytes(), b"fn one(){}")
+            for literal in (b'"bad', b"9_223_372_036_854_775_809", b"0x1_0000_0000_0000_0000",
+                            b"1.7976931348623159e308", b"9" * 309 + b".0", b"9" * 5000):
+                with self.subTest(literal=literal[:32]):
+                    original = b"fn two(){println(\n" + literal + b");}"
+                    second.write_bytes(original)
+                    status, output, errors = self.command(str(first), str(second))
+                    self.assertEqual((status, output), (1, ""))
+                    self.assertIn("two.gd:2:1: error:", errors)
+                    self.assertEqual(first.read_bytes(), b"fn one(){}")
+                    self.assertEqual(second.read_bytes(), original)
             self.assertEqual(self.command(str(first)), (0, "", ""))
             self.assertEqual(first.read_bytes(), b"fn one() {}\n")
             self.assertEqual(first.stat().st_mode & 0o777, 0o640)
