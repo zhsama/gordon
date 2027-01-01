@@ -1,4 +1,4 @@
-"""Catch repeated scans of shared types and immutable strings."""
+"""Catch repeated scans of shared types, reference bindings and strings."""
 
 import os
 from pathlib import Path
@@ -62,12 +62,41 @@ def pure(distinct):
     return "".join(parts) + "fn main() {}"
 
 
+def rebindings(late):
+    n = 2048
+    targets = "".join(f"var x{i}=seed;\n" for i in range(n))
+    source = "var shared=seed;\n"
+    declarations = targets + source if late else source + targets
+    writes = "shared=seed;\n" * n + "".join(f"x{i}=shared;\n" for i in range(n))
+    return f"""
+        fn last(n:i64,seed:str)->str {{
+            var saved=seed;
+            for i in 0..n {{
+                let tmp=buf(4096+i);
+                {declarations}
+                {writes}
+                saved=x0;
+            }}
+            return saved;
+        }}
+        fn main() {{ assert(last(2,"ok")=="ok"); }}
+    """
+
+
 def commands(directory):
     paths = [directory / name for name in ("control.gd", "stress.gd")]
     for name, control, stress in cases():
         paths[0].write_text(control)
         paths[1].write_text(stress)
         yield name, [[COMPILER, "--check", path] for path in paths]
+
+    # Lifetime planning runs during code generation. Moving the shared
+    # source after the targets must not rescan every write for each target.
+    for path, late in zip(paths, (False, True)):
+        path.write_text(rebindings(late))
+    yield "shared reference writes", [[COMPILER, path, "-o", path.with_suffix("")] for path in paths]
+    for path in paths:
+        subprocess.run([path.with_suffix("")], check=True, timeout=5)
 
     # Build once. Both runs compare two references to the same string.
     source = directory / "strings.gd"
