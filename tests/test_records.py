@@ -189,6 +189,38 @@ class LocalValues(unittest.TestCase):
         self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
                          b"oneseed1item1\nnoneseed1item1\n")
 
+    def test_borrowed_calls_keep_the_shortest_argument_lifetime(self):
+        binary, _ = self.build("""
+            struct Row { label:str }
+            fn make(s:str) -> Row { return Row(s); }
+            fn name(row:Row) -> str { return row.label; }
+            fn pick[T](first:bool, a:T, b:T) -> T {
+                if first { return a; }
+                return b;
+            }
+            fn run(input:Row, n:i64) -> str {
+                let other = make(concat("row", str_int(n)));
+                var saved = "";
+                for i in 0..n {
+                    let scratch = vec32(1024+i%2);
+                    scratch[0] = i;
+                    saved = name(pick(scratch[0]%2==0, input, other));
+                }
+                var kept = input;
+                for j in 0..3 {
+                    let fresh = make(if j==1 { "live" } else { "new" });
+                    if j==1 { kept = pick(j==0, input, fresh); }
+                }
+                return concat(saved, kept.label);
+            }
+            fn main() {
+                println(run(Row("in"),4096));
+                println(run(Row("in"),4097));
+            }
+        """)
+        self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
+                         b"row4096live\ninlive\n")
+
     def test_loop_results_and_pattern_payloads_survive_later_allocations(self):
         self.check_both("""
             enum Item { Some(str), None }

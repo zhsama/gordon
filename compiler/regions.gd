@@ -263,6 +263,17 @@ fn retain_through(loop: i64, owner: i64) {
     }
 }
 
+// A non-allocating function can only return a reference reachable from
+// its arguments or from static storage. A caller-provided result slot
+// still counts as fresh storage, even if it avoids a heap allocation.
+fn borrows_result(n: i64) -> bool {
+    let d = binding[n];
+    if tag[d] != D_FN {
+        return val[n] == K_IF;
+    }
+    return allocations[val[d]] == 0 && !returns_constructor(d) && !function_publishes(d);
+}
+
 // The function ID denotes storage borrowed across a tail jump. Zero means
 // local to this invocation, and a loop ID means local to that iteration.
 fn reference_owner(f: i64, n: i64, loop: i64) -> i64 {
@@ -282,7 +293,7 @@ fn reference_owner(f: i64, n: i64, loop: i64) -> i64 {
         if tag[d] == D_GLOBAL || tag[d] == D_CONST {
             return f;
         }
-    } else if tag[base] == E_MATCH || (tag[base] == E_CALL && val[base] == K_IF) {
+    } else if tag[base] == E_MATCH || (tag[base] == E_CALL && borrows_result(base)) {
         return region_of[base];
     }
     return loop;
@@ -417,11 +428,18 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
                 retain_assignment(f, n, loop);
             } else if k == S_RETURN && allow_tail_calls && direct_tail_call(f, a) {
                 effects = effects | tail_effect(f, a);
-            } else if k == E_CALL && val[n] == K_IF && ty[n] >= STR {
-                let yes = link[a];
-                let yes_owner = reference_owner(f, yes, loop);
-                let no_owner = reference_owner(f, link[yes], loop);
-                region_of[n] = branch_owner(f, loop, yes_owner, no_owner);
+            } else if k == E_CALL && ty[n] >= STR && borrows_result(n) {
+                // Only this walk has the complete lexical loop chain.
+                // Tail jumps and returns must reuse the computed owner.
+                var result = f;
+                var arg = a;
+                while arg != 0 {
+                    if ty[arg] >= STR {
+                        result = branch_owner(f, loop, result, reference_owner(f, arg, loop));
+                    }
+                    arg = link[arg];
+                }
+                region_of[n] = result;
             } else if k == E_CALL {
                 if loop != 0 && tag[binding[n]] == D_FN && function_publishes(binding[n]) {
                     retain_through(loop, 0);
