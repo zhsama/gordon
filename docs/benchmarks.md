@@ -32,6 +32,12 @@ python3 bench/run.py --comparators /tmp/gordan-comparators \
   --builds 5 --warmups 2 --runs 21 --output build/all.json
 ```
 
+## 编译器回归检查
+
+在 Linux x86-64 上，从源码仓库根目录运行 `python3 -B build.py`，再用 `python3 -B bench/check_compiler.py` 复现 CI 的类型检查。每组都用同一个 `gordonc --check` 处理两份等长源码。前五组都声明含 1 个和 4,096 个类型参数的泛型实例，分别比较重复 4,096 次结构体构造、枚举构造、模式匹配、实参推断或字段访问的开销。最后一组声明 32,000 个结构体和 32,000 个纯函数，比较函数返回同一类型与各自返回不同类型的开销。
+
+脚本固定一个 CPU，每组预热一对，再交替顺序测量五对编译器进程的用户态和内核态 CPU 总时间。每对用压力样例耗时除以对照耗时，五个比值的中位数超过 4 倍时 CI 失败。这个宽松阈值用于识别重复遍历整张类型表或完整类型实参列表带来的开销。伦敦路线的结果和性能另按 Dijkstra 基准检查。
+
 ## 输入与验收
 
 各语言从命令行读取同一个参数。Rust 标准库版本和 Rattle 共用每个目录下的 `main.rs`。所有计算均为单线程，使用 64 位整数和受检索引。数组下标在 Gordon 为有符号数，在 Blood 和 Rust 源码中为无符号数，测试范围内均非负且可表示。Gordon 的加减乘回绕，Blood 使用 `@overflow(wrap)`，共享源码的热循环显式使用 `wrapping_*`。所有测试值的中间运算都在对应类型范围内。
