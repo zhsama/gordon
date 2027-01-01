@@ -197,6 +197,8 @@ fn lib::value[T](x: lib::Maybe[T], alt: T) -> T { return alt; }"""
             "    let y: Maybe[Maybe[bool]] = lib::Some(empty());",
             "    let z = lib::Box[Maybe[str]](Empty()).value;",
             "    let v = lib::read(empty()).value;",
+            "    let a: Maybe[bool] = lib::Box(Empty()).value;",
+            "    let b = if true { lib::Box(empty()).value } else { lib::Some(1) };",
             "}",
         ]
         self.open("\n".join(lines))
@@ -215,11 +217,14 @@ fn lib::value[T](x: lib::Maybe[T], alt: T) -> T { return alt; }"""
         self.assertEqual(self.hover(at(4, "empty")), "fn lib::empty[bool]() -> lib::Maybe[bool]")
         self.assertEqual(self.hover(at(5, "Empty")), "lib::None[str]() -> lib::Maybe[str]")
         self.assertEqual(self.hover(at(6, "empty")), "fn lib::empty[i64]() -> lib::Maybe[i64]")
-        self.assertEqual(self.labels(), [": str", ": lib::Maybe[str]", ": i64"])
+        self.assertEqual(self.hover(at(7, "Empty")), "lib::None[bool]() -> lib::Maybe[bool]")
+        self.assertEqual(self.hover(at(7, "value")), "value: lib::Maybe[bool]")
+        self.assertEqual(self.hover(at(8, "empty")), "fn lib::empty[i64]() -> lib::Maybe[i64]")
+        self.assertEqual(self.labels(), [": str", ": lib::Maybe[str]", ": i64", ": lib::Maybe[i64]"])
         self.assertEqual(self.feature("definition", at(6, "value"))["uri"], dep.as_uri())
         self.open(declarations.replace("i64", "str").replace("Box(1)", 'Box("s")'), dep.as_uri())
         self.assertEqual(self.hover(at(6, "empty")), "fn lib::empty[str]() -> lib::Maybe[str]")
-        self.assertEqual(self.labels(), [": str", ": lib::Maybe[str]", ": str"])
+        self.assertEqual(self.labels(), [": str", ": lib::Maybe[str]", ": str", ": lib::Maybe[i64]"])
         self.assertEqual(self.feature("completion", at(6, "value"))[0]["detail"], "value: str")
         self.stop()
 

@@ -125,6 +125,26 @@ fn term_children(t: i64) -> i64 {
     return terms[t + 1];
 }
 
+// A shared result may contain a hole introduced by a different branch.
+// Only on failure, locate the call whose own parameter is still unbound.
+fn missing_term(term: i64) {
+    let root = term_root(term);
+    var entry = terms[pending_calls];
+    while entry != 0 {
+        let n = terms[entry + 1];
+        var p = left[template_of[val[n]]];
+        var v = terms[entry + 2];
+        while p != 0 {
+            if term_root(v) == root {
+                missing_argument(n, p);
+            }
+            p = link[p];
+            v = v + TERM_SIZE;
+        }
+        entry = terms[entry];
+    }
+}
+
 fn solved_application(n: i64, base: i64, params: i64, vars: i64, depth: i64) -> i64 {
     let count = list_size(params);
     let start = push_arg_slots(count);
@@ -134,6 +154,7 @@ fn solved_application(n: i64, base: i64, params: i64, vars: i64, depth: i64) -> 
     while p != 0 {
         let id = solved_type(n, v, depth);
         if id == 0 {
+            missing_term(v);
             missing_argument(n, p);
         }
         arg_scratch[idx] = id;
@@ -201,10 +222,30 @@ fn collect_call(n: i64, term: i64) {
     collect_parameters(n, d, params, vars);
     // Postorder preserves declaration order for independent siblings.
     let entry = new_terms(1);
-    terms[pending_calls] = entry;
+    terms[terms[pending_calls + 2]] = entry;
     terms[entry + 1] = n;
     terms[entry + 2] = vars;
-    pending_calls = entry;
+    terms[pending_calls + 2] = entry;
+}
+
+fn collect_projection(n: i64, term: i64) {
+    let receiver = new_terms(1);
+    collect_expr(left[n], receiver);
+    let root = term_root(receiver);
+    let head = term_head(root);
+    if head == 0 {
+        missing_term(root);
+    }
+    let t = if is_template(head) { template_of[head] } else { 0 };
+    let d = if t == 0 { items[head] } else { right[t] };
+    if tag[d] != D_STRUCT {
+        bad(left[n], "field access expects a struct");
+    }
+    // The field shape shares the receiver's variables. Bind the concrete
+    // field only during normal checking, after specialization.
+    let field = struct_field(d, n);
+    let vars = if t == 0 { 0 } else { term_children(root) };
+    unify(term, shape_term(ty[field], left[t], vars), n, 0);
 }
 
 fn collect_expr(n: i64, term: i64) {
@@ -225,6 +266,8 @@ fn collect_expr(n: i64, term: i64) {
         collect_expr(right[n], term);
     } else if tag[n] == E_UNARY {
         collect_expr(left[n], term);
+    } else if tag[n] == E_FIELD {
+        collect_projection(n, term);
     } else if tag[n] == E_MATCH {
         collect_arms(n, term);
     } else if tag[n] == E_QUANTIFIER {
@@ -250,18 +293,19 @@ fn collect_expr(n: i64, term: i64) {
     expr_depth = expr_depth - 1;
 }
 
-// A leaf such as a match subject can start an independent group. Save its
-// parent's queue in the sentinel and reclaim all scratch terms on return.
+// A leaf such as a match subject can start an independent group. The
+// sentinel holds the first entry, the parent queue and the last entry.
 fn begin_terms() -> i64 {
     let mark = new_terms(1);
     terms[mark + 1] = pending_calls;
+    terms[mark + 2] = mark;
     pending_calls = mark;
     return mark;
 }
 
 fn finish_terms(mark: i64) {
-    var entry = terms[mark];
-    while entry != 0 {
+    while terms[mark] != 0 {
+        let entry = terms[mark];
         let n = terms[entry + 1];
         let t = template_of[val[n]];
         let app = solved_application(n, val[n], left[t], terms[entry + 2], 0);
@@ -269,7 +313,7 @@ fn finish_terms(mark: i64) {
         // does not use up the limit on recursively generated declarations.
         let id = specialize_call(n, app);
         val[n] = id;
-        entry = terms[entry];
+        terms[mark] = terms[entry];
     }
     pending_calls = terms[mark + 1];
     term_end = mark;

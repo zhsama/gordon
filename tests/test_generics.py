@@ -149,6 +149,9 @@ class Generics(unittest.TestCase):
             fn main(){
                 let outer:Maybe[Maybe[i64]]=Some(None());
                 let nested:Pair[Maybe[i64],Maybe[str]]=Pair(empty(),None());
+                let field:Maybe[i64]=Pair("ok",Pair(None(),0)).second.first;
+                let peer=if true {Pair(empty(),false).first} else {Some(1)};
+                assert(fallback(field)==42 && fallback(peer)==42);
                 let both:i64=value(None(),fallback(empty()));
                 assert(both==42);
                 assert(fallback(nested.first)==42);
@@ -254,6 +257,9 @@ class Generics(unittest.TestCase):
              'fn g[U]()->Pair[U,Box[U]]{panic("no");} fn main(){f(g());}', "infinite type"),
             ("enum M[T]{None} fn main(){let t=if true {None()}else{None()};}", "cannot infer"),
             ("enum M[T]{None} fn main(){let m=None();let t:M[i64]=m;}", "cannot infer"),
+            ("enum M[V]{None} struct P[A,B]{a:A,b:B} fn main(){let x:M[i64]=P(None(),None()).a;}",
+             "missing type arguments for None: cannot infer V"),
+            ("struct Box[T]{v:T} fn main(){let x:i64=Box(true).v;}", "conflicting types"),
             ("enum M[T]{Some(T),None} fn f[T](x:M[T],y:T){} fn main(){f(Some(2),3u64);}",
              "conflicting types"),
             ("fn make[T]()->T{return 0;} fn main(){let x=make()+make();}", "cannot infer"),
@@ -275,6 +281,18 @@ class Generics(unittest.TestCase):
                 error = self.invoke(COMPILER, "--check", self.source, status=1)
                 self.assertIn("app.gd:3:1", error)
                 self.assertIn("expected M[str], got M[i64]", error)
+
+    def test_inference_diagnostic_identifies_the_call_with_the_unsolved_parameter(self):
+        for branch, call, param in (
+            ("if true {Ok(1)} else {Err(\nNone())}", "None", "V"),
+            ("match Some(1) {Some(v)=>{\nempty()} None=>{empty()}}", "empty", "U"),
+        ):
+            with self.subTest(branch=branch):
+                self.source.write_text("enum M[V]{Some(V),None} enum R[A,B]{Ok(A),Err(B)}\n"
+                                       "fn empty[U]()->M[U]{return None();}\n"
+                                       f"fn main(){{let m={branch};}}")
+                error = self.invoke(COMPILER, "--check", self.source, status=1)
+                self.assertIn(f"app.gd:4:1: error: missing type arguments for {call}: cannot infer {param}", error)
 
     def test_concrete_result_and_arguments_bind_distinct_parameters_once(self):
         self.source.write_text("""

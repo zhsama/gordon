@@ -75,6 +75,13 @@ fn accepts_context(n: i64) -> bool {
     if tag[n] == E_UNARY {
         return val[n] != '!';
     }
+    if tag[n] == E_FIELD {
+        var receiver = left[n];
+        while tag[receiver] == E_FIELD {
+            receiver = left[receiver];
+        }
+        return accepts_context(receiver);
+    }
     if tag[n] != E_CALL {
         return tag[n] == E_MATCH || (tag[n] == E_QUANTIFIER && val[n] == K_FOLD_LEFT);
     }

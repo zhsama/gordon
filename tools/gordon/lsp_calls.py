@@ -203,6 +203,9 @@ def context_bounds(index: Index, module: Module, i: int) -> tuple[int, int, int 
         if before == "(" and module.pairs.get(left) == right and is_group(module, module.callee(left)):
             start, end = left, right
             continue
+        if after == "." and module.is_name(right + 1):
+            end = right + 1
+            continue
         if after in ("[", ".") or before in ("!", "."):
             break
         if before == "~" or unary_minus(module, left):
@@ -392,6 +395,13 @@ class Inference:
             return self.restrict(self.merge(a, b), ARITHMETIC[op])
         if m.word(start) in ("-", "~"):
             return self.restrict(self.expression(start + 1, stop, depth + 1), ARITHMETIC[m.word(start)])
+        if m.word(stop - 2) == ".":
+            receiver = self.expression(start, stop - 2, depth + 1)
+            if not receiver:
+                return None
+            receiver = self.follow(receiver)
+            field = self.index.type_fields(receiver).get(m.word(stop - 1))
+            return self.index.field_type(receiver, field) if field else None
         choice = m.conditionals.get(start)
         if choice and choice.end == stop - 1:
             if isinstance(choice, Match):

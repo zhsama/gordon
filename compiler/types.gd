@@ -410,6 +410,11 @@ fn lookup_value(n: i64) -> i64 {
 
 fn check_projection_or_unary(n: i64, k: i64, expected: i64) -> i64 {
     let a = left[n];
+    if k == E_FIELD && expected != 0 && accepts_context(n) {
+        let mark = begin_terms();
+        collect_projection(n, shape_term(expected, 0, 0));
+        finish_terms(mark);
+    }
     let hint = if k != E_UNARY { 0 } else if val[n] == '!' { BOOL } else { expected };
     let t = argument_type(a, hint);
     if k == E_UNARY {
