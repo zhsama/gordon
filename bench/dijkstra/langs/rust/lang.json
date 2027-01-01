@@ -1,0 +1,15 @@
+{
+  "id": "rust",
+  "display_name": "Rust",
+  "description": "Rust 1.85 -O3 -C lto=fat -C codegen-units=1 -C panic=abort, std::collections::BinaryHeap<Reverse<u64>>",
+  "clock_mode": "absolute",
+  "theme": {
+    "title": [185, 66, 11],
+    "accent": [198, 61, 0],
+    "explored": [218, 92, 24],
+    "frontier": [122, 26, 6],
+    "route": [224, 82, 6],
+    "route_outline": [146, 44, 2],
+    "dot": [224, 82, 6]
+  }
+}

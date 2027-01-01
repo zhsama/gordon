@@ -1,0 +1,15 @@
+{
+  "id": "ichor",
+  "display_name": "Ichor",
+  "description": "Ichor v0.20.0 (zero-LLVM native --release), packed i64 binary min-heap",
+  "clock_mode": "absolute",
+  "theme": {
+    "title": [67, 56, 202],
+    "accent": [79, 70, 229],
+    "explored": [99, 102, 241],
+    "frontier": [30, 27, 75],
+    "route": [67, 56, 202],
+    "route_outline": [30, 27, 75],
+    "dot": [79, 70, 229]
+  }
+}
