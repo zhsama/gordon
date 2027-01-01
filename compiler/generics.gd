@@ -1,6 +1,6 @@
 // Explicit type arguments share the normal name table. The pretty name is
 // also a collision-free key: source identifiers cannot contain [, ] or ,.
-const TYPE_ITEM: i64 = 35;
+const TYPE_ITEM: i64 = 43;
 const TEMPLATE: i64 = 36;
 const REQUEST: i64 = 37;
 var type_params: i64 = 0;
@@ -182,7 +182,7 @@ fn parse_type_list(formals: bool) -> i64 {
                 fail(at, "void is not a type argument");
             }
         }
-        let item = make(TYPE_ITEM, at, id, 0, 0, 0);
+        let item = basic_node(TYPE_ITEM, at, id, 0, 0);
         if last == 0 {
             first = item;
         } else {
@@ -262,18 +262,9 @@ fn check_type_arg(id: i64, params: i64, at: i64) {
         if val[t] != base || tag[right[t]] == D_FN {
             fail(at, concat("expected a generic type: ", spelling(base)));
         }
-        check_type_args(supplied[id], params);
     } else if is_template(id) {
         fail(at, concat("missing type arguments for ", spelling(id)));
     } else if tag[items[id]] != D_ENUM && tag[items[id]] != D_STRUCT {
         fail(at, concat("unknown type: ", spelling(id)));
-    }
-}
-
-fn check_type_args(args: i64, params: i64) {
-    var a = args;
-    while a != 0 {
-        check_type_arg(val[a], params, location(a));
-        a = link[a];
     }
 }

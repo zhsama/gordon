@@ -37,7 +37,7 @@ fn index_templates() {
     template_items = items;
 }
 
-fn check_template_call(n: i64, params: i64) {
+fn check_template_call(n: i64) {
     let id = val[n];
     if is_template(id) {
         infer_arguments(n, template_of[id], false, 0);
@@ -46,7 +46,6 @@ fn check_template_call(n: i64, params: i64) {
     var decl = items[id];
     if base_name(id) != 0 {
         let target = template_for(id, location(n));
-        check_type_args(supplied[id], params);
         decl = template_declaration(n, target);
     } else if !callable(decl) {
         named_error(n, "unknown function or constructor: ", id);
@@ -59,17 +58,23 @@ fn check_template_call(n: i64, params: i64) {
 // Check names even in signatures for which the package needs no code.
 // Operations on a type parameter are checked at each concrete instantiation.
 fn check_template(t: i64) {
-    var n = extra[t];
+    // Formal parameters are consecutive and precede every type use and call.
+    let params = left[t];
+    var n = params + list_size(params);
     while n < t {
-        if ty[n] != 0 && tag[n] != D_VARIANT {
+        // An interned application keeps the first occurrence's argument list.
+        // Check each source argument in its own scope, including nested types.
+        if tag[n] == TYPE_ITEM {
+            check_type_arg(val[n], params, location(n));
+        } else if ty[n] != 0 && tag[n] != D_VARIANT {
             if ty[n] == VOID && tag[n] != D_FN {
                 bad(n, "void has no values");
             }
-            check_type_arg(ty[n], left[t], location(n));
+            check_type_arg(ty[n], params, location(n));
         }
         if tag[n] == E_CALL && val[n] != K_IF {
             if val[n] >= USER_NAME {
-                check_template_call(n, left[t]);
+                check_template_call(n);
             } else {
                 check_builtin(n, 0, false);
             }
@@ -206,9 +211,19 @@ fn specialize_program() {
         check_template(t);
         t = link[t];
     }
+    // Nested requests have their own source positions. Check all of them
+    // before an outer specialization can instantiate its arguments.
     var use = requests;
     while use != 0 {
-        check_type_args(left[use], 0);
+        var a = left[use];
+        while a != 0 {
+            check_type_arg(val[a], 0, location(a));
+            a = link[a];
+        }
+        use = link[use];
+    }
+    use = requests;
+    while use != 0 {
         instantiate(val[use], location(use));
         use = link[use];
     }

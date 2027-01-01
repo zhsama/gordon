@@ -775,6 +775,23 @@ class Native(unittest.TestCase):
         rules = {fn["name"]: fn.get("modifies") for fn in data["functions"]}
         self.assertEqual(rules, {"one": "x", "pair": ["y", "x"], "main": None})
 
+    def test_type_argument_diagnostics_use_the_current_file_and_scope(self):
+        lib = self.cwd / "lib.gd"
+        lib.write_text("struct Box[A] { value:A }\n"
+                       "fn keep[A](x:A)->A { return x; }\n"
+                       "fn good[T](x:Box[Box[T]]) { keep[T](x.value.value); keep[Box[T]](x.value); }\n")
+        for source in ("fn bad[U](x:Box[T]) {}",
+                       "fn bad[U](x:Box[Box[T]]) {}",
+                       "fn bad[U](x:U) { keep[T](x); }",
+                       "fn bad[U](x:U) { keep[Box[T]](x); }",
+                       "fn bad(x:Box[Box[T]]) {}",
+                       "fn bad(x:i64) { keep[Box[T]](x); }"):
+            with self.subTest(source=source):
+                self.main.write_text("\n" + source)
+                error = self.invoke(GORDONC, "--check", "--lib", "lib.gd", "main.gd", status=1)
+                self.assertIn(f"main.gd:2:{source.index('T') + 1}: error: unknown type: T",
+                              error.stderr.decode())
+
     def test_ir_positions_across_files_and_generic_instantiation(self):
         lib = self.cwd / "lib.gd"
         lib.write_text("fn keep[T](x:T) -> T {\n" + " " * 255 + "return x;\n}")
