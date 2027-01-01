@@ -14,4 +14,4 @@ version = "0.1.0"
 kind = "lib"
 path = "../../std"
 dependencies = []
-checksum = "sha256:1780c44bd469251b98cd89caf93e3f15bc47a84957804f255e6842d67dd10536"
+checksum = "sha256:e4776004f5c08ec09dd13a1328a31fff113a339b6ea09e951b98070ca8119616"
