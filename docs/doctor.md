@@ -1,20 +1,20 @@
-# 检查 Gordon 安装
+# Checking Your Gordon Installation
 
-在任意目录运行 `gordon doctor`。看到 `Ready to build and run.` 就可以开始写程序。命令只做本地检查，不联网、不安装软件，也不读取当前项目或更新锁文件。
+Run `gordon doctor` in any directory. Once you see `Ready to build and run.`, your installation is ready. The command performs local checks only—it never accesses the network, installs software, reads the current project, or modifies lockfiles.
 
-如果出现 `[FAIL]`，先按该行提示修复，再运行一次。
+If any check reports `[FAIL]`, follow the message on that line and run `gordon doctor` again:
 
-- 使用与当前 CPU 和操作系统匹配的[发行包](distribution.md)，准备 Python 3.11 或更高版本。POSIX 系统在 `PATH` 中查找 `python3`（不使用 `GORDON_PYTHON`），Windows 在 `PATH` 中查找 `python.exe`，也可用 `GORDON_PYTHON` 指定。
-- 核对编译器路径和版本。默认使用与 `gordon` 放在一起的 `gordonc`。如果之前设置过错误的路径，执行 `unset GORDONC` 再试。
-- 所有发行包支持的主机都能直接生成程序。显式选择 LLVM 或 C 后端时还要有链接工具。用 `gordon targets` 确认默认后端，按[平台说明](targets.md)选择 Clang、C 编译器或托管 Zig。
-- 命令在临时目录编译小程序，确认它打印一行 `42` 并正常退出，随后清理文件。遇到权限错误时，把 `TMPDIR` 指向可写且允许运行程序的目录。
+- Use a [release archive](distribution.md) matching your CPU and operating system, with Python 3.11 or newer available. POSIX systems look up `python3` on `PATH` (ignoring `GORDON_PYTHON`); Windows looks up `python.exe` on `PATH` or uses `GORDON_PYTHON`.
+- Verify the compiler path and version. By default, `gordon` uses the `gordonc` placed alongside it. If an incorrect override was set earlier, run `unset GORDONC` and retry.
+- Every host supported by a release archive can emit native executables directly. Explicit LLVM or C backends additionally require external linking tools. Run `gordon targets` to confirm the default backend, and follow the [target guide](targets.md) to configure Clang, a C compiler, or managed Zig.
+- `doctor` compiles a small program in a temporary directory, verifies that it prints `42` and exits cleanly, and removes the temporary files. On permission errors, point `TMPDIR` to a writable directory that allows executing binaries.
 
-`[warn]` 表示可选功能不可用，不影响普通程序的编译和运行。
+`[warn]` indicates that an optional capability is unavailable without blocking regular builds or execution.
 
-| 需要的功能 | 处理方法 |
+| Needed Capability | Resolution |
 | --- | --- |
-| `gordon add std` | 从同一版本的发布包恢复完整的 `std/` 目录。 |
-| [验证契约](verification.md) | `gordon verify` 需要 Z3 共享库。用 [`gordon toolchain install z3`](toolchain.md) 安装，或使用兼容的系统库。 |
-| [从种子重建编译器](seed.md) | 准备 GNU C11 编译器或 Zig。报告显示找到的驱动和嵌入 x86 运行时的方式，不会在诊断时重建编译器。 |
+| `gordon add std` | Restore the complete `std/` directory from the matching release archive. |
+| [Contract verification](verification.md) | `gordon verify` requires the Z3 shared library. Install it with [`gordon toolchain install z3`](toolchain.md) or provide a compatible system library. |
+| [Rebuilding the compiler from seed](seed.md) | Install a GNU C11 compiler or Zig. The report shows the discovered driver and how the x86 runtime will be embedded without rebuilding the compiler during diagnostics. |
 
-脚本可用 `gordon doctor --json`。顶层 `ok` 表示必需检查是否通过，`version` 是 Gordon 工具版本。`checks` 按名称列出已执行的检查，每项包含 `ok`、`required` 和 `message`。通过时退出码为 0，必需检查失败为 1，参数错误为 2。
+Scripts can run `gordon doctor --json`. Top-level `ok` reports whether all required checks passed, and `version` gives the Gordon tool version. `checks` lists executed checks by name, each with `ok`, `required`, and `message`. Exit codes are `0` on success, `1` when a required check fails, and `2` on invalid arguments.

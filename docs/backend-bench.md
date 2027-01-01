@@ -1,56 +1,56 @@
-# Linux x86-64 后端对照
+# Linux x86-64 Backend Comparison
 
-[后端基准](../bench/backends.py)对同一份 Gordon 源码分别测量默认自研后端、LLVM IR 和 C11 的构建耗时、完整进程耗时与可执行文件字节数。每个任务保留三条结果。自研后端另测一次显式选择后端的构建路径，便于区分启动器开销。原始数据独立保存，不并入[跨语言基准](benchmarks.md)的成绩。
+[bench/backends.py](../bench/backends.py) measures build time, whole-process runtime, and executable size in bytes for the same Gordon source across three backends: the default custom native backend, LLVM IR, and C11. Each workload records three primary results, plus an explicit-backend build measurement for the native backend to isolate launcher overhead. Raw data are stored separately and excluded from the [cross-language benchmark](benchmarks.md) scores.
 
-## 复现
+## Reproduction
 
-在 Linux x86-64 上准备 Python 3.11 或更新版本、GNU `readelf` 和 `strip`、本仓库的 `bin/gordon` 与 `bin/gordonc`，以及允许执行程序的临时目录。LLVM 和 C 都要求 Zig 0.17.1。脚本通过 `bin/gordon toolchain path zig` 查找已安装的 Zig，支持 `GORDON_ZIG` 和显式的 `--zig PATH`，后者优先。脚本不会安装工具或跳过缺失的后端。
+On Linux x86-64, prepare Python 3.11 or newer, GNU `readelf` and `strip`, this repository's `bin/gordon` and `bin/gordonc`, and a temporary directory allowing program execution. Both the LLVM and C backends require Zig 0.17.1. The script locates Zig via `bin/gordon toolchain path zig`, `GORDON_ZIG`, or `--zig PATH`, with `--zig` taking highest precedence. It does not install tools or skip missing backends.
 
 ```sh
-# 仅验收命令和产物。复用已有的 Zig 全局缓存可省去首次准备 musl 的时间。
+# Smoke check for commands and artifacts only; reusing an existing Zig global cache avoids first-time musl prep.
 ZIG_GLOBAL_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zig" \
 python3 bench/backends.py --workloads echo --builds 1 --warmups 0 --runs 1 \
   --output /tmp/gordon-backends-smoke.json
 
-# 默认六项。使用全新的 Zig 缓存目录，保留预构建后的缓存。
+# Default six workloads using a fresh Zig cache directory retained after preflight warmup.
 env -u ZIG_GLOBAL_CACHE_DIR python3 bench/backends.py \
   --builds 3 --warmups 1 --runs 11 --output build/backends.json
 ```
 
-`--output` 必填。`--workloads` 接受空格分隔的任务子集，默认按 [oracle.py](../bench/oracle.py) 的五项顺序，再做文件计数。单次试跑只验证流程。正式比较时应在空闲机器上复测，查看各轮样本的波动。
+`--output` is required. `--workloads` takes a space-separated subset and defaults to the five workloads in [oracle.py](../bench/oracle.py) order followed by file counting (`wc`). A single smoke run validates only the pipeline; formal comparisons should be repeated on an idle host while inspecting per-round spread.
 
-## 读懂构建时间
+## Understanding Build Times
 
-| JSON 键 | 发行版命令 | 计入的工作 |
+| JSON Key | Release Command | Work Included |
 | --- | --- | --- |
-| `native.median_build_ns` | `bin/gordon build FILE.gd -o OUT` | [启动器](../bootstrap/launcher.c)直接调用相邻的编译器，生成静态 ELF |
-| `native.median_explicit_build_ns` | `bin/gordon build --backend native --target x86_64-linux FILE.gd -o OUT` | 启动器检查输入、显式后端和输出路径，并调用同一自研编译器。每轮核对与默认路径的产物摘要一致 |
-| `llvm.median_build_ns` | `bin/gordon build --backend llvm --target x86_64-linux FILE.gd -o OUT` | 启动器、Python CLI、生成 LLVM IR、编译 [C 运行时](../runtime/llvm.c) 并链接 |
-| `c.median_build_ns` | `bin/gordon build --backend c --target x86_64-linux FILE.gd -o OUT` | 启动器、Python CLI、生成含运行时的 C11、编译并链接 |
+| `native.median_build_ns` | `bin/gordon build FILE.gd -o OUT` | [Launcher](../bootstrap/launcher.c) invokes the sibling compiler directly and emits a static ELF |
+| `native.median_explicit_build_ns` | `bin/gordon build --backend native --target x86_64-linux FILE.gd -o OUT` | Launcher validates input, explicit backend, and output path, then invokes the same native compiler; every round verifies digest parity with the default path |
+| `llvm.median_build_ns` | `bin/gordon build --backend llvm --target x86_64-linux FILE.gd -o OUT` | Launcher, Python CLI, LLVM IR generation, [C runtime](../runtime/llvm.c) compilation, and linking |
+| `c.median_build_ns` | `bin/gordon build --backend c --target x86_64-linux FILE.gd -o OUT` | Launcher, Python CLI, C11 generation with runtime, compilation, and linking |
 
-比较用户常用命令时看表中第一、三、四行。要比较显式选择后端的命令，使用第二、三、四行。显式选择后端/目标或 `-g` 的暂存快照构建在规范路径、连续单/多文件（至多 512 个 `.gd` 文件）、合并输入不超过动态 16 MiB 快照上限时可直接由启动器处理（含原子替换已有单硬链接常规输出）；普通 `-o` 前置直通与源文件在前的交错参数直通保留无快照直通语义（不受 512 文件/16 MiB 限制）；项目构建、路径不明确、超上限输入或其他平台仍交给 Python CLI。两种口径都包含启动新进程和写出最终文件的成本。两条 native 路径产物相同，只运行默认产物计时。
+Compare typical user commands with rows 1, 3, and 4; compare explicit backend selection with rows 2, 3, and 4. Staged-snapshot builds for explicit backend/target or `-g` are handled directly by the launcher when given canonical paths, contiguous single- or multi-file inputs (up to 512 `.gd` files), and combined inputs within the dynamic 16 MiB snapshot cap (including atomic replacement of an existing single-hardlink regular output file). Plain `-o`-leading pass-through and interleaved-flag pass-through with source files first retain non-snapshot pass-through semantics (unaffected by the 512-file / 16 MiB cap). Project builds, ambiguous paths, oversized inputs, and other platforms still dispatch through the Python CLI. Both build timings include launching a new process and writing the final executable. Because the two native paths emit byte-identical outputs, only the default binary is timed at runtime.
 
-脚本清除 `GORDONC`、`GORDON_CLANG` 和 `GORDON_CC` 覆盖，让两条外部路径使用同一个 Zig。[目标驱动](../tools/gordon/targets.py)自动调用 `zig cc -target x86_64-linux-musl`，保留发行配置的 `-O2`、浮点语义、`-s`、`-static` 和链接时的节回收。自研后端直接使用 Linux 系统调用，另外两条路径静态链接 musl。运行时、指令选择和链接方式都可能影响结果，不能据此单独归因于寄存器分配或 LLVM 优化器。
+The script clears `GORDONC`, `GORDON_CLANG`, and `GORDON_CC` overrides so both external backends invoke the same Zig installation. The [target driver](../tools/gordon/targets.py) runs `zig cc -target x86_64-linux-musl` with release `-O2`, strict floating-point flags, `-s`, `-static`, and link-time section garbage collection. The native backend issues Linux syscalls directly, whereas the LLVM and C backends link musl statically. Runtime libraries, instruction selection, and linking all influence results; differences cannot be attributed solely to register allocation or LLVM's optimizer.
 
-## 输入和验收
+## Inputs and Validation
 
-| 任务 | 使用原始源码的计时输入 |
+| Workload | Timed Input (Unmodified Source) |
 | --- | --- |
-| [scan](../bench/scan/main.gd) | 2,097,155 字节，64 次计数查询 |
-| [echo](../bench/echo/main.gd) | 单个参数 `hello world`，含空格 |
-| [mix](../bench/mix/main.gd) | 24,000,000 次整数依赖运算 |
-| [sieve](../bench/sieve/main.gd) | 筛至 10,000,000，含上界 |
-| [heapsort](../bench/heapsort/main.gd) | 400,000 个元素 |
-| [wc](../bench/streams/main.gd) | [文件计数](streams.md)的固定 16 MiB 输入，使用相同种子和字节映射 |
+| [scan](../bench/scan/main.gd) | 2,097,155 bytes, 64 count queries |
+| [echo](../bench/echo/main.gd) | Single argument `hello world` (contains a space) |
+| [mix](../bench/mix/main.gd) | 24,000,000 dependent integer steps |
+| [sieve](../bench/sieve/main.gd) | Sieve up to 10,000,000 inclusive |
+| [heapsort](../bench/heapsort/main.gd) | 400,000 elements |
+| [wc](../bench/streams/main.gd) | Fixed 16 MiB input from [external file counting](streams.md) with identical seed and byte mapping |
 
-前五项复用 [run.py](../bench/run.py) 的参考值和边界参数。`wc` 直接复用 [measure.py](../bench/streams/measure.py) 的文件生成器和独立参考结果，所有程序读同一批只读文件。每次构建都检查 x86-64 ELF 格式、无解释器和无动态库依赖。对主输入和边界输入逐次要求退出码为零、标准错误为空且标准输出逐字节符合参考值。另检查一次失败路径，回显缺参数、数字任务传入 `invalid`、文件计数打开不存在的 `missing`。这三类错误都要求退出码为 101、标准输出为空且诊断逐字节一致。失败时停止，不发布本次样本。
+The first five workloads reuse the oracles and boundary inputs from [run.py](../bench/run.py). `wc` directly reuses the generator and independent oracle from [measure.py](../bench/streams/measure.py), with all binaries reading the same read-only files. Every build checks that the artifact is an x86-64 ELF with no interpreter and no dynamic dependencies. Every main and boundary input must exit 0 with empty stderr and byte-identical stdout. Three failure paths are also checked: `echo` with a missing argument, numeric workloads passed `invalid`, and `wc` opening a nonexistent `missing` path; all three must exit 101 with empty stdout and byte-identical diagnostics. Any failure aborts without writing output.
 
-保留各后端的默认优化。周期扫描可以利用生成公式的周期性，素数筛可改变标记布局，文件计数可融合读取与归约。对应输入与结果相同，实际执行的指令和内存访问量可能不同。回显主要受进程启动影响。文件计数保留系统页缓存，不能推算冷盘吞吐量。
+Default optimizations are kept active for every backend. Periodic scanning can exploit periodicity in the fill formula, the prime sieve can change its flag layout, and file counting can fuse reads with reductions. Identical inputs and outputs therefore do not imply identical executed instructions or memory traffic. `echo` is dominated by process startup, and `wc` retains the OS page cache rather than measuring cold-disk throughput.
 
-## 采样与 JSON
+## Sampling and JSON
 
-- 每个任务先给四条命令各做一次预构建和完整验收，成本记在 `preflight` 和 `explicit_preflight`，不计入中位数。默认在临时目录新建 Zig 全局与本地缓存。两路共用缓存，保留到所有任务完成。只有首次使用 Zig 编译时可能承担整套工具链准备成本，不能把每条预构建都视为冷缓存。外部设定 `ZIG_GLOBAL_CACHE_DIR` 时沿用该目录及原有内容。JSON 的 `protocol.zig_cache` 区分两种情况。
-- 每轮构建都启动新进程并在新目录写入文件，计时到命令退出。正式数据反映驱动缓存已预热时的端到端构建，允许 Zig 复用缓存。输入生成、验收、额外去符号和摘要计算都在计时外。
-- 运行最后一轮的原始产物，默认额外预热 1 轮，采样 11 轮。每次从启动进程到退出并收完输出，预热和采样都核对结果。数字任务每轮另测参数 `0`，文件计数另测空文件，单列为 `zero_ns`，不从主耗时扣除。各轮串行交错执行，按轮次循环左移顺序，用 `perf_counter_ns()` 计量墙钟时间，取中位数，不删除离群值。
-- `workloads.<任务>.samples.<后端>` 下的 `builds`、`run_ns` 是原始样本，`median_build_ns`、`median_run_ns` 和 `median_raw_bytes` 是主要指标。显式 native 的原始构建见 `explicit_builds`。有节表时对副本执行 `strip --strip-all`，无节表时沿用原件，另报 `median_stripped_bytes`。每次构建都记录原件和去符号版本的 SHA-256。
-- `machine`、`tools`、`runner_sha256`、`invocation` 和 `protocol` 记录机器、工具版本与摘要、脚本摘要、调用参数和命令模板。每项保留源文件摘要、输入、期望输出及错误契约。结束前复核工具、脚本、程序和输入摘要。不同机器或负载下的墙钟时间会有差异。
+- Each workload performs one preflight build and full validation pass for all four commands; those times are recorded under `preflight` and `explicit_preflight` and excluded from medians. By default, fresh global and local Zig caches are created under a temporary directory, shared between the LLVM and C paths, and retained across all workloads. Only the first Zig compilation may incur full toolchain setup cost, so individual preflight entries should not be read as cold-cache timings. When `ZIG_GLOBAL_CACHE_DIR` is set externally, that directory and its existing contents are reused; `protocol.zig_cache` distinguishes the two modes.
+- Each timed build launches a new process writing to a fresh directory and stops when the command exits. Formal numbers reflect end-to-end builds with a warm driver cache, permitting Zig cache reuse. Input generation, validation, extra stripping, and digest computation occur outside timed regions.
+- Runtime benchmarks execute the raw artifact from the final build round with 1 extra warmup round and 11 timed rounds by default. Each sample spans process launch through full output capture and exit, with output verified on both warmup and timed runs. Numeric workloads also measure argument `0` and `wc` measures an empty file each round, stored separately as `zero_ns` and never subtracted. Rounds run serially and interleaved, rotating execution order left by one position per round; wall-clock time is measured with `perf_counter_ns()` and summarized by the median without outlier removal.
+- Under `workloads.<task>.samples.<backend>`, `builds` and `run_ns` hold raw samples, while `median_build_ns`, `median_run_ns`, and `median_raw_bytes` are the primary metrics. Explicit native builds are stored in `explicit_builds`. Binaries with section headers have a copy stripped via `strip --strip-all` (sectionless binaries are kept intact) and reported as `median_stripped_bytes`. Every build records SHA-256 digests for both raw and stripped binaries.
+- `machine`, `tools`, `runner_sha256`, `invocation`, and `protocol` record host details, tool versions and digests, script digest, CLI arguments, and command templates. Each workload stores source digests, inputs, expected outputs, and error contracts. Before writing the JSON, the script re-verifies all tool, script, binary, and input digests. Wall-clock timings will vary across machines and load conditions.

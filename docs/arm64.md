@@ -1,17 +1,17 @@
-# AArch64 原生后端
+# AArch64 Native Backend
 
-要直接生成 AArch64 Linux 可执行文件，选 `--backend native --target aarch64-linux`。简短目标名 `aarch64-linux` 在交叉编译时也默认直出，指定 `--backend llvm` 可改用 LLVM。[目标表](../tools/gordon/targets.py)按完整目标名选择输出方式。
+Pass `--backend native --target aarch64-linux` to emit an AArch64 Linux executable directly. The short target `aarch64-linux` also defaults to direct emission when cross-compiling; pass `--backend llvm` to use LLVM instead. The [target table](../tools/gordon/targets.py) selects the output pipeline by full target name.
 
-| `native` 目标 | `gordonc` 选项 | 生成方式 |
+| `native` Target | `gordonc` Flag | Output Pipeline |
 | --- | --- | --- |
-| `aarch64-linux` | `--emit-arm64-elf` | Gordon 编码指令、回填地址并写静态 PIE，无需外部汇编器、链接器或 libc |
-| `aarch64-linux-musl`、`aarch64-linux-gnu` | `--emit-arm64` | Gordon 输出 Linux 汇编，工具链分别链接静态 musl 或动态 glibc |
-| `aarch64-windows` | `--emit-arm64-pe` | Gordon 编码指令，生成 [ARM64 PE32+](windows.md) 和栈展开表，无需外部链接器 |
-| `aarch64-macos` | `--emit-arm64-macho` | Gordon 直接生成 [ARM64 Mach-O](macos.md) 和 ad hoc 签名 |
+| `aarch64-linux` | `--emit-arm64-elf` | Gordon encodes instructions, patches addresses, and writes a static PIE with no external assembler, linker, or libc |
+| `aarch64-linux-musl`, `aarch64-linux-gnu` | `--emit-arm64` | Gordon emits Linux assembly; the toolchain links static musl or dynamic glibc |
+| `aarch64-windows` | `--emit-arm64-pe` | Gordon encodes instructions and emits [ARM64 PE32+](windows.md) with unwind tables and no external linker |
+| `aarch64-macos` | `--emit-arm64-macho` | Gordon emits [ARM64 Mach-O](macos.md) directly with an ad hoc signature |
 
-## 构建与运行
+## Building and Running
 
-在已构建的源码树根目录执行。第二次构建用空 `PATH` 直接调用编译器。`cmp` 应无输出，表明两个文件逐字节相同。`readelf` 和 QEMU 仅用于检查和运行。
+Run from the root of a built source tree. The second build invokes `gordonc` with an empty `PATH`; `cmp` should stay silent, confirming byte-identical output. `readelf` and QEMU are used only for inspection and execution.
 
 ```sh
 src=examples/language/events.gd
@@ -22,9 +22,9 @@ readelf -hl events-arm
 qemu-aarch64 ./events-arm
 ```
 
-应看到 `AArch64`、`DYN`、入口 `0x100`，没有 `INTERP` 或 `DYNAMIC` 段。程序输出五行，从 `waiting` 到 `rounds 3`。在 AArch64 Linux 实机上可直接运行 `./events-arm`。
+`readelf` should report `AArch64`, `DYN`, entry point `0x100`, and no `INTERP` or `DYNAMIC` segment. The binary prints five lines from `waiting` to `rounds 3` and runs natively on AArch64 Linux hardware.
 
-`--emit-arm64` 只写汇编。下面先用 [Zig](toolchain.md) 编译[公共运行时](../runtime/llvm.c)并链接静态 musl 程序，再演示如何让驱动完成汇编和链接。
+`--emit-arm64` writes assembly only. The commands below first link a static musl binary manually with [Zig](toolchain.md) and the [shared runtime](../runtime/llvm.c), then let the driver assemble and link both libc targets:
 
 ```sh
 src=examples/language/events.gd
@@ -35,7 +35,7 @@ qemu-aarch64 ./arm-static
 ./gordon build --backend native --target aarch64-linux-gnu "$src" -o arm-gnu
 ```
 
-运行 `arm-gnu` 需要目标 glibc 和 `/lib/ld-linux-aarch64.so.1`。在 QEMU 下用 `-L` 指向含该路径的目标根目录。Windows 默认直出，也可用 `--emit-arm64-windows` 单独查看汇编。macOS 同样默认直出，用 `--emit-arm64-macos` 可单独查看平台汇编。
+Running `arm-gnu` requires target glibc and `/lib/ld-linux-aarch64.so.1`; pass `-L` to QEMU pointing at a sysroot containing it. Windows and macOS default to direct emission, while `--emit-arm64-windows` and `--emit-arm64-macos` emit standalone platform assembly:
 
 ```sh
 src=examples/language/events.gd
@@ -44,55 +44,55 @@ src=examples/language/events.gd
 file events-arm.exe events-mac
 ```
 
-## Linux 机器码与 ELF
+## Linux Machine Code and ELF
 
-[编译器入口](../compiler/main.gd)对这些目标执行 `optimize(true)`。机器码和文本汇编共用[寄存器分配](../compiler/asm.gd)、[表达式求值](../compiler/asm_expr.gd)和[控制流](../compiler/asm_control.gd)。[指令分发](../compiler/asm_ops.gd)在直出时调用 [A64 编码器](../compiler/a64_encode.gd)和[算术编码器](../compiler/a64_arith.gd)，直接写入小端 32 位指令字。文本路径使用 [arm64.gd](../compiler/arm64.gd) 和 [arm64_math.gd](../compiler/arm64_math.gd)。
+The [compiler entry](../compiler/main.gd) runs `optimize(true)` for these targets. Direct machine code and textual assembly share [register allocation](../compiler/asm.gd), [expression lowering](../compiler/asm_expr.gd), and [control flow](../compiler/asm_control.gd). [Instruction dispatch](../compiler/asm_ops.gd) calls the [A64 encoder](../compiler/a64_encode.gd) and [arithmetic encoder](../compiler/a64_arith.gd) for direct emission—writing little-endian 32-bit instruction words—and [arm64.gd](../compiler/arm64.gd) / [arm64_math.gd](../compiler/arm64_math.gd) for textual assembly.
 
-- 构造常量时，用 `MOVZ` 或 `MOVN` 初始化寄存器，再用 `MOVK` 按 16 位补齐。64 位槽位优先用 `LDR/STR` 的 8 字节缩放偏移（0 到 32760），也可用 `LDUR/STUR` 的有符号字节偏移（−256 到 255）。大偏移或无法缩放的偏移放入 `x16`，与操作数冲突时改用 `x15`。调整栈指针时，绝对值不超过 `0xffffff` 的位移可拆为高、低两段 `ADD/SUB` 立即数。
-- 条件分支 `B.cond` 只跨过相邻的跳转或失败路径。每个普通跳转或调用预留 12 字节，位移在 `[-128 MiB, 128 MiB)` 内用 `B/BL` 加两条 `NOP`，超出则用 `ADRP`、`ADD` 在 `x17` 中形成地址，再用 `BR/BLR` 实现**远跳转或调用**。全局变量和字符串地址只需前两条指令。页差以 `ADRP` 自身所在的 4 KiB 页为准，见 [Arm ELF64 重定位规范](https://github.com/ARM-software/abi-aa/blob/main/aaelf64/aaelf64.rst)。
-- **整数除法**在 `SDIV` 前检查零除数，余数用 `MSUB` 计算。检查乘法溢出时，`SMULH` 的结果须等于低半积的符号扩展。浮点算术规范化 NaN，按位转换和取负保留载荷。`FCVTZS` 前先检查有序区间 `[-2^63, 2^63)`。
-- **数组访问**跳过 8 字节长度，按 1、4 或 8 字节寻址。`buf` 和 `vec32` 分别用 `ldrb w0, [x0, #8]` 和 `ldr w0, [x0, #8]` 零扩展。下标写入先检查边界并保存目标地址，再求右值。
+- Constants initialize a register with `MOVZ` or `MOVN` and fill remaining 16-bit chunks with `MOVK`. 64-bit slots prefer 8-byte scaled `LDR`/`STR` offsets (`0`–`32760`) or signed unscaled `LDUR`/`STUR` offsets (`−256`–`255`). Larger or unscalable offsets materialize in `x16` (or `x15` if `x16` conflicts with an operand). Stack pointer adjustments with magnitude up to `0xffffff` split into high and low immediate `ADD`/`SUB` instructions.
+- Conditional `B.cond` only skips adjacent jumps or trap paths. Every unconditional jump or call reserves 12 bytes: displacements in `[-128 MiB, 128 MiB)` emit `B`/`BL` plus two `NOP`s, while out-of-range targets materialize the address in `x17` with `ADRP` + `ADD` followed by `BR`/`BLR` for **far jumps and calls**. Global and string addresses need only the first two instructions. Page deltas are relative to `ADRP`'s own 4 KiB page per the [Arm ELF64 relocation specification](https://github.com/ARM-software/abi-aa/blob/main/aaelf64/aaelf64.rst).
+- **Integer division** checks for zero before `SDIV` and computes remainders with `MSUB`. Checked multiplication verifies `SMULH` matches the sign extension of the low product. Floating-point arithmetic canonicalizes NaNs while bit casts and negation preserve payloads. `FCVTZS` is guarded by an ordered check against `[-2^63, 2^63)`.
+- **Array access** skips the 8-byte length prefix and indexes by 1, 4, or 8 bytes. `buf` and `vec32` zero-extend via `ldrb w0, [x0, #8]` and `ldr w0, [x0, #8]`. Indexed stores bounds-check and save the element address before evaluating the right-hand side.
 
-对能证明各次迭代互不干扰的[数组循环](vectorization.md)，ELF、PE 和 Mach-O 直出路径使用 [NEON](../compiler/neon.gd)。每批处理 2 个 64 位数或 4 个 32 位数。[数组读写](../compiler/neon_data.gd)精确访问这一批的宽度，短尾交给原循环。[双字整数乘法](../compiler/neon_arith.gd)利用 32 位交叉乘积构造结果的低 64 位。浮点运算按源码逐次舍入。按 [AAPCS64](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst) 和 [Windows ARM64 约定](https://learn.microsoft.com/en-us/cpp/build/arm64-windows-abi-conventions?view=msvc-170)，生成的循环仅使用调用者保存的向量寄存器，避开 `v8..v15`，并预留 `v28..v31` 作临时值和 NaN 常量。需要超过 20 个向量值寄存器时退回标量循环。
+For [array loops](vectorization.md) with independent iterations, direct ELF, PE, and Mach-O emission use [NEON](../compiler/neon.gd), processing 2×64-bit or 4×32-bit lanes per iteration. [Array loads and stores](../compiler/neon_data.gd) access exactly the batch width, leaving short tails to the scalar loop. [64-bit integer multiplication](../compiler/neon_arith.gd) computes the low 64 bits from 32-bit cross products, and floating-point ops round step by step per source semantics. Following [AAPCS64](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst) and [Windows ARM64 ABI conventions](https://learn.microsoft.com/en-us/cpp/build/arm64-windows-abi-conventions?view=msvc-170), vectorized loops use only caller-saved vector registers—avoiding `v8..v15` and reserving `v28..v31` for scratch values and NaN constants—falling back to scalar if more than 20 vector value registers are needed.
 
-[连续求和和字节计数](../compiler/neon_reduce.gd)与 Linux x86-64 后端共用[循环识别规则](../compiler/reductions.gd)。NEON 内核每轮读 32 字节，先把字节和 32 位无符号值扩宽，再用 64 位累加器求和。匹配计数把相等掩码解释为 0 或 −1，归并后取负得到命中次数。只有整个范围都有效才进入向量循环。原循环处理尾部，保留调用方可见的最终游标。可用 `gordon build bench/scan/main.gd --target aarch64-linux --stats -o build/scan-arm` 检查 `vector_loops`。
+[Contiguous sums and byte counts](../compiler/neon_reduce.gd) share [loop recognition](../compiler/reductions.gd) with Linux x86-64. The NEON kernel reads 32 bytes per iteration, widens bytes and unsigned 32-bit values before accumulating in 64-bit lanes, and negates reduced `0`/`−1` equality masks for match counts. Vector execution runs only after full-range validation, with the original loop handling the tail and preserving the final cursor. Inspect `vector_loops` with `gordon build bench/scan/main.gd --target aarch64-linux --stats -o build/scan-arm`.
 
-[NEON 查找](../compiler/neon_search.gd)每轮比较 16 字节。它可以筛选一个字节、联合筛选两个偏移位置的字节，或比较两组相同宽度的连续元素。运行时先检查两个区间是否都能读取，再定位首个候选。短尾部和可能触发副作用的后续条件仍由原循环处理。详见[查找规则与回退条件](vectorization.md#读懂编译统计)。
+[NEON search](../compiler/neon_search.gd) compares 16 bytes per iteration, screening a single byte, two offset bytes jointly, or two equal-width contiguous slices. Runtime checks validate both readable ranges before locating the first candidate; short tails and side-effecting trailing conditions stay on the original loop. See [Reading Compiler Statistics](vectorization.md#reading-compiler-statistics) for eligibility and fallback rules.
 
-[映像生成器](../compiler/machine.gd)把尚未解析的引用串在输出缓冲区里，确定函数、标签、字符串和全局槽位地址后逐一回填。编译器已嵌入[预构建运行时](../runtime/linux.json)，其 [Linux 平台层](../runtime/direct.c)用 `x8` 指定系统调用号并执行 `svc #0`。[重新生成或核对这份运行时映像](../runtime/freeze.py)需要 Zig，直出程序时直接复用映像。
+The [image emitter](../compiler/machine.gd) chains unresolved references in the output buffer and patches them once function, label, string, and global addresses are finalized. The compiler embeds a [prebuilt runtime](../runtime/linux.json) whose [Linux platform layer](../runtime/direct.c) passes syscall numbers in `x8` and invokes `svc #0`. [Rebuilding or checking the snapshot](../runtime/freeze.py) requires Zig; direct compilation reuses it without external tools.
 
-[ELF 头](../compiler/elf.gd)描述两个按 64 KiB 对齐的加载段。运行时、标量代码和字符串在可读可执行段，128 字节运行时状态区和全局槽位在内核清零的可读写段。直出映像的虚拟地址范围必须小于 1 GiB，计算时包括对齐和零填充区。
+The [ELF header](../compiler/elf.gd) defines two 64 KiB-aligned loadable segments: a readable/executable segment for runtime code, program code, and strings, and a kernel-zeroed readable/writable segment holding the 128-byte runtime state block followed by global slots. The image's total virtual address span (including alignment padding and zero-filled data) must remain under 1 GiB.
 
-## 调用和栈帧
+## Calling Convention and Stack Frames
 
-Gordon 按 [AAPCS64](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst) 的整数或指针规则传递每个 64 位字。引用传地址，`f64` 传原始位型，不能据此直接调用接收 C `double` 的函数。`x0` 至 `x7` 传前八个字，第九个从调用时的 `[sp]` 开始。结果在 `x0`，`void` 正常返回零。`d0`、`d1` 用于浮点运算。
+Gordon passes every 64-bit word using the integer/pointer rules of [AAPCS64](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst): references pass addresses and `f64` passes raw bit patterns (which does not match C functions taking `double`). `x0`–`x7` hold the first eight words, and the ninth starts at `[sp]` on call. Results return in `x0` (`0` for `void`), and `d0`/`d1` execute floating-point ops.
 
-实参从左到右求值，必要时先暂存再装入参数寄存器。可执行的 `decreases` 在末尾追加上次的度量，初次传入 64 位全一的值。有八个显式参数时，度量就是第一个栈参数。[局部变量按循环深度加权](backends.md#共享寄存器和栈槽)，优先使用被调用方保存的 `x19` 至 `x28`。栈指针始终按 16 字节对齐。
+Arguments evaluate left to right, staging to the stack when needed before loading argument registers. Executable `decreases` appends the previous metric as a trailing hidden argument (`UINT64_MAX` on initial entry); with eight explicit arguments, the metric becomes the first stack argument. [Local variables are weighted by loop depth](backends.md#shared-registers-and-stack-slots) and allocated preferentially to callee-saved `x19`–`x28`. `sp` remains 16-byte aligned at all times.
 
-| 位置 | Linux | Windows 和 macOS |
+| Slot | Linux | Windows and macOS |
 | --- | --- | --- |
-| `x29` 指向的帧记录 | 固定帧低端，依次为旧 `x29`、`x30` | 紧贴入口 `sp` 下方，同样保存旧 `x29`、`x30` |
-| 第九个字 | `[x29 + 固定帧大小]` | `[x29, #16]` |
-| 其他固定槽位 | 从帧记录向高地址排列保存的寄存器、结果、参数和局部槽 | 从帧底向高地址排列结果、参数和局部槽，成对保存的寄存器在帧记录下方 |
+| Frame record at `x29` | Bottom of fixed frame, storing old `x29`, `x30` | Directly below entry `sp`, storing old `x29`, `x30` |
+| 9th word | `[x29 + fixed_frame_size]` | `[x29, #16]` |
+| Other fixed slots | Saved registers, return slot, parameter slots, and local slots ascending from the frame record | Return slot, parameter slots, and local slots ascending from frame bottom; saved register pairs sit below the frame record |
 
-Linux 直出时，小于 512 字节的帧用带写回的 `STP/LDP` 保存和恢复帧记录。帧大小达到 512 字节时，恢复所需的正偏移已无法编码，须单独调整 `sp`。
+In direct Linux codegen, frames smaller than 512 bytes save and restore the frame record using pre/post-indexed `STP`/`LDP`; at 512 bytes or larger, the restore offset no longer fits in the immediate field, so `sp` is adjusted separately.
 
-临时参数区和每个活动 `arena` 的 16 字节标记在固定帧下方。跨层退出恢复所离开的最外层标记。`continue` 执行回边检查，`break` 跳过检查。`modifies` 在入口检查别名，`old` 快照保留到后置条件检查完毕。没有待处理的 `ensures`、`modifies` 和内层区域时，直接尾递归可以复用帧。只有引用实参的来源允许时，才在回跳前回收函数区域。
+Call staging areas and each active `arena`'s 16-byte mark sit below the fixed frame. Multi-level exits restore the outermost exited mark. `continue` runs the backedge check while `break` skips it. `modifies` checks aliasing at entry, and `old` snapshots live until postconditions complete. Direct self-tail-recursion reuses the frame when no `ensures`, `modifies`, or inner arenas remain, reclaiming the function arena before jumping back only when every reference argument originates safely.
 
-## Windows 与 Darwin 汇编
+## Windows and Darwin Assembly
 
-两条路径都不使用平台保留的 `x18`，先建立帧链，再分配固定槽位。固定槽位和调用暂存区每下移 4 KiB 都写一次新栈顶，余下不足一页也写一次，避免嵌套求值时跳过保护页。参见 [Windows ARM64 栈约定](https://learn.microsoft.com/en-us/cpp/build/arm64-windows-abi-conventions?view=msvc-170#stack) 和 [Apple ARM64 ABI](https://developer.apple.com/documentation/xcode/writing-arm64-code-for-apple-platforms)。
+Both targets avoid the platform-reserved `x18`, link the frame chain before allocating fixed slots, and probe every 4 KiB page downward (plus any final partial page) when allocating fixed slots or call staging areas so nested evaluations cannot skip guard pages. See the [Windows ARM64 stack conventions](https://learn.microsoft.com/en-us/cpp/build/arm64-windows-abi-conventions?view=msvc-170#stack) and [Apple ARM64 ABI](https://developer.apple.com/documentation/xcode/writing-arm64-code-for-apple-platforms).
 
-- **Windows** 对外定义 `gd_entry`，全局变量放在 `.bss`，字符串放在 `.rdata`。`ADRP` 与 `ADD` 使用 [COFF 页重定位](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format)。`.seh_*` 描述序言和尾声，生成 `.pdata` 和完整的 `.xdata`。即使没有局部寄存器对，也用带展开注解的 `NOP` 保留从帧指针恢复动态栈的[展开信息](https://learn.microsoft.com/en-us/cpp/build/arm64-exception-handling?view=msvc-170)。
-- **macOS** 对外定义 `_gd_entry`，使用 `__DATA,__bss` 和 `__TEXT,__const`。地址使用 [`@PAGE` 和 `@PAGEOFF`](https://github.com/apple-oss-distributions/cctools/blob/main/include/mach-o/arm64/reloc.h)，汇编路径用 `.cfi_*` 描述 DWARF 帧展开规则。直出路径保留帧指针链。
+- **Windows** exports `gd_entry`, places globals in `.bss` and strings in `.rdata`, uses [COFF page relocations](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format) for `ADRP`/`ADD`, and emits `.seh_*` directives producing `.pdata` and full `.xdata`. Even with no saved register pairs, an unwind-annotated `NOP` preserves frame-pointer restoration for dynamic stack allocations per [ARM64 exception handling](https://learn.microsoft.com/en-us/cpp/build/arm64-exception-handling?view=msvc-170).
+- **macOS** exports `_gd_entry`, places globals in `__DATA,__bss` and strings in `__TEXT,__const`, uses [`@PAGE` and `@PAGEOFF`](https://github.com/apple-oss-distributions/cctools/blob/main/include/mach-o/arm64/reloc.h), and emits `.cfi_*` directives for DWARF unwinding in assembly (direct Mach-O retains the frame-pointer chain).
 
-## 验证范围
+## Verification Coverage
 
-在 x86-64 Linux 上用 `qemu-aarch64` 执行了直出 ELF、musl 和 glibc 程序，三种目标各通过 7 组 [ABI 用例](../tools/check_abi.py)。直出的 AArch64 编译器重编自身，结果逐字节相同。[直出测试](../tests/test_direct.py)覆盖超过 1 MiB 的循环和超过 32 KiB 的活跃局部槽，[Linux 汇编测试](../tests/test_arm64.py)还覆盖隐式第九个参数和尾递归。独立编码测试中，1126 组编码与 Zig 0.17.1 的汇编结果一致，间隔 1 GiB 的稀疏映射验证了双向远跳转和调用。这个间距只用于测试编码器。
+Direct ELF, musl, and glibc outputs have all run under `qemu-aarch64` on Linux x86-64, each passing all 7 [ABI test cases](../tools/check_abi.py). The direct AArch64 compiler also self-hosts byte-identically. [Direct tests](../tests/test_direct.py) cover loops exceeding 1 MiB and live local frames exceeding 32 KiB, and [Linux assembly tests](../tests/test_arm64.py) additionally test implicit ninth arguments and tail recursion. Standalone encoder tests match Zig 0.17.1 assembly across 1,126 instruction encodings and validate bidirectional far jumps and calls across a 1 GiB sparse test mapping (used solely for testing the encoder).
 
-[平台测试](../tests/test_arm_platforms.py)检查 Windows 和 macOS 的重定位、栈探测和展开记录。Windows ARM64 的 PE 程序另经 QEMU 和 ARM64 Wine 执行，通过同样的 7 组用例。macOS 只做了交叉链接和静态检查，Linux 上复用指令流的测试不执行 Mach-O。未在上述平台的 ARM64 实机上验证，系统展开器和保护页异常行为仍待实机核验。
+[Platform tests](../tests/test_arm_platforms.py) validate Windows and macOS relocations, stack probes, and unwind metadata. Direct Windows ARM64 PE binaries also run through QEMU + ARM64 Wine, passing the same 7 ABI cases. macOS undergoes cross-linking and static inspection only; Linux tests reusing the instruction stream do not execute Mach-O binaries. Native ARM64 hardware verification—including OS unwinders and guard-page faults—remains untested.
 
-在 x86-64 Linux 上复跑直出测试。`--require-run` 会在缺少目标执行器时报错，避免误把格式检查当成运行通过。
+Rerun the direct checks on Linux x86-64 (`--require-run` fails if no runner is present, preventing format-only checks from passing silently):
 
 ```sh
 python3 -B -m unittest discover -s tests -p test_direct.py -v

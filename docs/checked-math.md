@@ -1,34 +1,34 @@
-# 证明订单金额不会溢出
+# Proving Order Totals Never Overflow
 
-[结算示例](../examples/proofs/checked_math.gd)以分为单位，用整数记录金额。每件 325 分，买 3 件，加 125 分运费，共 1100 分。余额 1000 分时，允许透支 100 分就能付款，禁止透支则不能。计算时要先排除溢出，否则扣款后余额可能从负数回绕成正数。
+The [checkout example](../examples/proofs/checked_math.gd) stores monetary amounts in integer cents: 3 items at 325 cents plus 125 cents shipping total 1100 cents. With a balance of 1000 cents, payment succeeds when a 100-cent overdraft is allowed and fails when overdrafts are forbidden. Overflow must be ruled out before arithmetic runs, or a debit could wrap a negative balance into a positive one.
 
-## 选择溢出行为
+## Choosing Overflow Behavior
 
-两个操作数必须同为 `i64` 或同为 `u64`。数学结果超出 `[-2⁶³, 2⁶³ − 1]` 就是有符号溢出，超出 `[0, 2⁶⁴ − 1]` 就是无符号溢出。
+Both operands must be `i64` or both `u64`. Signed overflow occurs when the mathematical result leaves `[-2⁶³, 2⁶³ − 1]`; unsigned overflow occurs outside `[0, 2⁶⁴ − 1]`.
 
-| 普通运算，返回原类型 | 判断结果能否表示，返回 `bool` | 检查后返回原类型 |
+| Wrapping op (same type) | Fits check (`bool`) | Checked op (same type) |
 | --- | --- | --- |
 | `x + y` | `add_fits(x, y)` | `checked_add(x, y)` |
 | `x - y` | `sub_fits(x, y)` | `checked_sub(x, y)` |
 | `x * y` | `mul_fits(x, y)` | `checked_mul(x, y)` |
 
-以最小值 `lo = -9223372036854775808` 为例，`lo - 1` 按模 2⁶⁴ 回绕成 `9223372036854775807`。`sub_fits(lo, 1)` 返回 `false`，可以据此拒绝扣款。执行 `checked_sub(lo, 1)` 会报告 `runtime error: signed integer overflow` 并以 101 退出。结果可表示时，普通运算和带检查的运算都返回精确值。
+For the minimum signed integer `lo = -9223372036854775808`, `lo - 1` wraps modulo 2⁶⁴ to `9223372036854775807`. `sub_fits(lo, 1)` returns `false`, letting code reject the debit. Evaluating `checked_sub(lo, 1)` prints `runtime error: signed integer overflow` and exits with status 101. Whenever the result fits, wrapping and checked operations both return the exact value.
 
-对无符号偏移量，`0u64 - 1u64` 会回绕成 `18446744073709551615u64`。`sub_fits(0u64, 1u64)` 返回 `false`，`checked_sub(0u64, 1u64)` 则报告 `runtime error: unsigned integer overflow` 并以 101 退出。把两个参数都换成 `i64` 后，相减得到的 `-1` 在范围内。
+For unsigned offsets, `0u64 - 1u64` wraps to `18446744073709551615u64`. `sub_fits(0u64, 1u64)` returns `false`, while `checked_sub(0u64, 1u64)` prints `runtime error: unsigned integer overflow` and exits with status 101. With both operands typed as `i64`, subtracting yields `-1`, which fits in range.
 
-## 证明每一步
+## Proving Each Step
 
-- `subtotal` 用 `if` 检查单价、数量非负且 `mul_fits` 成立。只有成功分支才执行 `checked_mul`。失败返回 `-1`，与合法的零元订单有别。
-- `with_shipping` 用 `requires add_fits(goods, shipping);` 约束调用者。验证器在函数内据此证明 `checked_add` 安全，再证明总额等于商品小计加运费且不低于小计。调用处还要证明两个金额非负，因而不能直接传入失败值 `-1`。
-- `can_debit` 用短路求值保护减法。只有 `amount >= 0 && sub_fits(balance, amount)` 成立，才会计算 `checked_sub(balance, amount) >= minimum`。`can_debit` 和 `subtotal` 都是纯函数，不能声明前置条件，需要对所有参数安全。
+- `subtotal` checks in an `if` that unit price and quantity are non-negative and `mul_fits` holds, calling `checked_mul` only on the success branch. Failure returns `-1`, distinct from a valid zero-cent order.
+- `with_shipping` constrains callers with `requires add_fits(goods, shipping);`. Inside the function, this proves `checked_add` safe and proves the total equals `goods + shipping` and is at least `goods`. Call sites must also prove both amounts are non-negative, preventing a caller from passing the `-1` failure sentinel directly.
+- `can_debit` guards subtraction with short-circuit evaluation: `checked_sub(balance, amount) >= minimum` runs only when `amount >= 0 && sub_fits(balance, amount)` holds. Both `can_debit` and `subtotal` are pure functions, cannot declare preconditions, and must be safe for all inputs.
 
-每次 `checked_*` 调用都有独立的证明义务。`add_fits(x * y, fee)` 只检查加法，乘积可能已经回绕。要先证明乘法安全，再用得到的小计检查加法。
+Every `checked_*` call carries its own proof obligation. `add_fits(x * y, fee)` checks only the addition—the product `x * y` may already have wrapped. Prove multiplication safety first, then guard the addition against the resulting subtotal.
 
-在[包头示例](../examples/proofs/packet.gd)中，`frame_end` 用 `u64` 计算下一帧的起点。有效包头的载荷长度最多为 2³² − 1 字节，因此再加 8 字节的包头总能表示。起点本身可以很大，调用方还需满足 `requires add_fits(start, 8u64 + h.bytes);`。`bin/gordon verify examples/proofs/packet.gd --total` 会证明两次加法都安全，而且下一帧一定从更大的偏移量开始。
+In the [packet header example](../examples/proofs/packet.gd), `frame_end` computes the next frame's start offset in `u64`. A valid header payload is at most 2³² − 1 bytes, so adding the 8-byte header always fits. Because `start` itself may be large, callers must also satisfy `requires add_fits(start, 8u64 + h.bytes);`. Running `bin/gordon verify examples/proofs/packet.gd --total` proves both additions safe and proves the next frame begins at a strictly larger offset.
 
-## 验证、复核和运行
+## Verifying, Replaying, and Running
 
-按[验证指南](verification.md)准备编译器和 Z3，在仓库根目录执行以下命令。
+Prepare the compiler and Z3 per the [verification guide](verification.md), then run these commands from the repository root.
 
 ```sh
 work=$(mktemp -d)
@@ -38,15 +38,15 @@ bin/gordon replay "$work/trace" --source "$src"
 bin/gordon run "$src"
 ```
 
-4 个函数都应报告 `termination proved`。[复核](replay.md)会比对源码生成的类型化 IR。程序成功时无输出。
+All 4 functions should report `termination proved`. [Replay](replay.md) compares the typed IR generated from source. The program exits silently on success.
 
-Linux x86-64 原生后端用溢出标志检查有符号运算，用进位或借位检查无符号加减。无符号乘法通过检查完整乘积的高 64 位是否为零来判断结果能否表示。要省去 `with_shipping` 运行时的前后置条件检查，可以执行 `bin/gordon verify "$src" --erase-contracts -o "$work/order"`。生成的程序仍保留断言和 `checked_*` 的溢出检查。
+The native Linux x86-64 backend checks signed arithmetic using the overflow flag and unsigned addition/subtraction using carry or borrow. Unsigned multiplication checks whether the high 64 bits of the full product are zero. To remove `with_shipping`'s runtime pre- and postcondition checks, run `bin/gordon verify "$src" --erase-contracts -o "$work/order"`. The resulting binary still keeps assertions and `checked_*` overflow checks.
 
-在临时副本中删掉加法前提，可以看到 `cannot prove checked_add overflow check` 和反例。
+Removing the addition precondition on a temporary copy produces `cannot prove checked_add overflow check` with a counterexample.
 
 ```sh
 sed '/requires add_fits/d' "$src" > "$work/unguarded.gd"
 bin/gordon verify "$work/unguarded.gd" --total
 ```
 
-两个非负数相加也会溢出，例如最大小计再加 1 分。求解器可能给出其他超出上限的组合。即使 `main` 中的订单很小，验证器仍要覆盖满足剩余前提的所有订单。
+Adding two non-negative amounts can still overflow—for instance, the maximum subtotal plus 1 cent—and the solver may pick any overflowing pair. Even though `main` runs a small order, the verifier covers every order satisfying the remaining preconditions.

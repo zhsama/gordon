@@ -1,60 +1,60 @@
-# 单线程文本编辑距离
+# Single-Threaded Text Edit Distance
 
-[测量脚本](../bench/levenshtein/measure.py)按 rattle-bench 的[公开规格](https://github.com/CS21B043/rattle-bench/blob/a90532a1db1208db5f20adeeca50513e45b43c82/levenshtein/SPEC.md)比较 [Gordon](../bench/levenshtein/main.gd)、Blood、Rattle 和 Rust。输入是由四种符号生成的文本。插入、删除和替换一个符号的代价都是 1。每轮计算所有文本对的精确 Levenshtein 距离。
+[bench/levenshtein/measure.py](../bench/levenshtein/measure.py) compares [Gordon](../bench/levenshtein/main.gd), Blood, Rattle, and Rust against rattle-bench's [public specification](https://github.com/CS21B043/rattle-bench/blob/a90532a1db1208db5f20adeeca50513e45b43c82/levenshtein/SPEC.md). Inputs are strings over a four-symbol alphabet; insertions, deletions, and substitutions each cost 1. Every iteration computes the exact Levenshtein distance for all pairs of strings.
 
-默认选择上游[常规规模](https://github.com/CS21B043/rattle-bench/blob/a90532a1db1208db5f20adeeca50513e45b43c82/levenshtein/run.sh)中的 50 条文本。每轮共 1,225 对，`work=101465075`，`checksum=234871`。这一规模下完整表可以日常运行，位并行版本的单轮耗时也足以用毫秒表示。各档位耗时和速度倍数见[实测报告](results.md#单线程文本编辑距离)，每个进程的完整输出见[原始结果](../bench/results/edit-distance.json)。
+By default, the harness selects the upstream [standard size](https://github.com/CS21B043/rattle-bench/blob/a90532a1db1208db5f20adeeca50513e45b43c82/levenshtein/run.sh) of 50 strings: 1,225 pairs per iteration, `work=101465075`, and `checksum=234871`. At this size, full-table dynamic programming runs comfortably while bit-parallel timings remain well into the millisecond range. Per-variant timings and ratios are reported in [Measured Results](results.md#single-threaded-edit-distance), and complete per-process outputs are archived in [bench/results/edit-distance.json](../bench/results/edit-distance.json).
 
-## 复现
+## Reproduction
 
-在 Linux x86-64 上准备 Python 3.11 或更新版本、GNU `strip` 和 `readelf`、可执行程序的临时目录，以及本仓库的 `bin/gordon` 和 `bin/gordonc`。从仓库根目录运行。
+On Linux x86-64, prepare Python 3.11 or newer, GNU `strip` and `readelf`, an executable temporary directory, and this repository's `bin/gordon` and `bin/gordonc`. Run from the repository root:
 
 ```sh
-# 仅运行 Gordon，预期 work=15607101 checksum=35361
+# Gordon-only smoke check; expected work=15607101 checksum=35361
 python3 bench/levenshtein/measure.py --n 20 --reps 2 --procs 1 --output build/edit-distance/smoke.json
 
-# 本机已有固定版本的对照工具和公开源码
+# Full comparison with pinned local comparators and public suite sources
 export RUSTUP_HOME=/tmp/gordan-tools/rustup CARGO_HOME=/tmp/gordan-tools/cargo
 python3 bench/levenshtein/measure.py --comparators /tmp/gordan-comparators \
   --tools gordon gordon-scalar blood rattle rust --variants naive tworow optimized \
   --n 50 --reps 7 --procs 3 --output build/edit-distance.json
 
-# 无需外部编译器即可测试算法、计时与解析，并复核已收录的结果
+# Unit-test algorithm, timing, and parsing without external compilers, then verify archived results
 python3 -m unittest discover -s tests -p 'test_edit_distance.py' -v
 python3 tools/bench_report.py --check --require-local
 ```
 
-不指定参数时只测 Gordon 的 `tworow 50 7`，运行 3 个进程，写入 `build/edit-distance.json`。传入 `--comparators DIR` 或 `--suite ROOT` 时默认比较四种语言。可用 `--tools` 指定子集，`gordon-scalar` 在同一份源码上启用 `--scalar`。
+With no flags, only Gordon runs `tworow 50 7` across 3 processes, writing `build/edit-distance.json`. Passing `--comparators DIR` or `--suite ROOT` defaults to all four languages. `--tools` selects a subset; `gordon-scalar` compiles the same Gordon source with `--scalar`.
 
-对照环境沿用[矩阵基准](matmul.md#复现)的构建参数。使用 `--comparators DIR` 时，Blood 加载可信的 `DIR/env.sh`，Rattle 使用 `DIR/rattle/rattle` 和 `DIR/rattle-std/*.rti`，Rust 沿用调用者环境。公开项目根目录默认为 `DIR/rattle-bench-src`。也可以按[对照工具链文档](comparators.md)配置 `PATH` 和 `RATTLE_LIB`，单独传入 `--suite ROOT`，其中 `ROOT/levenshtein` 应为[固定提交](https://github.com/CS21B043/rattle-bench/tree/a90532a1db1208db5f20adeeca50513e45b43c82/levenshtein)下的目录。
+Comparator setup follows the build configuration in the [matrix multiplication benchmark](matmul.md#reproduction). With `--comparators DIR`, Blood sources trusted `DIR/env.sh`, Rattle uses `DIR/rattle/rattle` and `DIR/rattle-std/*.rti`, and Rust inherits the caller's environment; public sources default to `DIR/rattle-bench-src`. Alternatively, configure `PATH` and `RATTLE_LIB` per [Comparator Setup](comparators.md) and pass `--suite ROOT`, where `ROOT/levenshtein` matches the [pinned commit](https://github.com/CS21B043/rattle-bench/tree/a90532a1db1208db5f20adeeca50513e45b43c82/levenshtein).
 
-脚本复制所选公开源码、包描述和规格到临时目录，逐一核对 SHA-256。Blood 用全新缓存离线构建，Rattle 以 `--unproved` 编译 Rust 方言，跳过证明，Rust 以 `-O -C target-cpu=x86-64-v3 -C overflow-checks=yes -C codegen-units=1` 构建 `rust/lev.rs`。各配置串行构建一次。程序的运行环境固定为 `THREADS=1`、`BLOOD_THREADS=1`、`BLOOD_JOBS=1`、`LC_ALL=C`，清除 `GORDONC` 和 `LANG_LABEL`。本报告仅包含单线程档位。
+The harness copies the selected public sources, package manifest, and specification into a temporary directory and checks every SHA-256 digest. Blood builds offline with a fresh cache, Rattle compiles the Rust dialect with `--unproved` (no proof guarantees), and Rust builds `rust/lev.rs` with `-O -C target-cpu=x86-64-v3 -C overflow-checks=yes -C codegen-units=1`. Each configuration builds once serially. Processes run with `THREADS=1`, `BLOOD_THREADS=1`, `BLOOD_JOBS=1`, `LC_ALL=C`, and `GORDONC` and `LANG_LABEL` cleared. Only single-threaded variants are included.
 
-## 输入与算法
+## Inputs and Algorithms
 
-生成器从 `s = 42` 开始。每次 `draw(k)` 先更新 `s = (1103515245 × s + 12345) mod 2³¹`，再返回 `(s >> 16) mod k`。每段文本先抽取长度 `100 + draw(401)`，再连续抽取相应数量的 `"ACGT"[draw(4)]`。所有文本共用一个连续的状态序列。Gordon 和三个对照程序都用 0 到 3 表示这四个符号。
+The generator starts at `s = 42`. Each call to `draw(k)` updates `s = (1103515245 * s + 12345) mod 2^31` and returns `(s >> 16) mod k`. Each string first draws length `100 + draw(401)`, then draws that many characters from `"ACGT"[draw(4)]`. All strings share one continuous PRNG stream. Gordon and all three comparators encode the four symbols as `0..3`.
 
-对每个 `i < j`，第 i 段作为第一参数，长度 m，第 j 段作为第二参数，长度 n。工作量 `work` 累加 m × n，不计边界行和边界列。校验值 `checksum` 累加每一对的距离。N 至少为 2。Gordon 和脚本将 N 限制在 8,589,935 以内，保证即使每段长 500，总工作量也能用有符号 64 位整数表示。运行时间会随文本对数增长，实际可用规模受内存和命令时限约束。
+For every pair `i < j`, string `i` (length `m`) is the first argument and string `j` (length `n`) is the second. `work` sums `m * n` (excluding boundary rows and columns), and `checksum` sums all pairwise distances. `N` must be at least 2. Gordon and the harness cap `N` at 8,589,935 so total work fits in a signed 64-bit integer even if every string has length 500. Runtime scales quadratically with `N`, bounded in practice by memory and command timeouts.
 
-| 档位 | Gordon 每轮计入的工作 |
+| Variant | Work Included per Iteration in Gordon |
 | --- | --- |
-| `naive` | 每对新分配一张 (m + 1) × (n + 1) 的表，初始化边界，逐行填写，取右下角的值后释放 |
-| `tworow` | 每对新分配两行，每行 n + 1 项。使用同一递推，逐行交换当前行和上一行的位置，处理完该对后释放 |
-| `optimized` | 每轮为全部文本构建符号掩码（每段长度不超过 `BLOCKS * 64` 字节），以 Myers 位并行算法的 Hyyrö 分块形式计算距离。每个机器字处理至多 64 行，按至多 3 块（192 行）为一条带推进列循环，两个复用缓冲区在条带间传递水平距离差，末列用 `count_ones` 汇总垂直差分得到精确距离 |
+| `naive` | Allocates a fresh `(m + 1) * (n + 1)` table per pair, initializes borders, fills row by row, reads the bottom-right entry, and frees it |
+| `tworow` | Allocates two fresh rows of length `n + 1` per pair, applies the same recurrence while swapping current and previous rows each step, and frees them after each pair |
+| `optimized` | Builds per-symbol bitmasks for all strings each iteration (length at most `BLOCKS * 64` bytes) and computes distances with Hyyrö's striped formulation of Myers' bit-parallel algorithm: up to 64 rows per machine word, up to 3 blocks (192 rows) per stripe across columns, two reused buffers carrying horizontal deltas between stripes, and `count_ones` on the final column to sum vertical deltas for the exact distance |
 
-前两档对空前缀的距离取另一前缀的长度，每个内部单元取上方加 1、左方加 1、左上方加替换代价三者的最小值。符号相同时替换代价为 0。任一前缀对的距离至多为两者中较长的长度，因此 Gordon 用 `vec32` 存储表项足够。三个对照程序在 x86-64 上用 64 位表项；且在 `tworow` 档中，Blood 与 Rattle 上游源码每行逐元素将当前行复制到上一行，Gordon 与 Rust 交换行引用。Gordon 的整数运算回绕，三种对照构建在普通递推中检查溢出（Blood 与 Rattle 未选用 `-wrapping` 变体，Rust 启用 `-C overflow-checks=yes`）。存储宽度、行复制、内存分配和检查成本都会影响结果。
+In `naive` and `tworow`, distance against an empty prefix equals the other prefix's length, and each interior cell takes the minimum of top + 1, left + 1, and diagonal + substitution cost (0 when symbols match). Because any prefix pair's distance is bounded by the longer prefix length, `vec32` suffices in Gordon. The three comparators use 64-bit table entries on x86-64; moreover, in `tworow`, upstream Blood and Rattle copy the current row into the previous row element-by-element each iteration, whereas Gordon and Rust swap row references. Gordon's integer arithmetic wraps, while the three comparator builds check overflow in standard recurrences (Blood and Rattle do not use `-wrapping` variants, and Rust enables `-C overflow-checks=yes`). Element width, row copying, allocation, and overflow checks all affect measured times.
 
-## 计时与校验
+## Timing and Verification
 
-每个进程先生成文本并统计 `work`。接着重复执行所选档位的全部文本对，直至单调时钟累计至少 1 秒。之后逐轮计时 `--reps` 次。分配和回收临时空间、初始化、构建掩码、计算距离及累加校验值都在计时区间内。进程启动、输入生成、统计工作量、预热、样本排序和输出均在计时区间外。
+Each process generates the strings and computes `work`, then repeatedly runs all pairs for the selected variant until the monotonic clock accumulates at least 1 second of warmup, followed by `--reps` timed iterations. Temporary allocation and reclamation, initialization, mask construction, distance computation, and checksum accumulation are all inside the timed region. Process startup, input generation, `work` accounting, warmup, sample sorting, and printing are outside the timed region.
 
-脚本在计时外用 Python 独立生成文本、统计工作量并计算距离和。Python 使用任意精度整数一次处理完整的一列，最后按位计数求出距离。[测试](../tests/test_edit_distance.py)再用逐格动态规划复核，覆盖空串、块与条带边界、512 字节上限及 513 字节超界拒绝、首尾长度、重复符号和全对逐对结果（含 `--avx2`、`--sse2` 与 `--scalar` 模式），并用可控时钟检查预热与每轮分配。总和相等本身不能保证每一对都正确。
+Outside the timed region, Python independently generates the strings, computes `work`, and calculates the distance sum using arbitrary-precision integers processing one full column per step with bit-counting for the final distance. [Unit tests](../tests/test_edit_distance.py) also verify against cell-by-cell dynamic programming, covering empty strings, block and stripe boundaries, the 512-byte limit and 513-byte overflow rejection, boundary lengths, repeated symbols, and every individual pair (across `--avx2`, `--sse2`, and `--scalar`), using a controllable clock to verify warmup and per-iteration allocation. Matching sums alone cannot guarantee every individual pair is exact.
 
-程序须成功退出、标准错误为空，且只输出一行以 LF 结束的 `RESULT`。脚本核对语言标签、档位、N、重复次数、线程数、工作量、校验值和两项耗时。时间必须是有限正数，最短时间不能超过中位数，单次采样时两者须相等。对照程序按毫秒保留三位小数，若时间舍入成零，需增大 N。每条命令限时 120 秒，总耗时不足一秒的进程会被拒绝。脚本在写入前复查工具链及实测二进制文件摘要。
+Each binary must exit 0 with empty stderr and print exactly one LF-terminated `RESULT` line. The harness validates language label, variant, `N`, rep count, thread count, `work`, `checksum`, and both timings. Timings must be finite positive numbers with `min <= median` (equal when `--reps 1`). Comparator outputs round milliseconds to three decimal places; increase `N` if timings round to zero. Each command times out at 120 seconds, and processes whose total runtime is under 1 second are rejected. Before writing JSON, the harness re-verifies toolchain and measured binary digests.
 
-每个档位运行 `--procs` 轮独立进程，每轮将工具顺序循环左移一位。`workloads.<档位>.samples.<工具>.processes` 保留逐进程标准输出、最短时间和中位数。公开协议只输出这两项时间统计量，无法还原单次计时样本。
+Each variant runs `--procs` independent process rounds, rotating tool order left by one each round. `workloads.<variant>.samples.<tool>.processes` keeps each process's full stdout, minimum time, and median time. Because the public protocol reports only these two summary statistics, individual iteration samples cannot be reconstructed.
 
-- `median_min_ms` 取各进程最短时间的中位数，`median_ms` 取各进程中位数的中位数。
-- 控制台的 `Gcells/s` 为 `work / median_ms / 1,000,000`，表示每秒处理的十亿个逻辑单元数。
-- `ratio_to_gordon` 为该工具的 `median_ms` 除以同档 Gordon 的 `median_ms`，大于 1 表示 Gordon 更快。未选 `gordon` 时省略该值。
+- `median_min_ms` is the median of per-process minimum times; `median_ms` is the median of per-process median times.
+- Console `Gcells/s` equals `work / median_ms / 1,000,000` (billions of logical DP cells per second).
+- `ratio_to_gordon` is `<tool>.median_ms / gordon.median_ms` for the same variant; values above 1 indicate Gordon is faster. Omitted when `gordon` is not selected.
 
-JSON 还保留命令、机器信息、构建参数、程序和脚本摘要、公开版本、输入规则及采样顺序。`input.expected_work` 和 `input.expected_checksum` 分别是 Python 算出的工作量与距离和。
+The JSON also records CLI arguments, host metadata, build flags, binary and script digests, upstream commit, input rules, and execution order. `input.expected_work` and `input.expected_checksum` hold Python's independent totals.

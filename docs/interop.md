@@ -1,12 +1,12 @@
-# 在现有工程里调用 Gordon 函数
+# Calling Gordon Functions from Existing Projects
 
-`gordon export` 默认把选定函数导出为 C 接口。需要浏览器、Worker 或 Node.js 调用时，可导出[不依赖 WASI 的 WebAssembly 库](wasm.md#导出纯计算库)。调用方可以是 C、C++、Rust 或任何能使用 C ABI 的语言。下面让三个程序共用一个库，给五个整数排序，再查找第一个 `5`。
+`gordon export` exposes selected Gordon functions through a C interface by default. For browsers, Web Workers, or Node.js, export a [WASI-free WebAssembly library](wasm.md#exporting-pure-computation-libraries) instead. Callers can be written in C, C++, Rust, or any language that speaks the C ABI. Below, three programs share one library to sort five integers and find the first `5`.
 
-如果程序入口在 Gordon 一侧，想复用现成的 C 库，请看[从 Gordon 调用 C](extern.md)。导入时直接借用数组，导出时按下面的接口复制和写回。
+If your entry point is in Gordon and you want to call an existing C library, see [Calling C from Gordon](extern.md). Imports borrow arrays directly, whereas exports copy inputs in and write results back as described below.
 
-## 先用一个函数试试
+## Trying a Single Function
 
-从仓库根目录运行，先把已构建工具链的 `bin/` 加入 `PATH`。每次用一个新目录接收文件。默认只生成独立的 C11 实现和头文件，生成时无须安装 C 编译器。
+Run from the repository root after adding the built toolchain's `bin/` directory to `PATH`. Use a fresh output directory for each export. By default, `export` generates only a standalone C11 implementation and header, requiring no C compiler.
 
 ```sh
 export PATH="$PWD/bin:$PATH"
@@ -14,17 +14,17 @@ gordon export examples/proofs/updates.gd --function swap -o build/swap
 cat build/swap/gordon.h
 ```
 
-[源函数](../examples/proofs/updates.gd)要求两个下标都在范围内。生成的头文件声明以下接口。
+The [source function](../examples/proofs/updates.gd) requires both indices to be in bounds. The generated header declares:
 
 ```c
 const char *gordon_swap(int64_t *x_values, size_t n_values, int64_t x_i, int64_t x_j);
 ```
 
-传入数组首地址、元素个数和两个下标。**返回空指针表示成功**，此时调用方的数组已经更新。下标越界时返回错误字符串，原数组保持不变。字符串归库所有，不得释放。调用方可以记录错误并继续使用这个库。
+Pass the array pointer, element count, and both indices. **A `NULL` return value indicates success**, at which point the caller's array has been updated. An out-of-bounds index returns an error string while leaving the caller's array unchanged. The error string is owned by the library and must not be freed; the caller can log it and continue using the library.
 
-## 让 C、Rust 和 Python 共用一份经源级验证的实现
+## Sharing One Source-Verified Implementation Across C, Rust, and Python
 
-下面的命令适用于 Linux x86-64，需要本机 `cc` 和 [Z3](toolchain.md)。只有运行相应示例时才需要 Rust 或 Python。证明排序所需的时间比普通导出更长。只试接口时可以去掉 `--verify --timeout-ms 30000`。
+The commands below apply to Linux x86-64 and require a host `cc` and [Z3](toolchain.md). Rust and Python are needed only to run their respective demos. Proving sort takes longer than a plain export; omit `--verify --timeout-ms 30000` when testing only the interface.
 
 ```sh
 gordon export std --locked --function vec_sort --function vec_binary_search \
@@ -38,52 +38,52 @@ build/rust-demo
 python3 examples/interop/sort.py "$lib/gordon.so"
 ```
 
-[C](../examples/interop/sort.c)、[Rust](../examples/interop/sort.rs) 和 [Python](../examples/interop/sort.py) 各打印两行。下标从 0 开始，重复出现的 `5` 第一次出现在下标 2。
+The [C](../examples/interop/sort.c), [Rust](../examples/interop/sort.rs), and [Python](../examples/interop/sort.py) clients each print the same two lines. Indexing is zero-based, and the duplicate `5` first appears at index 2:
 
 ```text
 -8 1 5 5 12
 2
 ```
 
-`vec_sort` 的后置条件保证有序且每个值的出现次数保持不变。二分查找有一条 `ghost requires`，要求输入已经有序。示例先排序再查找，调用方需要保证其间没有改动数据。头文件会在有这类要求的函数前标注提醒。具体约束见[标准库源码](../std/src/vec.gd)。
+The postcondition of `vec_sort` guarantees sorted order and preserved element counts. Binary search carries a `ghost requires` demanding sorted input; the example sorts before searching, and callers must ensure the data is not modified in between. The generated header annotates functions that carry such requirements. See the [standard library source](../std/src/vec.gd) for the exact contracts.
 
-## 选取接口
+## Selecting Exported Functions
 
-- 输入可以是一个项目目录或一组 `.gd` 文件，默认读取当前项目。项目可使用 `--locked`。导出库不需要 `main`。包含 `main` 时也只生成所选函数和实际依赖的实现。
-- 每个 `--function` 指定一个普通函数。导出符号以 `gordon_` 开头，名字中的 `::` 变成 `_`。例如 `math::scale` 变为 `gordon_math_scale`。若两个名字映射到同一个符号会报错。导出泛型时请先写一个带具体类型的包装函数。
-- 库的输入文件不能声明可变全局量。可从接口调用的代码不能读写文件、标准流、进程参数、系统时钟或执行 `exit`。库不调用宿主回调。每次调用有独立的分配区域和快照，函数返回或报告错误时回收。不同线程可以同时调用。不能从信号处理函数重入。
-- C 参数按声明顺序展开。返回 `void` 的函数只有输入参数，其他函数最后带一个非空的结果指针。成功时才写入结果。布尔输入以非零表示真，输出为 0 或 1。
+- Input may be a project directory or a list of `.gd` files, defaulting to the current project. Projects support `--locked`. Exported libraries do not require a `main`; if `main` is present, only the selected functions and their reachable dependencies are emitted.
+- Each `--function` selects one non-generic function. Exported C symbols carry the `gordon_` prefix, with `::` replaced by `_` (for example, `math::scale` becomes `gordon_math_scale`). Name collisions after mangling fail with an error. To export a generic function, write a concrete wrapper function first.
+- Library input files cannot declare mutable globals. Code reachable from exported entry points cannot access files, standard streams, process arguments, system clocks, or `exit`, and libraries never invoke host callbacks. Each call gets its own allocation region and snapshots, reclaimed when the call returns or reports an error. Different threads may call exported functions concurrently, but calls are not reentrant from signal handlers.
+- C parameters expand in declaration order. Functions returning `void` take input parameters only; all other functions take a non-null output pointer as the final parameter, written only on success. Boolean inputs treat any non-zero value as true, and outputs write `0` or `1`.
 
-| Gordon | C 输入参数 | C 结果槽 |
+| Gordon | C Input Parameters | C Output Slot |
 | --- | --- | --- |
 | `i64` | `int64_t` | `int64_t *` |
 | `u64` | `uint64_t` | `uint64_t *` |
 | `f64` | `double` | `double *` |
 | `bool` | `uint8_t` | `uint8_t *` |
-| `str` | `const char *, size_t`，长度按字节计算，允许内嵌零 | 不支持 |
-| `buf`、`vec32`、`vec`、`vecf` | 元素指针和 `size_t` 元素个数，元素类型分别为 `uint8_t`、`uint32_t`、`int64_t`、`double` | 用 `modifies` 指定原地更新的数组 |
+| `str` | `const char *, size_t` (byte length; embedded NUL allowed) | Not supported |
+| `buf`, `vec32`, `vec`, `vecf` | Element pointer and `size_t` element count (`uint8_t`, `uint32_t`, `int64_t`, `double`) | In-place updates via `modifies` |
 
-库为每个字符串和数组参数分别创建副本，即使传入的缓冲区相同或部分重叠。只有 `modifies` 列出的数组使用可写指针，其余输入指针均为 `const`。调用成功后，库按函数参数的声明顺序写回每个可写数组的全部内容。若 `a` 在 `b` 之前声明，即使写成 `modifies b, a`，重叠部分也以 `b` 的副本为准。调用失败时，所有缓冲区和结果槽保持不变。
+The library makes an independent copy of every string and array argument, even when identical or overlapping buffers are passed. Only arrays listed in `modifies` take writable pointers; all other input pointers are `const`. On success, the library writes back each writable array in parameter declaration order. If `a` is declared before `b`, `b`'s copy wins on overlapping regions even if written `modifies b, a`. On failure, all caller buffers and output slots remain unmodified.
 
-长度为零时允许传入空指针。调用方须保证缓冲区有效、长度正确，且结果槽不与任何可写缓冲区重叠。跨接口复制的时间和额外空间随输入长度增长，大量数据宜一次批量处理。
+A `NULL` pointer is permitted when the length is zero. Callers must provide valid buffers, accurate lengths, and an output slot that does not overlap any writable buffer. Because copying time and temporary memory grow with input size, batch large workloads into fewer calls.
 
-运行时检查失败会返回非空的错误指针。字面量 `panic` 可返回原消息，动态消息返回 `panic`。错误消息按 C 字符串读取，遇到内嵌零会截断。库不能从无效的宿主指针、栈耗尽或系统强制终止中恢复。
+Runtime check failures return a non-null error string pointer. Literal `panic` messages are preserved; dynamic messages return `"panic"`. Error strings are read as NUL-terminated C strings, so embedded NUL bytes truncate them. The library cannot recover from invalid host pointers, stack exhaustion, or OS-level termination.
 
-## 编译和分发
+## Compiling and Distributing
 
-每次导出 C 接口都包含 `gordon.h` 和 `gordon.c`。用 `--kind object` 额外得到可链接的 `gordon.o`，链接时按需要加 `-lm`。用 `--kind shared` 额外得到 Linux 的 `gordon.so`、macOS 的 `gordon.dylib`，或 Windows 的 `gordon.dll` 和导入库 `gordon.lib`。Linux 和 macOS 调用方要配置好库的加载路径。
+Every C export produces `gordon.h` and `gordon.c`. `--kind object` additionally emits a linkable `gordon.o` (link `-lm` as needed). `--kind shared` additionally emits `gordon.so` on Linux, `gordon.dylib` on macOS, or `gordon.dll` and the import library `gordon.lib` on Windows. Linux and macOS callers must configure the dynamic library search path.
 
 ```sh
 gordon export std --function int_midpoint --kind object --target aarch64-linux -o build/arm-math
 gordon export std --function int_midpoint --kind shared --target x86_64-windows -o build/win-math
 ```
 
-目标文件和共享库使用[目标平台的 C 工具链](targets.md#选择外部工具)。本机默认使用系统 C 编译器。[Android](android.md#调用-c-接口) 使用 NDK Clang，其他交叉编译使用已安装的 Zig。Zig 静态 musl 配置提供目标文件，跨平台生成 Linux 共享库请选择对应的 `-linux-gnu` 目标。WASI Preview 1 不提供这里恢复失败调用所需的 `setjmp` 与 `longjmp`。WASI 命令程序见[WebAssembly 说明](wasm.md)。
+Object files and shared libraries are built with the [target platform's C toolchain](targets.md#selecting-external-tools): the host C compiler by default, NDK Clang for [Android](android.md#calling-c-libraries), and installed Zig for other cross-targets. Zig's static musl targets produce object files; to cross-build a Linux shared library, select the corresponding `-linux-gnu` target. WASI Preview 1 lacks the `setjmp` and `longjmp` primitives used here to recover from failed calls; see [WebAssembly](wasm.md) for WASI command modules.
 
-自行编译 `gordon.c` 时使用 C11、`-ffp-contract=off -fno-fast-math -fno-strict-aliasing` 和默认的浮点舍入环境。32 位 x86 还需 SSE2 浮点计算。Windows 构建 DLL 时定义 `GORDON_SHARED`。头文件可在 C++ 中包含，实现文件按 C 编译。
+When compiling `gordon.c` yourself, use C11, `-ffp-contract=off -fno-fast-math -fno-strict-aliasing`, and the default floating-point rounding environment. 32-bit x86 also requires SSE2 floating-point math. Define `GORDON_SHARED` when building a Windows DLL. The header may be included from C++, while `gordon.c` must be compiled as C.
 
-## 证明范围与复查
+## Verification Scope and Checking
 
-`--verify` 在同一次前端处理里验证所选入口及其依赖，要求证明终止性。加 `-j 4` 可[并行验证](verification.md#并行验证)独立调用组。任一入口失败、求解超时或输入在构建期间改变时不会发布整个目录。外部调用总是保留普通契约检查。静态证明只覆盖满足前置条件的 Gordon 程序，不覆盖宿主代码、调用方提供的地址、C 编译器或生成的机器码。
+`--verify` verifies all selected entry points and their dependencies in the same frontend pass and requires proving termination. Add `-j 4` to [verify independent call groups in parallel](verification.md#parallel-verification). If any entry fails, times out, or inputs change during the build, the output directory is not published. Regular runtime contract checks always remain enabled for exported calls. Static proofs cover Gordon code whose preconditions hold, not host code, caller-supplied pointers, the C compiler, or generated machine code.
 
-在已构建的 Linux x86-64 源码目录运行 `python3 tools/check_exports.py --verify --require-run` 可用 C 程序实测本机接口。加 `--all` 选择全部支持的目标，未配置 NDK 时会跳过 Android。运行器参数与[平台检查](targets.md#如何复查)相同。该脚本先证明一份源码，再核对各目标实际导出的头文件和 C 实现与这份源码生成的结果逐字节一致。缺少运行器时只检查链接和文件格式，指定 `--require-run` 时会报告失败。
+From a built Linux x86-64 source directory, run `python3 tools/check_exports.py --verify --require-run` to test the host interface with real C callers. Pass `--all` to cover every supported target (Android is skipped when no NDK is configured). Runner flags match the [target verification scripts](targets.md#how-to-verify). The script proves one source once and checks that every target exports a byte-for-byte identical `gordon.h` and `gordon.c`. Without a runner it checks only linking and binary format, failing if `--require-run` is specified.

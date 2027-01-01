@@ -1,8 +1,8 @@
-# 自动并行循环
+# Automatic Parallel Loops
 
-在编译时传入 `--workers 4`，生成的程序可以让最多四个线程分担一次循环，包含调用者。省略此选项或指定 `--workers 1` 时按单线程生成。源文件里的 `for` 保持原来的顺序语义。
+Passing `--workers 4` at compile time allows up to four threads (including the caller) to split a loop's iterations. Omitting the flag or specifying `--workers 1` generates single-threaded code. Source-level `for` loops preserve their original sequential semantics.
 
-[音频限幅示例](../examples/proofs/parallel.gd)把超过峰值的样本截到边界，保留范围内的值，再从初值 17 开始累加。示例的结果为 701，断言通过后程序安静退出。
+The [audio limiter example](../examples/proofs/parallel.gd) clamps samples exceeding a peak threshold to the bounds, preserves in-range values, and accumulates their sum starting from `17`. It computes `701` and exits silently after assertions pass.
 
 ```sh
 bin/gordon build examples/proofs/parallel.gd --workers 4 --stats -o build/limit
@@ -10,9 +10,9 @@ build/limit
 bin/gordon run examples/proofs/parallel.gd --workers 1
 ```
 
-`--stats` 在标准错误中输出 `parallel_loops` 和 `parallel_reductions`。本例在 Linux x86-64 上得到 `parallel_loops=2 parallel_reductions=1`，限幅和求和都生成了分段路径，其中求和需要合并各段结果。运行时可能因输入很短、范围需要逐项检查、系统资源不足或目标不支持线程而串行执行。大数组也可能受内存带宽限制，建议在目标机器上用同一批输入比较 1、2、4 个线程的实际用时。
+`--stats` prints `parallel_loops` and `parallel_reductions` to stderr. On Linux x86-64, this example reports `parallel_loops=2 parallel_reductions=1`: both clamping and summation emit chunked parallel paths, with summation merging per-chunk results. At runtime, execution may fall back to sequential mode if the input is short, the range needs element-by-element bounds checks, system resources are unavailable, or the target lacks thread support. Large arrays can also hit memory-bandwidth limits; measure 1, 2, and 4 workers on the target machine with the same inputs.
 
-## 怎样写可以分段的循环
+## Writing Parallelizable Loops
 
 ```gordon
 fn calibrate(samples: vecf, scale: f64, bias: f64) {
@@ -22,9 +22,9 @@ fn calibrate(samples: vecf, scale: f64, bias: f64) {
 }
 ```
 
-这里的每一轮只读写自己的 `samples[i]`。编译器可以把区间切成不重叠的连续段，每个线程按从小到大的顺序处理一段。可以同时处理多个数组。即使两个参数指向同一数组，同一个下标的所有读写也保留在同一轮内，按源码顺序执行。结束时，调用线程会等所有段处理完毕再执行下一条语句。
+Each iteration reads and writes only its own `samples[i]`. The compiler splits the range into disjoint contiguous chunks, and each thread processes its chunk in ascending index order. Multiple arrays can be processed together; even if two parameters alias the same array, all reads and writes for a given index remain in the same iteration and run in source order. Before continuing past the loop, the calling thread waits for every chunk to finish.
 
-也可以把各轮的计算结果合并到一个 `i64` 或 `u64` 变量，称为整数归约。
+Iterations can also combine results into a single `i64` or `u64` accumulator, known as an integer reduction.
 
 ```gordon
 fn sum_samples(samples: vec, seed: i64) -> i64 {
@@ -36,37 +36,37 @@ fn sum_samples(samples: vec, seed: i64) -> i64 {
 }
 ```
 
-这里各段的局部和从零开始。线程结束后合并各段之和，只加一次 `seed`。空区间返回原来的 `seed`。整数的普通加减和乘法按 64 位环绕，分段不改变结果。编译器也支持按位与、或、异或，以及带条件的更新。下面的写法会保留顺序执行。
+Each chunk starts its local sum at zero. Once all threads finish, partial sums are combined and `seed` is added once. An empty range returns the original `seed`. Wrapping 64-bit integer addition, subtraction, and multiplication produce identical results when chunked. Bitwise AND, OR, XOR, and conditional updates are also supported. The following patterns stay sequential:
 
-- `sum = sum + samples[i]; samples[i] = sum;` 要写出每个前缀和，下一段依赖上一段的结果。
-- `sum = samples[i] - sum;` 中累加值是减数。可以分段的是 `sum = sum - samples[i];`，每项贡献自己的相反数。
-- 浮点加法重新分组可能改变舍入结果。`checked_add` 等检查运算也可能因计算顺序改变而在不同位置失败。
+- `sum = sum + samples[i]; samples[i] = sum;` writes each prefix sum, making every chunk depend on the previous chunk's result.
+- `sum = samples[i] - sum;` uses the accumulator as the subtrahend. `sum = sum - samples[i];` can parallelize because each element contributes its negation.
+- Floating-point addition can change rounding when regrouped. Checked operations such as `checked_add` could also fail at different points if evaluation order changed.
 
-当前[独立性检查](../compiler/parallel.gd)采用保守规则。
+The current [independence analysis](../compiler/parallel.gd) uses conservative rules:
 
-- 外层是有上界的 `for i in lo..hi`，至少写一个数组或更新一个整数累加值。允许局部计算、分支和简单的嵌套范围循环。所有元素访问都要直接使用外层的 `i`。允许读取数组和字符串的长度。
-- 循环体可以读取外层的局部值，修改本轮新建的局部变量。最多更新一个外层整数绑定，且只能在同一种归约的更新式中直接引用该绑定。加减可以混用。编译器至多捕获 32 个外层绑定，还会限制表达式和原生栈帧的大小。
-- 读取上一轮的中间结果、使用全局变量、分配、I/O、调用用户函数或提前跳出都会阻止这次分段。可能失败的计算也会阻止分段，例如整数除以运行时给出的除数。编译器仍可应用其他[单线程优化](vectorization.md)。
-- `ghost` 不变式可以描述整个数组。需要在循环头或回边实际执行的契约会保留逐步检查。
+- The outer loop is a bounded `for i in lo..hi` that writes at least one array or updates one integer accumulator. Local computation, branches, and simple nested range loops are allowed. Every element access must index directly with the outer `i`. Reading array and string lengths is allowed.
+- The loop body may read outer locals and modify locals declared within the iteration. It may update at most one outer integer binding, referencing it directly only in update expressions of the same reduction kind (addition and subtraction may be mixed). The compiler captures at most 32 outer bindings and limits expression and native stack-frame sizes.
+- Reading a prior iteration's intermediate result, accessing globals, allocating, performing I/O, calling user functions, or exiting early inhibits chunking. Operations that may trap—such as integer division by a runtime divisor—also inhibit chunking. Other [single-threaded optimizations](vectorization.md) still apply.
+- `ghost` invariants may describe the whole array. Contracts that must execute at the loop header or back-edge keep step-by-step checking.
 
-运行时先检查起点和每个捕获序列的长度。比如 `hi` 超过数组长度，但循环内部有条件保护，程序仍可能正确。此时按原顺序逐项执行，只有确实访问越界元素才会报错。空区间不读取任何元素。普通循环目前每个线程至少分配 16,384 轮，含内层循环时为 256 轮。阈值会随实现调优。
+At runtime, the loop first checks the starting bound and the length of every captured sequence. If `hi` exceeds an array's length while an inner condition guards the access, the program may still be valid; the loop falls back to sequential execution and traps only if an out-of-bounds element is actually accessed. Empty ranges read nothing. Currently, plain loops assign at least 16,384 iterations per thread, and loops with an inner loop assign at least 256 iterations per thread. Thresholds may change with tuning.
 
-## 平台和资源
+## Platforms and Resources
 
-`build`、`run`、`test` 和 `bench` 接受 1 至 64 的十进制整数。`--workers` 与 `--scalar`、`--debug` 互斥。它用于程序构建，不用于库导出。无需安装单独的线程包。
+`build`, `run`, `test`, and `bench` accept decimal integers from 1 through 64. `--workers` is mutually exclusive with `--scalar` and `--debug`. It applies to executable builds, not library exports. No separate threading package is required.
 
-| 生成方式 | 执行机制 |
+| Backend / Target | Execution mechanism |
 | --- | --- |
-| Linux 原生直出 | 通过 [clone](https://man7.org/linux/man-pages/man2/clone.2.html) 建立线程，使用 [futex](https://man7.org/linux/man-pages/man2/futex.2.html) 等待退出。普通单线程程序可省去这段调度代码。 |
-| Windows 原生直出和可链接后端 | Windows 线程。 |
-| macOS 原生直出，其他 POSIX 系统的 C、LLVM、汇编输出 | POSIX 线程。用 `gordon link` 重链接保留了首行标记的文本产物时，工具会带上所需的运行时和链接参数。 |
-| WASI Preview 1 | 可以使用同一套构建选项，按单线程执行。 |
+| Direct Linux native emission | Spawns threads with [clone](https://man7.org/linux/man-pages/man2/clone.2.html) and waits on exit with [futex](https://man7.org/linux/man-pages/man2/futex.2.html). Single-threaded builds omit this dispatch code. |
+| Direct Windows native emission and linkable backends | Windows threads. |
+| Direct macOS native emission; C, LLVM, and assembly output on other POSIX systems | POSIX threads. Relinking text artifacts whose first-line header marker was preserved via `gordon link` automatically includes the required runtime and linker flags. |
+| WASI Preview 1 | Accepts the same build flags and runs single-threaded. |
 
-线程只在当前循环期间借用数据，辅助线程各预留 128 KiB 栈。创建部分线程后若资源不足，当前线程会处理尚未分配的整个后缀。已启动的线程完成后才会释放栈和返回。Gordon 程序无需管理线程对象，也没有因此引入垃圾回收器。
+Worker threads borrow data only for the duration of the loop, each reserving a 128 KiB stack. If thread creation hits a resource limit partway through, the calling thread executes the entire unassigned suffix. Already-spawned threads finish before stacks are released and the loop returns. Gordon programs manage no thread objects and introduce no garbage collector.
 
-## 验证与重放
+## Verification and Replay
 
-`-j` 限制同时工作的证明进程，`--workers` 限制生成程序的线程数。这两个参数可以独立设置。`verify` 使用 `--workers` 时必须同时指定 `-o`。
+`-j` limits concurrent verification worker processes; `--workers` limits runtime threads in the generated program. Both flags are configured independently. Using `--workers` with `verify` requires `-o`.
 
 ```sh
 work=$(mktemp -d)
@@ -77,4 +77,4 @@ bin/gordon replay "$work/proof" --source "$src" --binary "$work/limit"
 "$work/limit"
 ```
 
-这份证明覆盖任意长度的样本向量和任意非负峰值，既检查输出范围，也检查每个值与输入的关系。`sum_samples` 的后置条件用 `fold_left` 定义顺序求和，覆盖任意 `i64` 初值和累加时的整数回绕。测试入口传入 131,077 个样本，足以触发四路分段，也覆盖不能整除的尾部。验证器证明类型化程序的顺序语义。编译器对迭代独立性的判断、机器码生成、线程启动和等待仍在信任范围内。`replay --source` 会使用记录中的线程数重建程序，核对产物摘要。详见[证明重放](replay.md)。
+This proof covers arbitrary-length sample vectors and any non-negative peak threshold, checking both output range and each output element's relation to its input. `sum_samples`'s postcondition defines sequential summation with `fold_left`, covering any `i64` seed and wrapping accumulation. The test entry passes 131,077 samples—enough to trigger 4-way chunking and exercise an uneven tail. The verifier proves the typed program's sequential semantics; the compiler's independence check, machine-code generation, thread spawning, and synchronization remain trusted. `replay --source` rebuilds using the recorded worker count and verifies the artifact digest. See [Proof Replay](replay.md).

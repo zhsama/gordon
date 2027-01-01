@@ -1,10 +1,10 @@
-# 接入外部代码生成器
+# External Backend Plugins
 
-`gordon build --backend-plugin PATH` 在**同一次前端处理**中取得两个输入。一份是完成名称绑定、类型检查和泛型实例化后的树，另一份是选定内置后端的输出。插件可以从树重新生成整个程序，也可以修改已有的 LLVM IR、C、汇编、Wasm、PE、Mach-O 或 ELF。链接和最终输出仍由 `gordon build` 负责。
+`gordon build --backend-plugin PATH` exposes two inputs produced in a **single frontend pass**: the fully bound, type-checked, and monomorphized tree, and the output of the selected built-in backend. A plugin can either regenerate the entire program from the tree or transform the built-in LLVM IR, C, assembly, Wasm, PE, Mach-O, or ELF artifact. Linking and final output handling remain the responsibility of `gordon build`.
 
-## 试运行一个用 Gordon 写的插件
+## Running a Plugin Written in Gordon
 
-以下命令在已构建的 Linux x86-64 仓库根目录运行。链接 LLVM 需要本机 Clang 或[托管 Zig](toolchain.md)。只导出 `.ll` 则不需要链接工具。
+Run these commands from the root of a built Linux x86-64 checkout. Linking LLVM requires a host Clang or [managed Zig](toolchain.md); emitting `.ll` alone needs no linker.
 
 ```sh
 mkdir -p build
@@ -16,38 +16,38 @@ bin/gordon build examples/language/events.gd --backend llvm \
 build/events
 ```
 
-[示例插件](../examples/backends/calls.gd)给每个生成的 Gordon 函数入口加计数器，正常返回时在标准错误流报告总数。当前示例打印 `6`，程序原来的标准输出保持不变。计数发生在 LLVM 内联之前，不计运行时函数、入口包装函数或已经改写成跳转的尾递归。这个演示依赖当前版本的 LLVM 文本布局。
+The [example plugin](../examples/backends/calls.gd) instruments each generated Gordon function entry with a counter and prints the total to stderr upon normal return. For this example it prints `6` while leaving stdout unchanged. Counting happens before LLVM inlining and excludes runtime functions, the entry wrapper, and self-tail-calls already lowered to jumps. This example relies on the current textual layout of Gordon's LLVM IR.
 
-## 进程接口 v1
+## Process Interface v1
 
-驱动直接调用本机可执行文件，每个参数都是独立的字符串。Windows 插件要求 `.exe`。没有 shell 展开，标准输入关闭，标准输出和错误输出继承自命令行。
+The driver executes the plugin directly as a native binary with each argument passed as a separate string (Windows plugins require `.exe`). No shell expansion occurs; stdin is closed, and stdout/stderr are inherited from the invoking command.
 
 ```text
 PATH --gordon-backend-v1 TARGET KIND ENTRY TREE_JSON BASE OUTPUT
 ```
 
-| 参数 | 约定 |
+| Argument | Contract |
 | --- | --- |
-| `TARGET` | 最终程序的规范目标名，见 `gordon targets`。只导出中间文件时是单个 `-` |
-| `KIND` | `llvm`、`c`、`wasm`，或汇编选项去掉 `--emit-` 后的名称。直接输出 ELF 时为 `x86_64-elf`、`arm64-elf`、`riscv32-elf`、`riscv64-elf`、`loongarch64-elf`、`powerpc64le-elf`、`s390x-elf`、`i686-elf` 或 `armv7-elf`。Windows 程序为 `x86_64-pe` 或 `arm64-pe`，macOS 程序为 `x86_64-macho` 或 `arm64-macho` |
-| `ENTRY` | 源码入口，默认 `main`。显式文件构建可以用 `--entry` 设置 |
-| `TREE_JSON` | 只读输入。与 `gordonc --dump-ir` 的 JSON 格式一致，优化前导出 |
-| `BASE` | 只读输入。内置后端为同一程序生成的完整文件，与 `KIND` 匹配 |
-| `OUTPUT` | 在此路径新建单个非空普通文件，格式与 `BASE` 相同。不要创建链接或修改输入 |
+| `TARGET` | Canonical target name for the final artifact (see `gordon targets`), or `-` when emitting an intermediate file only |
+| `KIND` | `llvm`, `c`, `wasm`, or an assembly emit flag name without `--emit-`. Direct ELF outputs use `x86_64-elf`, `arm64-elf`, `riscv32-elf`, `riscv64-elf`, `loongarch64-elf`, `powerpc64le-elf`, `s390x-elf`, `i686-elf`, or `armv7-elf`. Windows binaries use `x86_64-pe` or `arm64-pe`; macOS binaries use `x86_64-macho` or `arm64-macho` |
+| `ENTRY` | Source entry function name (`main` by default; overrideable with `--entry` on explicit file builds) |
+| `TREE_JSON` | Read-only path to the pre-optimization JSON IR, matching `gordonc --dump-ir` |
+| `BASE` | Read-only path to the complete file produced by the built-in backend for the same program and `KIND` |
+| `OUTPUT` | Path where the plugin must create a single non-empty regular file in the same format as `BASE`. Do not create symlinks or modify inputs |
 
-`TREE_JSON` 的 `version` 目前为 1，顶层包含 `functions`、`globals`、`structs`、`enums`。函数保留参数、类型、契约和代码位置。字符串字面量按字节映射到 U+0000 到 U+00FF，解析 JSON 后按单字节还原。新节点和内置函数可能随工具链扩展，生成器应拒绝自己不认识的语义。具体字段见[序列化实现](../compiler/ir.gd)。
+`TREE_JSON` currently has `"version": 1` with top-level `functions`, `globals`, `structs`, and `enums`. Functions retain parameters, types, contracts, and source locations. String literals encode raw bytes as code points U+0000 through U+00FF and must be decoded back to single bytes after JSON parsing. Because new AST nodes and built-ins may be added over time, plugins should reject unrecognized constructs rather than guessing. See the [IR serializer](../compiler/ir.gd) for exact fields.
 
-`if let` 和 `let … else` 已转成 `match`。后者的成功分支包含同一作用域内接下来的语句。`while let` 是以常量真为条件的 `while`，循环体匹配本轮的值，匹配失败时执行 `break`。模式中的 `_` 在 `bindings` 中保留原载荷位置和类型，生成的私有名形如 `$discard178`。不要在源码中引用或依赖编号。带 `"ghost":true` 的契约、绑定和断言只用于证明，不生成运行时求值或读写。
+`if let` and `let … else` are already lowered to `match`, with the remaining statements of the enclosing block placed in the success arm of `let … else`. `while let` appears as `while true` whose body matches the current value and executes `break` on mismatch. Wildcard `_` patterns keep their original payload positions and types in `bindings` under synthetic private names such as `$discard178`; do not reference or depend on those numbers. Contracts, bindings, and assertions marked `"ghost":true` exist only for verification and must not emit runtime evaluation or memory accesses.
 
-导入的 C 函数带有 `"extern":"C"` 和 `"body":null`，即使没有调用点也保留声明。它的调用可能写入传入的数组，处理方式见[导入接口](extern.md)。普通函数必须有函数体。`--backend-plugin` 不接受同时传入 `--link`。
+Imported C functions carry `"extern":"C"` and `"body":null` and remain in the IR even without call sites. Calls to them may mutate passed arrays; see [External C Functions](extern.md). Regular functions always carry a body. `--backend-plugin` cannot be combined with `--link`.
 
-函数未声明写权限时省略 `modifies` 字段。单参数保留原来的字符串，例如 `"modifies":"x"`。多个参数以声明中的次序序列化为数组，例如 `"modifies":["y","x"]`。后端需一次检查所有可写数组与其他数组实参的重合情况，并对运行时 `old` 使用的每个参数单独保存入口值。仅支持单个参数的插件遇到数组形式应报错退出。
+Functions without write permissions omit the `modifies` field. A single writable parameter uses a string such as `"modifies":"x"`; multiple parameters serialize as an array in declaration order, such as `"modifies":["y","x"]`. Backends must check aliasing between all writable arrays and every other array argument at entry and snapshot each parameter referenced by runtime `old`. Plugins supporting only a single writable parameter should fail with a non-zero exit status on array values.
 
-成功退出码为 0。需要链接时，驱动把 `OUTPUT` 交给所选目标的工具链。直出程序按目标检查文件头。输出中间文件时只检查文件形态，语法和链接要在之后使用 `gordon link` 时检查。驱动在插件失败或输出无效时中止，不回退到原来的产物。临时路径只在这次调用中有效。
+A plugin signals success by exiting with code `0`. When linking is needed, the driver passes `OUTPUT` to the target toolchain. Direct executables have their headers validated for the target; intermediate outputs only undergo basic file-shape validation, deferring syntax and link checks until `gordon link`. If a plugin fails or produces invalid output, the driver aborts without falling back to `BASE`. Temporary paths are valid only for the duration of the invocation.
 
-## 适用范围和信任边界
+## Scope and Trust Boundary
 
-- 插件路径相对于发起命令的目录解析。支持单文件、项目和工作区。默认项目产物名增加 `.plugin`，每次重新运行插件。
-- 只有显式给出 `--backend-plugin` 的构建才执行插件。项目清单和依赖都不能自动启用插件。插件拥有当前用户权限，请只运行可信程序。
-- `verify`、`replay` 和安装命令不执行插件。类型检查只能说明输入通过了前端检查，插件可任意改变结果。格式检查也无法证明生成程序的行为。
-- 增加新的目标格式或需要直接访问编译器内部结构时，仍需修改[内置后端与目标表](backends.md)。独立实验也可以先导出文件，再用 [`gordon link`](targets.md) 完成链接。
+- Plugin paths resolve relative to the working directory where the command was invoked. Single-file, project, and workspace builds are supported. Default project build outputs append `.plugin`, and the plugin runs fresh on every build.
+- Plugins run only when `--backend-plugin` is passed explicitly; manifests and dependencies cannot enable them. Plugins run with the invoking user's privileges—run only trusted binaries.
+- `verify`, `replay`, and install commands never invoke plugins. Frontend type checking guarantees only that the input is well-typed; a plugin can change output behavior arbitrarily, and header validation does not prove program correctness.
+- Adding a new binary format or accessing internal compiler structures still requires editing the [built-in backends and target table](backends.md). For standalone experiments, you can also emit intermediate files and link them with [`gordon link`](targets.md).

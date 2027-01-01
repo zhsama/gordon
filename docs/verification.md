@@ -1,10 +1,10 @@
-# 用 `gordon verify` 验证契约和访问边界
+# Verifying Contracts and Access Bounds with `gordon verify`
 
-给定满足 `requires` 的任意输入，验证器检查断言、调用前置条件、除数非零、索引和分配大小，并证明每次正常返回都满足 `ensures`。输出中的 `termination proved` 表示还证明了终止性。显示 `partial correctness only` 时，程序可能一直执行。
+For any input satisfying `requires`, the verifier checks assertions, call preconditions, non-zero divisors, indexing, and allocation sizes, and proves that every normal return satisfies `ensures`. Output showing `termination proved` means termination was proved as well. When `partial correctness only` is reported, the program may run forever.
 
-## 运行
+## Running
 
-需要 Python 3.11 以上版本、已构建的 `gordonc` 和 Z3 共享库。可运行 [`gordon toolchain install z3`](toolchain.md) 安装固定版本。验证器通过 `ctypes` 依次查找 `GORDON_Z3` 指定的库、已安装的托管库或系统库。它使用 [Z3 4.13.3 的 C 接口](https://github.com/Z3Prover/z3/blob/z3-4.13.3/src/api/z3_api.h) 执行 SMT-LIB，不需要 Python 的 z3 包或独立的 z3 命令。
+Verification requires Python 3.11+, a built `gordonc`, and the Z3 shared library. Run [`gordon toolchain install z3`](toolchain.md) to install a pinned version. Via `ctypes`, the verifier searches in order: the library specified by `GORDON_Z3`, the installed managed library, and system libraries. It executes SMT-LIB through the [Z3 4.13.3 C API](https://github.com/Z3Prover/z3/blob/z3-4.13.3/src/api/z3_api.h); neither the Python `z3` package nor a standalone `z3` executable is required.
 
 ```sh
 bin/gordon verify examples/proofs/verified.gd
@@ -25,13 +25,13 @@ bin/gordon verify std --function vec_binary_search
 bin/gordon verify std --locked --total -j 4 --timeout-ms 30000
 ```
 
-也可传入多个 `.gd` 文件或一个项目目录。省略路径时选择当前项目。项目使用包管理器解析到的源码及本地依赖。验证器调用 `gordonc --dump-ir --lib` 读取版本 1 的类型化 IR，不执行目标程序。
+You can also pass multiple `.gd` files or a project directory. Omitting the path selects the current project. Projects use the sources and local dependencies resolved by the package manager. The verifier invokes `gordonc --dump-ir --lib` to read version 1 typed IR without executing the target program.
 
-显式文件默认检查全部函数。项目默认检查根包中每个函数以及它们传递调用的依赖函数，`--all` 还检查其余依赖定义。遇到首个失败时停止。`--function NAME` 选择一个入口和它直接或间接调用的函数。其他定义仍需通过编译器的类型检查，但不会为它们给出证明。没有匹配的函数、输入完全没有函数、求解器缺失、返回 `unknown`、超时或遇到不支持的操作都会以非零状态退出。每个求解查询默认限时 5000 毫秒，`--timeout-ms` 可调整此值。
+Standalone files default to verifying every function. Projects default to verifying every function in the root package together with transitively called dependency functions; `--all` checks remaining dependency definitions as well. Verification stops at the first failure. `--function NAME` selects one entry point and all functions it calls directly or indirectly; other definitions must still pass compiler type checking, though no proofs are produced for them. The command exits non-zero if no function matches, the input contains no functions, the solver is missing, a query returns `unknown` or times out, or an unsupported operation is encountered. Each solver query defaults to a 5000 ms timeout, adjustable with `--timeout-ms`.
 
-### 验证项目测试
+### Verifying Project Tests
 
-`gordon verify --tests` 用 [`gordon test --list`](packages.md#测试和基准) 的规则从本包的 `src/` 和 `tests/` 选择入口，证明这些函数及其直接或间接调用的函数。依赖包只提供 `src/` 源码。加 `--function` 时要写出一个测试的完整名称，包括可能的 `::` 前缀。即使只选一个入口，其他测试源码也要通过类型检查。
+`gordon verify --tests` selects entry points from the package's `src/` and `tests/` directories using the rules of [`gordon test --list`](packages.md#testing-and-benchmarking), proving those functions and everything they call directly or indirectly. Dependency packages contribute only their `src/` sources. When passing `--function`, write the full test name including any `::` prefix. Even when selecting a single entry point, all other test sources must still pass type checking.
 
 ```sh
 bin/gordon verify std --tests --function test_result_optional_value --total --locked -j 2 \
@@ -39,21 +39,21 @@ bin/gordon verify std --tests --function test_result_optional_value --total --lo
 bin/gordon replay build/option-proof --source std --locked
 ```
 
-验证和重放都不会运行测试。除了断言、契约和安全检查，验证器还会证明每个选中的 `i64` 测试入口在所有正常返回路径上都返回零。这里检查完整的整数值，不截断为操作系统退出码。若还要求终止性，请加 `--total`。无测试、入口签名无效或指定的函数不属于本包测试时命令失败。`--tests` 不能与独立源码文件、`--all` 或 `-o` 一起使用。
+Neither verification nor replay executes tests. Beyond assertions, contracts, and safety checks, the verifier proves that every selected `i64` test entry returns zero on all normal return paths. It checks the full integer value without truncating to an OS exit code. Pass `--total` to require termination as well. The command fails if no tests exist, an entry signature is invalid, or the named function is not a test in the current package. `--tests` cannot be combined with standalone source files, `--all`, or `-o`.
 
-测试证明使用版本 4 的 `report.json`。`roots` 列出选中的入口，`test_function` 记录指定的完整名称，验证全部测试时为 `null`。`replay --source` 需要项目目录，会重新发现入口并比较完整的类型化 IR。改动未选中的测试也可能导致比对失败。普通项目验证和旧记录的重放仍只读取项目及依赖的 `src/`。
+Test proofs write a version 4 `report.json`. `roots` lists the selected entry points, and `test_function` records the specified full name or `null` when verifying all tests. `replay --source` requires a project directory, rediscovers entry points, and compares the full typed IR; modifying an unselected test can still cause a mismatch. Regular project verification and replay of older traces continue to read only `src/` from the project and its dependencies.
 
-### 并行验证
+### Parallel Verification
 
-`verify -j 2 --workers 4 -o app` 可以让两个进程分担证明工作，并让生成的 `app` 用最多四个线程执行[相互独立的循环](parallel.md)。只做证明时使用 `-j` 即可。
+`verify -j 2 --workers 4 -o app` splits proof work across two processes while building `app` to run [independent loops](parallel.md) on up to four threads. When only verifying, `-j` alone is sufficient.
 
-`-j N` 或 `--jobs N` 允许至多 N 组互相独立的函数同时验证，默认 1，上限为系统报告的逻辑 CPU 数，Windows 最多 61 个工作进程。调用方要等被调用方证明完成。互相递归的函数组成一组，只有全组验证成功后，其他函数才能使用其中的契约。单条依赖链按顺序验证。
+`-j N` or `--jobs N` verifies up to `N` independent function groups concurrently. The default is 1, capped at the system's logical CPU count (and at most 61 worker processes on Windows). Callers wait for their callees to finish proving. Mutually recursive functions form one group, and other functions can rely on their contracts only after the entire group succeeds. A single dependency chain verifies sequentially.
 
-独立任务通过[进程池](https://docs.python.org/3.13/library/concurrent.futures.html#processpoolexecutor)并行，每个函数使用独立的 [Z3 上下文](https://github.com/Z3Prover/z3/blob/z3-4.13.3/src/api/z3_api.h#L1490-L1495)。这样做可以隔离[根据进程内存占用选择的求解策略](https://github.com/Z3Prover/z3/blob/z3-4.13.3/src/tactic/smtlogics/qfbv_tactic.cpp#L90-L106)。进程启动和复制类型化 IR 需要时间，增加进程数也会提高峰值内存。验证短程序时建议保留默认的单进程设置。
+Independent tasks run across a [process pool](https://docs.python.org/3.13/library/concurrent.futures.html#processpoolexecutor), with each function using its own [Z3 context](https://github.com/Z3Prover/z3/blob/z3-4.13.3/src/api/z3_api.h#L1490-L1495). This isolates [solver tactics chosen based on process memory usage](https://github.com/Z3Prover/z3/blob/z3-4.13.3/src/tactic/smtlogics/qfbv_tactic.cpp#L90-L106). Spawning processes and copying typed IR takes time, and additional processes raise peak memory; keep the default single-process mode for short programs.
 
-`-j` 不改变证明范围、每次求解的超时设置、报告顺序或脚本编号。`gordon replay` 和 `gordon export --verify` 也支持这个参数。任意组失败都不会生成成功报告或发布新程序。已经开始的验证可能继续运行到本次调用结束。
+`-j` does not change proof scope, per-query timeouts, report order, or script numbering. `gordon replay` and `gordon export --verify` accept the same flag. If any group fails, no success report is written and no new binary is published; in-flight verifications may finish before the command exits.
 
-标准库的测试可以整批证明、用另一种并行度从源码复核。较复杂的哈希表删除和滑动窗口不变式需要较长时间。以下命令为每次查询留出 30 秒。
+Standard library tests can be proved as a batch and replayed from source at a different concurrency level. Complex hash-table deletion and sliding-window invariants need more solver time; the commands below set a 30-second per-query timeout.
 
 ```sh
 work=$(mktemp -d)
@@ -61,15 +61,15 @@ bin/gordon verify std --tests --total --locked -j 4 --timeout-ms 30000 --emit-sm
 bin/gordon replay "$work/stdlib" -j 3 --source std --locked
 ```
 
-## 将证明和产物绑定
+## Binding Proofs to Build Artifacts
 
-`--total` 要求每个选定函数都证明终止，任何部分正确性报告都会使命令失败。`--locked` 要求使用具有最新锁文件的项目目录，不会自动更新锁文件。
+`--total` requires a termination proof for every selected function; any partial-correctness report fails the command. `--locked` requires a project directory with an up-to-date lockfile and refuses to update it automatically.
 
-`gordon verify 文件或项目 -o 路径` 以 `main` 为唯一入口，验证它和可达的调用，隐含 `--total`，不能和 `--function` 并用。此模式拒绝项目及依赖中的 `[native]` C 源码和可变全局变量，避免把程序启动时的额外初始化排除在检查之外。独立的未调用函数仍需通过类型检查。
+`gordon verify <file-or-project> -o <path>` treats `main` as the sole entry point, verifies `main` and all reachable callees, implies `--total`, and cannot be combined with `--function`. This mode rejects `[native]` C sources and mutable global variables in the project and its dependencies so startup initialization cannot bypass verification. Standalone uncalled functions must still pass type checking.
 
-编译器用一次 `--emit-ir --await-proof` 调用输出验证 IR，在内存中保留已检查的语法树。证明通过后才从该树生成目标代码，完成所需的汇编和链接，最后在目标目录原子替换输出。目标与输入源码、项目清单、锁文件或它们的别名冲突时会被拒绝。编译错误、无法证明、求解超时或不支持的操作都不会替换原有产物。
+The compiler emits verification IR in a single `--emit-ir --await-proof` invocation and retains the checked AST in memory. Only after the proof succeeds does it emit target code from that AST, assemble and link as required, and atomically replace the output in the target directory. Output paths colliding with input sources, the project manifest, the lockfile, or aliases of them are rejected. Compilation errors, failed proofs, solver timeouts, or unsupported operations leave any existing output untouched.
 
-可以加 `--backend` 和 `--target` 选择[目标平台](targets.md)，两个选项都要求 `-o`。下面的例子使用 LLVM 为 ARM64 Linux 生成程序，并在构建机上复核。只需目标工具链，不会运行 ARM 程序。
+Use `--backend` and `--target` to choose a [target platform](targets.md); both require `-o`. The example below builds an ARM64 Linux binary via LLVM and replays the proof on the build host. Only the target toolchain is needed; the ARM binary is never executed.
 
 ```sh
 gordon verify examples/proofs/checked_math.gd --backend llvm --target aarch64-linux \
@@ -77,11 +77,11 @@ gordon verify examples/proofs/checked_math.gd --backend llvm --target aarch64-li
 gordon replay build/amount-proof --source examples/proofs/checked_math.gd --binary build/amount-arm
 ```
 
-默认保留普通编译时的运行时检查。可显式加 `--erase-contracts`，只允许与 `-o` 一起使用。验证器仍检查所有契约。通过后，编译器省去前后置条件、循环不变式、递减度量、可写参数的别名检查和入口快照。`assert` 及其参数的求值仍会执行，除零和下标等语言安全检查仍按普通构建的规则处理。此流程避免了在验证与生成之间重新读取源码，不能证明后端翻译本身正确。
+Runtime checks from normal builds remain enabled by default. You can explicitly pass `--erase-contracts` (valid only with `-o`). The verifier still checks every contract; once proved, the compiler omits preconditions, postconditions, loop invariants, `decreases` measures, writable-parameter aliasing checks, and entry snapshots. `assert` statements and evaluation of their arguments still execute, and language safety checks such as division by zero and bounds checks follow regular build rules. This workflow avoids re-reading source files between verification and code generation, but does not prove backend translation correct.
 
-## 任意输入与求解记录
+## Arbitrary Inputs and Solver Traces
 
-默认不允许外部输入输出。若要验证命令行程序，`--allow-io` 明确假设标准输入输出会成功完成，允许 `print`、`println`、`eprint`、`eprintln`、`read_stdin`、`argc` 和 `arg`。验证器仍检查实参求值，每次读取 `arg(i)` 都要证明 `0 <= i && i < argc()`。输入和命令行参数按任意字节串建模。不同读取可以得到不同内容，这种保守模型可能无法证明多次读取相等的性质。证明不保证外部设备可用、不会阻塞或实际输出了预期文本。
+External I/O is rejected by default. To verify CLI programs, `--allow-io` explicitly assumes standard I/O completes successfully and permits `print`, `println`, `eprint`, `eprintln`, `read_stdin`, `argc`, and `arg`. The verifier still checks argument evaluation, and every `arg(i)` call must prove `0 <= i && i < argc()`. Stdin and command-line arguments are modeled as arbitrary byte strings; separate reads can yield different contents, so this conservative model may not prove equality across repeated reads. Proofs do not guarantee that external devices are available, will not block, or produced expected text.
 
 ```sh
 bin/gordon verify examples/proofs/checked_input.gd --allow-io -o build/first-byte
@@ -90,19 +90,19 @@ bin/gordon verify examples/proofs/choices.gd -o build/choices --emit-smt build/c
 bin/gordon replay build/choices-trace --source examples/proofs/choices.gd --binary build/choices
 ```
 
-`--emit-smt` 创建一个新目录，不覆盖已有目录。其中 `program.json` 是本次验证的类型化树，按函数分开的 `.smt2` 是本次向 Z3 提交的查询。每个查询有注释标出用途与预期答案。证明义务查询寻找反例，`unsat` 表示没有反例。可行性查询检查是否有可达状态，所以 `sat` 也会正常出现。可用同版本的 Z3 命令行重放单个文件，例如 `z3 build/choices-trace/0001-main.smt2`。
+`--emit-smt` creates a new directory and never overwrites an existing one. `program.json` stores the verified typed AST, and per-function `.smt2` files record the queries sent to Z3. Each query includes comments marking its purpose and expected result: proof obligations search for counterexamples, so `unsat` means none exist; feasibility queries check reachability, so `sat` appears normally. Replay individual files using the same Z3 CLI version, for example `z3 build/choices-trace/0001-main.smt2`.
 
-成功证明后生成 `report.json`，记录入口、终止性要求、契约消除选项、外部假设、查询时限、输入摘要和证明统计。与 `-o` 一起使用时还记录产物的 SHA-256。`report.sha256` 用来发现单独改动的报告。[重放命令](replay.md)从 IR 重做证明并对照记录。`--source` 重新编译指定源码，核对类型化 IR，若有产物还会重建并核对产物摘要。`--binary` 单独检查现有文件的摘要。摘要不能证明来源。失败时可以检查保留下来的部分查询。这些文件用于复现和审阅，仍需信任求解器与语义编码。它们可能包含绝对路径和字面量，请在分享前检查。
+On success, `report.json` records entry points, termination requirements, contract-erasure settings, external assumptions, query timeout, input digests, and proof statistics, plus the output artifact's SHA-256 when `-o` is used. `report.sha256` detects standalone edits to the report. The [replay command](replay.md) re-runs verification from the IR and checks it against the trace. `--source` recompiles the given source to verify the typed IR and, when an artifact was built, rebuilds and checks its digest. `--binary` checks an existing file's digest independently. Digests do not prove provenance. On failure, partial queries remain on disk for inspection. Traces are intended for reproduction and auditing; the solver and semantic encoding remain trusted. Because traces can contain absolute paths and literals, review them before sharing.
 
-## 阅读证明结果
+## Reading Proof Output
 
-- `verified` 列出已证明的义务及数量。一个后置条件在不同返回点会产生多个义务。`assumed N requires` 表示当前函数入口假定了 N 个前置条件，调用处会逐条证明它们。
-- `checked ... no proof obligations` 表示没有可达的证明义务。例如单独的 `return x + 1;` 没有声明结果必须大于输入。验证器不会替作者补上此性质。
-- `unreachable obligations` 单独计数路径条件不可满足的义务。若前置条件相互矛盾，或符号执行中不存在任何可行的正常返回路径，验证失败并报告 `vacuous`。循环和调用使用近似模型，模型中的可行路径仍可能无法由真实执行到达。
-- `cannot prove` 给出文件、行和从 1 起算的 UTF-8 字节列。`counterexample` 后标有 `solver model` 的值是求解器找到的一组能让当前检查失败的值。验证器没有运行程序，真实执行未必能到达这个状态。若反例违反程序中实际成立的关系，可以加强循环不变式或被调用函数的后置条件。
-- `unsupported` 表示超出可处理的程序范围。`inconclusive` 表示求解器未能作出判定。这两种情况均不能据此断言程序有错。
+- `verified` lists proved obligations and counts. One postcondition can produce multiple obligations across different return sites. `assumed N requires` reports `N` preconditions assumed at function entry, each proved at call sites.
+- `checked ... no proof obligations` means no reachable proof obligations exist. A standalone `return x + 1;`, for instance, makes no claim that its result exceeds the input, and the verifier does not synthesize one.
+- `unreachable obligations` separately counts obligations whose path condition is unsatisfiable. If preconditions contradict each other, or symbolic execution finds no feasible normal return path, verification fails with `vacuous`. Because loops and calls use approximate models, a path feasible in the model may still be unreachable at runtime.
+- `cannot prove` reports the file, line, and 1-based UTF-8 byte column. Values marked `solver model` after `counterexample` are an assignment that falsifies the check. The verifier does not execute the program, so that state may not be reachable at runtime. If a counterexample violates a property that actually holds, strengthen loop invariants or callee postconditions.
+- `unsupported` indicates code outside the supported subset. `inconclusive` means the solver could not decide. Neither proves the program is incorrect.
 
-### 读懂一次越界反例
+### Reading an Out-of-Bounds Counterexample
 
 ```gd
 fn main() {
@@ -111,35 +111,35 @@ fn main() {
 }
 ```
 
-对这段代码运行 `gordon verify`，会看到 `vec32 write at index=2, length=2`。先看 `length`，数组只有两个位置，编号从 0 开始，所以只能写 `a[0]` 或 `a[1]`。再看 `index`，表达式 `1 + 1` 算出了 2，超出了范围。若想写最后一个元素，这里应写 `a[1] = 13;`。长度为 0 时没有合法下标。
+Running `gordon verify` on this code reports `vec32 write at index=2, length=2`. Check `length` first: the array has two 0-based slots, so only `a[0]` and `a[1]` are valid. Check `index` next: `1 + 1` evaluates to `2`, which is out of bounds. To write the last element, write `a[1] = 13;`. A zero-length array has no valid indices.
 
-`read` 表示读，`write` 表示写。`str` 和 `buf` 的长度和下标按字节计，`vec32`、`vec` 和 `vecf` 按元素计。若先把 `-1` 写入上例的 `a[0]`，再用 `a[0]` 作下标，报告会显示 `index=4294967295`，因为 `vec32` 只保留低 32 位，读出时按无符号数解释。越界位置没有可报告的元素值。
+`read` denotes a load and `write` a store. Lengths and indices count bytes for `str` and `buf`, and elements for `vec32`, `vec`, and `vecf`. If you first write `-1` to `a[0]` above and then index with `a[0]`, the report shows `index=4294967295` because `vec32` keeps only the low 32 bits and reads them back unsigned. Out-of-bounds positions have no reportable element value.
 
-`slice` 会列出起点、终点和原长度，`text` 会列出要取的字节数和缓冲区长度。检查命令行参数 `arg(i)` 时，可以对照下标和参数个数 `argc()`。分配大小检查失败时会列出请求长度和允许的范围。
+`slice` reports start, end, and original length; `text` reports requested byte count and buffer length. For `arg(i)`, compare the index against `argc()`. Allocation-size failures list the requested length and permitted range.
 
-同一模型中，`i@loop:17` 代表循环头的值，`f@8:12` 代表调用的返回值，`s@9:14[0]=255` 表示第 9 行第 14 列处对 `s[0]` 的读取值为 255。读取记录只显示模型确认所在分支成立的最近 8 项，`earlier reads omitted` 给出省略的项数。`symbolic values omitted` 表示有些值无法具体化。省略只影响显示，所有边界检查仍然保留。若含有累积前缀的完整查询超时，验证器还可以在较短的输入上寻找满足所有约束的反例。搜索范围内无解仍然算作未决，不能据此证明断言。
+Within a model, `i@loop:17` is a loop-header value, `f@8:12` is a call's return value, and `s@9:14[0]=255` means reading `s[0]` at line 9, column 14 produced `255`. Read traces show only the 8 most recent reads whose enclosing branch holds in the model; `earlier reads omitted` gives the omitted count. `symbolic values omitted` indicates values that could not be concretized. Omission affects display only; all bounds checks remain enforced. When a full query containing an accumulated prefix times out, the verifier may still search shorter inputs for a counterexample satisfying all constraints. Finding none within that bounded search remains inconclusive and does not prove the assertion.
 
-## 算术、分支与调用
+## Arithmetic, Control Flow, and Calls
 
-[`extern "C" fn`](extern.md) 只有签名。它的返回值、对数组的写入和终止性都没有 Gordon 实现可供检查。验证器拒绝将它作为根或已选根的依赖，`--allow-io` 不会放宽此限制。程序里有外部调用时仍可用 `--function` 单独证明独立的计算函数。
+[`extern "C" fn`](extern.md) provides only a signature—no Gordon implementation exists to inspect its return value, array writes, or termination. The verifier rejects it as a root or as a dependency of any selected root, and `--allow-io` does not relax this rule. When a program contains extern calls, use `--function` to verify standalone computation functions separately.
 
-`i64` 和 `u64` 都用 64 位位向量建模。加减乘和取负按模 2⁶⁴ 回绕，移位量只取低 6 位。`i64` 的比较、除余和右移采用有符号语义，除法向零截断，最小整数除以 −1 得到原值，余数为 0。`u64` 使用无符号比较、除余和逻辑右移，反例按非负十进制显示。`i64(x)` 与 `u64(x)` 都保留全部位。`/` 与 `%` 都必须证明除数非零，契约中的运算也遵循此规则。检查多个 `requires` 时，只有前面的条件可以保护后面的计算。
+Both `i64` and `u64` are modeled as 64-bit bitvectors. Addition, subtraction, multiplication, and negation wrap modulo 2⁶⁴; shift counts mask to the low 6 bits. `i64` comparisons, division/remainder, and right shifts use signed semantics: division truncates toward zero, and dividing the minimum integer by −1 yields itself with remainder 0. `u64` uses unsigned comparisons, division/remainder, and logical right shifts, with counterexamples printed in non-negative decimal. Both `i64(x)` and `u64(x)` preserve all bits. `/` and `%` always require proving a non-zero divisor, including inside contracts. Across multiple `requires` clauses, only earlier conditions guard later expressions.
 
-[位计数与重排](language.md#位计数与重排)采用[逐位定义](../tools/gordon/verify/bitops.py)。例如 `count_ones` 将 64 个单独的位逐层扩宽后相加。验证器可以用这个定义检查不同平台的代码都应满足的性质。在仓库根目录运行 `gordon verify examples/proofs/bitops.gd --total`，可证明所有 64 位输入的置位数都不超过其有效位宽，按字节翻转位序两次会恢复原输入，左右旋转同一距离也可还原输入。证明覆盖源程序语义，机器指令另做差分测试。
+[Bit counting and reordering](language.md#bit-counting-and-reordering) uses [bit-level definitions](../tools/gordon/verify/bitops.py). For example, `count_ones` widens and sums 64 individual bits hierarchically. The verifier uses these definitions to check platform-independent properties. Running `gordon verify examples/proofs/bitops.gd --total` from the repository root proves for every 64-bit input that the set-bit count never exceeds its active bit width, reversing bits per byte twice restores the input, and rotating left and right by the same distance restores the input. Proofs cover source semantics; machine instructions undergo separate differential testing.
 
-[包头示例](../examples/proofs/packet.gd)的 `unpack` 对任意 64 位输入证明三个字段不越界，并能重组为原值。`roundtrip` 证明另一个方向，任意符合位宽约束的字段打包再解包都能还原。删掉 `sequence` 上的掩码会破坏第一个结论。
+In the [packet header example](../examples/proofs/packet.gd), `unpack` proves for any 64-bit input that all three fields stay in range and reassemble to the original value. `roundtrip` proves the converse: packing and unpacking any fields meeting the bit-width constraints recovers them. Removing the mask on `sequence` breaks the first property.
 
-使用 `checked_add`、`checked_sub` 和 `checked_mul` 时，验证器还要证明数学结果能用两个参数的共同类型表示。`i64` 的范围是 −2⁶³ 至 2⁶³ − 1，`u64` 的范围是 0 至 2⁶⁴ − 1。可以先用 `add_fits`、`sub_fits` 和 `mul_fits` 处理范围外的情形。见[带溢出检查的算术](checked-math.md)。
+For `checked_add`, `checked_sub`, and `checked_mul`, the verifier also proves that the mathematical result fits in the shared type of both operands: −2⁶³ through 2⁶³ − 1 for `i64`, and 0 through 2⁶⁴ − 1 for `u64`. Handle out-of-range cases first with `add_fits`, `sub_fits`, and `mul_fits`. See [Checked Arithmetic](checked-math.md).
 
-变量取余仍按 `bvsrem` 精确计算。为减少大位宽除法的求解成本，验证器还显式写入截断取余的范围关系。若 `x >= 0 && d > 0`，则 `0 <= x % d && x % d < d`。负被除数不能使用这个非负下界。涉及量词时，验证器可先把余数视为未知整数，只保留范围及相同操作数产生相同余数的必要条件。只有这组较弱约束无解时才能由此得出证明。构造反例或验证路径可达时恢复所有取余等式。
+Variable remainder still uses exact `bvsrem`. To reduce solver cost on wide divisions, the verifier also asserts truncating-remainder range facts: when `x >= 0 && d > 0`, `0 <= x % d && x % d < d` (negative dividends cannot use that non-negative lower bound). In quantified queries, the verifier may first treat remainders as unknown integers constrained only by range bounds and congruence (equal operands yield equal remainders). A proof is accepted only when this weaker constraint set is already unsat; counterexample generation and reachability checks restore the full remainder equations.
 
-验证器为 `if` 的两个分支分别建立路径条件，用条件表达式合并仍会继续执行的变量值。值表达式 `if d != 0 { x / d } else { 0 }` 只在非零分支需要证明除法安全。作为值选中的数组可以直接读取，若选择结果会让可写数组带着别名跨过后续修改，验证器会拒绝该用法。可以把写操作移到各自的分支中，明确更新哪个数组。`&&` 和 `||` 只在右侧会执行的路径上检查右侧表达式。例如 [正例](../examples/proofs/verified.gd) 中的 `d == 0 || result == x / d` 对零除数安全。
+For `if`, the verifier builds separate path conditions per branch and merges surviving variable values with conditional expressions. A value expression `if d != 0 { x / d } else { 0 }` requires proving division safety only on the non-zero branch. Arrays selected as values can be read directly, but if selection would carry a writable-array alias across a later write, the verifier rejects it; move writes into each branch so the mutated array is explicit. `&&` and `||` check their right-hand side only along paths where it executes—for instance, `d == 0 || result == x / d` in the [positive examples](../examples/proofs/verified.gd) is safe when `d` is zero.
 
-每次证明目标 P 时，求解器检查“当前路径条件且 P 不成立”是否可满足。只有不可满足才算证明。调用普通函数时，先验证被调用函数的实现，再在调用点证明前置条件。正常返回时只用已证明的后置条件约束一个新的返回值。缺少后置条件时，调用者不能推断该返回值的具体性质。只要有一个被调用函数未证明终止，调用者也仅报告部分正确性。
+To prove a goal `P`, the solver checks whether `path_condition && !P` is satisfiable; only `unsat` establishes a proof. On calls to regular functions, the verifier proves the callee's body first, proves preconditions at the call site, and on normal return constrains a fresh return value solely with the proved postconditions. Without postconditions, callers cannot deduce properties of the return value. If any callee lacks a termination proof, the caller also reports partial correctness only.
 
-### 纯函数
+### Pure Functions
 
-`pure fn` 可以给反复使用的表达式命名。例如下面的 `first` 依靠 `sorted(xs)` 证明第一个元素不大于第二个元素。
+`pure fn` names reusable expressions. Below, `first` relies on `sorted(xs)` to prove the first element does not exceed the second.
 
 ```gd
 pure fn sorted(xs: vec) -> bool {
@@ -155,44 +155,44 @@ fn first(xs: vec) -> i64
 }
 ```
 
-验证器先对任意合法输入单独验证每个可达纯函数的安全性和终止性。即使所有调用者都传入非空向量，直接返回 `xs[0]` 的纯函数也会因空向量越界而失败。纯函数不能声明自己的前置条件，可以在表达式内用 `len(xs) > 0 && xs[0] > 0` 保护读取。
+The verifier checks each reachable pure function's safety and termination independently over arbitrary valid inputs. Even if every caller passes a non-empty vector, a pure function that directly returns `xs[0]` fails on the empty-vector case. Pure functions cannot declare preconditions; guard reads inline with expressions such as `len(xs) > 0 && xs[0] > 0`.
 
-在普通代码、契约、`ghost` 条件和量词中，验证器都用纯函数的返回表达式计算调用结果。实参从左到右各求值一次。先读出的标量保留原值，先传入的数组引用能看到后续实参的写入。形参和量词下标只在各自的作用域内绑定。展开后仍遵循原有的短路、浮点和量词规则，计数和累积的嵌套深度也按展开后的表达式计算。
+In regular code, contracts, `ghost` conditions, and quantifiers, the verifier evaluates pure-function calls by expanding their return expression. Arguments evaluate once from left to right: scalars read early retain their values, while array references passed early see mutations performed by later arguments. Parameters and quantifier indices remain bound to their own scopes. Expanded expressions still obey short-circuiting, floating-point, and quantifier rules, and nesting depth for counts and folds is measured after expansion.
 
-纯函数可以返回由字段或参数选出的不可变结构体和枚举，例如[标准库的 `std::value_or`](stdlib.md#可选值和错误处理)。验证器保留返回值的变体标签、载荷和字段，调用者可以在契约中继续解包。可变数组不能通过返回值带出。递归类型和超出[验证范围](#结构体枚举与区域)的类型会被拒绝。
+Pure functions may return immutable structs and enums selected from fields or parameters, such as [`std::value_or`](stdlib.md#optional-values-and-error-handling) in the standard library. The verifier preserves variant tags, payloads, and fields so callers can unpack them in contracts. Mutable arrays cannot escape through pure-function returns. Recursive types and types outside the [supported scope](#structs-enums-and-arenas) are rejected.
 
-`--function first` 的报告也会列出 `sorted`。`--emit-smt` 为它单独记录证明，并在调用者的查询中保留展开后的表达式。`replay` 从记录的类型化 IR 重新验证两者。
+`--function first` also lists `sorted` in its report. `--emit-smt` records a separate proof for `sorted` and keeps the expanded expression inside the caller's queries. `replay` re-verifies both from the recorded typed IR.
 
-### 浮点数和转换
+### Floating-Point Numbers and Conversions
 
-`f64` 以原始 64 位存储，运算与比较使用 Z3 的浮点理论。每次算术运算和开平方分别按最近偶数舍入，结果是 NaN 时使用约定的位模式。`f64_bits`、`f64_from_bits` 和一元负号直接处理位模式。反例会给出 `f64_from_bits(0x…)`，可以原样放进程序重现，包括负零和带特殊载荷的 NaN。
+`f64` values are stored as raw 64-bit patterns, with arithmetic and comparisons modeled in Z3's floating-point theory. Each arithmetic operation and square root rounds to nearest-even individually, using a canonical NaN bit pattern when producing NaN. `f64_bits`, `f64_from_bits`, and unary negation operate directly on bit patterns. Counterexamples report `f64_from_bits(0x…)`, which can be pasted straight into code to reproduce exact values including negative zero and NaNs with custom payloads.
 
-比较结果时要明确你想验证的性质。`a == b` 认为正负零相等，遇到 NaN 总返回假。要证明复制保留了 NaN 的全部位，可写 `f64_bits(a) == f64_bits(b)`。`to_i64(x)` 在运行前需要证明 −2⁶³ ≤ x < 2⁶³。这一要求同时排除了 NaN 和无穷大。
+Be explicit about the property comparisons should verify. `a == b` treats `+0.0` and `-0.0` as equal and always returns false for NaN. To prove a copy preserves every NaN bit, write `f64_bits(a) == f64_bits(b)`. `to_i64(x)` requires proving −2⁶³ ≤ x < 2⁶³ before execution, which excludes NaN and infinities.
 
-[颜色通道示例](../examples/proofs/color.gd)把任意读数限制到 0 到 1，再映射到一个字节。验证覆盖任意浮点输入，包括缺失读数 NaN。执行结果为三行 `0`、`128` 和 `255`。
+The [color channel example](../examples/proofs/color.gd) clamps an arbitrary reading to `[0, 1]` and maps it to a byte. Verification covers all floating-point bit patterns including NaN (missing reading). Running it prints three lines: `0`, `128`, and `255`.
 
 ```sh
 bin/gordon verify examples/proofs/color.gd --total --allow-io --erase-contracts -o build/color
 build/color
 ```
 
-[传感器校正](../examples/proofs/affine.gd)把数组中的每个读数乘以比例，再加上偏置。两个循环不变式分别描述已校正的前缀和仍与入口时相同的后缀。契约比较每个结果的原始位，适用于任意长度和所有浮点位模式。可以用 `bin/gordon verify examples/proofs/affine.gd --total` 复现。只把函数体中的 `+ bias` 改成 `- bias`，验证器会报告无法保持前缀不变式。
+[Sensor calibration](../examples/proofs/affine.gd) scales each reading in an array and adds an offset. Two loop invariants describe the calibrated prefix and the suffix still matching entry values. The contract compares raw bits of every result across arbitrary lengths and all floating-point bit patterns. Reproduce with `bin/gordon verify examples/proofs/affine.gd --total`; changing `+ bias` to `- bias` in the body causes prefix-invariant preservation to fail.
 
-对带量词的目标，验证器可以先把每种浮点算术视为输入位到输出位的任意函数，只使用相同输入产生相同输出这一条性质。若放宽后的条件仍无反例，结论对具体的 IEEE 运算也成立。反例必须经精确的浮点语义确认。仅在证明区间被有限展开完全覆盖后，才可用该展开证明目标。参见[浮点编码](../tools/gordon/verify/floats.py)和[求解过程](../tools/gordon/verify/solver.py)。
+For quantified goals, the verifier may first abstract each floating-point operation as an uninterpreted function from input bits to output bits, preserving only congruence (equal inputs produce equal outputs). If the relaxed problem has no counterexample, the property holds under exact IEEE semantics as well. Any counterexample must be confirmed under exact floating-point semantics, and finite unrolling can prove a goal only after proving the unrolling completely covers the range. See [floating-point encoding](../tools/gordon/verify/floats.py) and [the solver pipeline](../tools/gordon/verify/solver.py).
 
-静态验证尚不建模 `parse_float` 和 `str_float` 的十进制转换。启用 `--allow-io` 可输出浮点数，证明不保证写出的文本格式。
+Static verification does not yet model decimal conversions in `parse_float` and `str_float`. With `--allow-io`, floating-point values can be printed, though proofs do not guarantee textual output formatting.
 
-## 只用于证明的契约
+## Proof-Only Contracts
 
-`ghost` 标明条件只参与静态验证。比如[标准库二分查找](../std/src/vec.gd)需要一个已排序的向量，但在每次查询前检查所有元素会使查询变慢。它用以下前置条件描述输入。
+`ghost` marks conditions that participate only in static verification. For example, the [standard library binary search](../std/src/vec.gd) expects a sorted vector, but checking all elements before every query would defeat binary search. It states the input requirement as:
 
 ```gordon
 ghost requires forall(i in 0..len(values), forall(j in i..len(values), values[i] <= values[j]));
 ```
 
-单独验证这个函数时，验证器假设输入满足上述关系，并检查前置条件能够成立。验证调用者时，每个调用点都要证明传入的向量满足它。未验证的代码调用这个函数时，编译器不会插入排序检查。此时调用者仍需保证顺序，传入乱序数据可能得到错误的查找结果。
+When verifying this function alone, the verifier assumes the precondition and checks that it is satisfiable. When verifying callers, each call site must prove the passed vector satisfies it. Unverified callers receive no compiler-inserted sortedness check; callers remain responsible for ordering, and unsorted data can produce wrong results.
 
-`ghost ensures` 在正常返回处证明，`ghost invariant` 在第一次进入及每条回边上证明。函数体内还可以用 `ghost let` 记住某一时刻的值，用 `ghost assert` 证明中间结论。下面摘自[库存调拨](../examples/proofs/transfer.gd)。函数在两个不同货位间移动库存，最后检查总量保持不变。
+`ghost ensures` is proved at normal returns, and `ghost invariant` is proved on initial entry and every back-edge. Inside a function body, `ghost let` snapshots a value at a point in execution and `ghost assert` proves an intermediate fact. The snippet below is from [inventory transfer](../examples/proofs/transfer.gd), moving stock between two distinct slots while checking total conservation:
 
 ```gordon
 ghost let total = checked_add(stock[source], stock[target]);
@@ -202,35 +202,35 @@ stock[target] = checked_add(stock[target], units);
 ghost assert(checked_add(stock[source], stock[target]) == total);
 ```
 
-`total` 记录执行到声明时的和。`old(stock)` 始终指函数入口处的内容。两者在循环里也有这个区别。验证器要证明每次下标访问合法、显式检查的算术没有溢出、断言在所有到达该行的路径上成立。证明成功后，后文可以使用这个结论。可用 `gordon verify examples/proofs/transfer.gd --total` 检查完整例子。
+`total` captures the sum at the declaration site, whereas `old(stock)` always refers to function-entry contents—a distinction that holds inside loops as well. The verifier proves every index access is in bounds, every checked operation does not overflow, and every assertion holds on all paths reaching that line; once proved, subsequent lines may rely on it. Run `gordon verify examples/proofs/transfer.gd --total` to check the complete example.
 
-`ghost let` 使用普通 `let` 的作用域和命名规则。绑定可以保存标量、字符串和不含可变数组的结构体或枚举。可以读取数组元素，不能把数组引用本身存入绑定。绑定只在后续可见的 `ghost` 表达式中使用，不能影响普通条件、断言、返回值或其他运行时行为。`ghost` 表达式和普通契约有相同的纯度、类型和访问安全要求，不能用 `ghost` 修饰 `modifies`、`decreases` 或可变声明。
+`ghost let` follows standard `let` scoping and naming rules. Bindings can store scalars, strings, and structs or enums containing no mutable arrays. They can read array elements, but cannot store an array reference itself. Bindings may appear only in subsequent visible `ghost` expressions and cannot affect regular conditions, assertions, return values, or other runtime behavior. `ghost` expressions share the purity, typing, and access-safety rules of ordinary contracts; `ghost` cannot modify `modifies`, `decreases`, or mutable declarations.
 
-`--dump-ir` 在证明专用的契约表达式或语句节点上标记 `"ghost":true`。普通构建也会检查类型，生成代码前会移除这些节点，所以未经验证的程序不会在错误的 `ghost assert` 处停下。需要运行时检查时请使用 `assert`。`verify --erase-contracts -o PATH` 在验证成功后还能省去普通契约检查，保留普通 `assert`。
+`--dump-ir` tags proof-only contract expressions and statement nodes with `"ghost":true`. Regular builds still type-check them and strip them before code generation, so unverified binaries will not trap on a failing `ghost assert`. Use `assert` when a runtime check is needed. After verification succeeds, `verify --erase-contracts -o PATH` additionally omits regular contract checks while keeping regular `assert`.
 
-两个相邻的 `forall` 可以合成对下标对的全称量化，两个相邻的 `exists` 也可以同样合并。第二个下标的范围仍可以依赖第一个下标。证明不成立时的两个下标无需相同。验证器可以先从反例候选和数组读取中挑选若干下标对，尝试用必要条件排除反例。标准库据此从一次相邻元素扫描推出任意两个下标之间的有序关系。
+Two adjacent `forall` quantifiers can be merged into quantification over index pairs, and similarly for two adjacent `exists` quantifiers. The second index's range may still depend on the first index, and refutation witnesses need not have equal indices. The verifier may first sample index pairs from counterexample candidates and array reads to rule out counterexamples via necessary conditions; the standard library uses this to derive arbitrary pairwise order from a single adjacent-element scan.
 
-对嵌套量词，验证器还可以把相同形式的内层判断替换成一个未解释函数，其参数包含它引用的所有外部值。参数完全相同的判断具有相同真值。原公式的每个模型都可以把这个函数解释为真实的判断，因此弱化后的反例查询不可满足足以证明性质。有候选模型或求解未决时仍需继续查证，只有精确公式的模型可以作为反例。
+For nested quantifiers, the verifier may also replace structurally identical inner predicates with an uninterpreted function parameterized by all captured outer values (identical arguments yield identical truth values). Because every model of the original formula can interpret that function as the real predicate, an unsat relaxed refutation query suffices for a proof. Candidate models or inconclusive results continue into exact verification; only models of the exact formula are reported as counterexamples.
 
-## 泛型函数
+## Generic Functions
 
-验证以[具体实例](language.md#泛型)为单位。`gordon verify examples/generics --total --allow-io` 的报告会分别列出 `demo::value_or[str]` 和 `demo::value_or[demo::Pair[str,i64]]`。用 `--function demo::value_or` 会检查本次编译生成的这两个实例及其调用的函数。若指定的模板没有实例，此命令会报错。未实例化的模板不会产生证明。要检查一个特定组合，可用 `--function 'demo::flip[str,i64]'`。`--emit-smt` 记录具体的参数和返回类型，`replay` 不需要重新实例化源码。
+Verification operates per [concrete instantiation](language.md#generics). `gordon verify examples/generics --total --allow-io` lists `demo::value_or[str]` and `demo::value_or[demo::Pair[str,i64]]` separately. `--function demo::value_or` checks both instantiations produced by this compilation and their callees; naming a template with no instantiations fails. Uninstantiated templates produce no proofs. To target one specific combination, pass `--function 'demo::flip[str,i64]'`. `--emit-smt` records concrete parameter and return types, so `replay` does not need to re-instantiate from source.
 
-## 结构体、枚举与区域
+## Structs, Enums, and Arenas
 
-验证器把不可变结构体表示为字段集合，把枚举表示为受变体范围约束的标签及对应载荷。遇到 `match` 时按标签检查分支，再根据路径合并结果。末尾的 `else` 用一个条件表示所有未列出的标签，只需验证一次。后置条件可以约束 `result.value` 等字段，见[读数归一化示例](../examples/proofs/choices.gd)。反例中的 `.tag` 是从 0 开始的声明顺序，只有选中分支的载荷会显示。
+The verifier models immutable structs as field tuples and enums as a variant tag constrained to valid discriminants plus the corresponding payload. On `match`, arms are checked under their tag constraints and results merged along paths. A trailing `else` arm uses one condition covering all unlisted tags and is verified once. Postconditions can constrain fields such as `result.value`; see [reading normalization](../examples/proofs/choices.gd). In counterexamples, `.tag` is the 0-based declaration index, and only the selected arm's payload is printed.
 
-`==` 和 `!=` 可以直接比较同类型的不可变结构体或枚举。编译器在类型检查时把比较展开为纯函数，因此在报告中可以看到形如 `$eq:Point` 的辅助函数名。证明按字段和当前变体的载荷进行。若要让调用者推导函数返回值等于实参，可写 `ensures result == input;`。值中可能含 NaN 时这个条件未必成立，检查浮点数的原始位可用 `f64_bits`。
+`==` and `!=` compare immutable structs or enums of the same type directly. The compiler expands structural equality into pure functions during type checking, which appear in reports under helper names such as `$eq:Point`. Proofs proceed field by field and over the active variant's payload. To let callers deduce that a return value equals an argument, write `ensures result == input;`. That equality may fail when values contain NaN; check raw floating-point bits with `f64_bits`.
 
-[区间长度](../examples/proofs/interval.gd)演示了如何用 `match` 表达式约束枚举返回值。`ensures match result { Empty => { start == end }, Width(n) => { n > 0 && n == end - start } };` 要求空区间的端点相等，还要求非空区间携带正确的正长度。验证器在每个标签的路径条件下证明对应分支，调用者也能据此证明两个端点相等时 `width(measure(start, end)) == 0`。模式绑定在分支外不可见，后置条件里的模式不能绑定名为 `result` 的变量。
+[Interval width](../examples/proofs/interval.gd) demonstrates constraining an enum return value with a `match` expression: `ensures match result { Empty => { start == end }, Width(n) => { n > 0 && n == end - start } };` requires matching endpoints for an empty interval and an exact positive length for a non-empty one. The verifier proves each arm under its tag's path condition, letting callers prove `width(measure(start, end)) == 0` when endpoints coincide. Pattern bindings stay scoped to their arm, and patterns in postconditions cannot bind a variable named `result`.
 
-支持由整数、浮点数、布尔值、字符串和其他有限结构体或枚举组成的类型。结构体还可以直接拥有数组字段，此时其余字段只能是数组、整数、浮点数、布尔值或字符串。这样的结构体不能再装进其他结构体或枚举。验证器拒绝递归类型、枚举携带可变数组以及展开超过 4096 个节点的类型。`arena` 按局部作用域处理，引用不会逃逸依赖编译器的区域检查。验证器不建模内存回收操作本身。
+Supported types include integers, floats, booleans, strings, and other finite structs or enums. A struct may also directly own array fields if all remaining fields are arrays, integers, floats, booleans, or strings; such a struct cannot be placed inside another struct or enum. The verifier rejects recursive types, enums carrying mutable arrays, and types expanding beyond 4096 nodes. `arena` blocks are handled as local scopes whose non-escaping references rely on the compiler's region check; the verifier does not model memory reclamation itself.
 
-## 字节和数组
+## Bytes and Arrays
 
-`str`、`buf`、`vec32`、`vec` 和 `vecf` 各由一个非负长度和一个 SMT 数组表示。`len` 对前两者返回字节数，对向量返回元素数。`str` 和 `buf` 的读取结果介于 0 和 255 之间。`vec32` 的元素使用 32 位位向量，读取时零扩展到 64 位。`vec` 保留完整的有符号 64 位值。`vecf` 以 64 位位向量存储每个浮点数，初始元素为正零。字符串比较长度和所有有效字节，包括零字节。例如 `len("中\0") == 4`。
+`str`, `buf`, `vec32`, `vec`, and `vecf` are each represented by a non-negative length and an SMT array. `len` returns bytes for the first two and elements for vectors. Reads from `str` and `buf` lie between 0 and 255. `vec32` elements are 32-bit bitvectors, zero-extended to 64 bits on read. `vec` preserves full signed 64-bit values. `vecf` stores each float as a 64-bit bitvector initialized to positive zero. String equality compares length and every valid byte, including embedded null bytes—for example, `len("€\0") == 4`.
 
-可变数组的符号长度还受运行时分配上限约束。给长度字、16 字节对齐、块头和页取整留出空间后，`buf` 最多为 2⁶³−4136 字节，`vec32` 的元素上限为该值除以 4 后向下取整，`vec` 和 `vecf` 则除以 8 后向下取整。每次读写都要证明 `0 <= i && i < len(data)`。这也适用于前置条件、后置条件、不变式和递减度量中的读取。下面的后置条件只在索引合法时读取向量。
+Symbolic lengths of mutable arrays are also bounded by runtime allocation limits. Leaving headroom for the length word, 16-byte alignment, chunk header, and page rounding, `buf` holds at most 2⁶³ − 4136 bytes; `vec32` caps at that limit divided by 4 (floor), and `vec` and `vecf` at that limit divided by 8 (floor). Every read and write must prove `0 <= i && i < len(data)`, including reads in preconditions, postconditions, invariants, and `decreases` measures. The postconditions below read the vector only when the index is valid.
 
 ```gd
 fn lookup_or(values: vec, i: i64, fallback: i64) -> i64
@@ -244,55 +244,55 @@ fn lookup_or(values: vec, i: i64, fallback: i64) -> i64
 }
 ```
 
-数组参数默认只读，可以传给同样经过验证的只读函数。当前函数直接用 `buf(n)`、`vec32(n)`、`vec(n)` 或 `vecf(n)` 新建的局部数组可以写入，初始元素全为零，写入 `buf` 和 `vec32` 分别只保留低 8 位和低 32 位。验证器检查长度非负，并为运行时的长度字段、对齐、块头和页取整保守预留空间。符号长度缺少上界时可能无法证明分配大小。即使证明通过，实际运行仍可能耗尽内存。
+Array parameters are read-only by default and may be passed to other verified read-only functions. Local arrays newly allocated by the current function via `buf(n)`, `vec32(n)`, `vec(n)`, or `vecf(n)` are writable, zero-initialized, and truncate writes to the low 8 bits (`buf`) or low 32 bits (`vec32`). The verifier checks that lengths are non-negative and conservatively reserves space for the runtime length field, alignment, chunk header, and page rounding. A symbolic length without an upper bound may fail the allocation-size check. Even when proved, execution can still exhaust memory.
 
-函数可返回新建的数组或拥有新建数组的结构体。返回从参数借来的数组或含此类数组的结构体会被拒绝。构造结构体时，数组字段须直接传入新的分配表达式或返回新数组的调用，避免让旧名字继续持有同一存储。可以用 `let` 给已有数组、直接持有数组的结构体或它的数组字段另取名字。例如，`let a = queue.values;` 之后对 `a[0]` 的写入也会改变 `queue.values[0]`。验证器在分析循环写集合和调用参数之前解析这些别名。别名不增加写权限，也不能用来规避同一调用中的独占要求。条件选择产生的可写别名、使用 `var` 为可写数组取别名以及重新绑定序列或含数组的结构体仍会被拒绝。循环体可能写入数组时，归纳步骤保留长度并重新引入任意内容。要在循环结束后使用元素的值，应像 [fill_last](../examples/proofs/sequences.gd) 一样显式声明相应的不变式。
+Functions may return newly allocated arrays or structs owning newly allocated arrays, but returning a parameter-borrowed array (or a struct containing one) is rejected. When constructing a struct, array fields must directly receive a fresh allocation expression or a call returning a fresh array so no existing name keeps referencing the same storage. `let` may alias an existing array, an array-owning struct, or one of its array fields—for example, after `let a = queue.values;`, writing `a[0]` also updates `queue.values[0]`. The verifier resolves these aliases before analyzing loop write sets and call arguments. Aliasing grants no extra write permission and cannot bypass call-site exclusivity. Writable aliases produced by conditional selection, `var` aliasing of writable arrays, and rebinding sequences or array-owning structs remain rejected. When a loop body may write an array, the inductive step preserves its length and introduces arbitrary fresh contents; to use element values after the loop, state them explicitly in an invariant as in [fill_last](../examples/proofs/sequences.gd).
 
-`slice` 和 `text` 分别要求半开区间或前缀在输入范围内，`concat` 检查总长度。三者都检查新分配大小。验证器为新字符串建立独立、零填充的字节快照，后续修改原缓冲区不会改变该值。与已知短串比较时按字节检查。某些含符号切片的数组相等问题可能得到 `inconclusive`。
+`slice` and `text` require the half-open subrange or prefix to lie within input bounds; `concat` checks total length; all three check the new allocation size. The verifier models the new string as an independent, zero-padded byte snapshot so later writes to the original buffer do not affect it. Comparisons against short known string literals are checked byte by byte. Some array-equality goals involving symbolic slices may return `inconclusive`.
 
-标准库的 [`int_parse`](stdlib.md#十进制整数) 证明了成功标记与十进制语法及范围条件 `int::fits(s)` 等价，包括任意数量的前导零和正负极值。每个非零数字都给后续前缀的绝对值设定下界，最终不可能有 20 位有效数字。对于至多 19 位的输入，先证明末位之前的前缀可表示，再检查末位。成功时还证明了数值符合逐位乘十加数字并应用符号的 64 位递推，失败时值为 0。
+In the standard library, [`int_parse`](stdlib.md#decimal-integers) proves that the success flag is equivalent to decimal syntax plus the range predicate `int::fits(s)`, covering arbitrary leading zeros and signed extremes. Each non-zero digit sets a lower bound on the magnitude of later prefixes, making 20 significant digits impossible; for inputs of at most 19 digits, the proof shows the prefix before the last digit fits and then checks the final digit. On success, it also proves the numeric value matches the 64-bit multiply-by-ten-and-add recurrence with sign applied; on failure, the value is 0.
 
-`str_count_byte` 证明了读取安全、计数范围、精确出现次数和终止性。`vec_binary_search` 在向量有序的前置条件下，证明了有匹配时返回第一个匹配的位置，无匹配时返回 −1。
+`str_count_byte` proves read safety, count bounds, exact occurrence count, and termination. Under a sorted-vector precondition, `vec_binary_search` proves it returns the first matching index when present and −1 when absent.
 
-## 原地更新与入口值
+## In-Place Updates and Entry Values
 
-[交换元素](../examples/proofs/updates.gd)用 `modifies values;` 声明可写参数。在 `ensures` 或 `invariant` 中，`values[k]` 是当前值，`old(values)[k]` 是本次函数入口对应位置的值。递归的每一层都独立保存入口值，循环中也始终以函数入口为准。只有普通运行时契约用到 `old` 时，普通构建才会复制数组。
+[Element swap](../examples/proofs/updates.gd) declares a writable parameter with `modifies values;`. In `ensures` or `invariant`, `values[k]` is the current value and `old(values)[k]` is the value at entry to the current function. Each recursive frame preserves its own entry snapshot, and inside loops `old(...)` still refers to function entry. Regular builds copy an array only when a non-ghost runtime contract uses `old`.
 
-无论有无返回值，每个函数可在同一条 `modifies` 中列出一个或多个可写参数。每个参数的类型为 `vec`、`vec32`、`vecf`、`buf` 或直接拥有数组的结构体。调用时可以传入具名的新建数组或结构体、自己的可写参数，或其中的数组字段。普通构建会在入口检查所有可写数组是否互不重合，并检查它们是否与其他参数或其直接字段共用存储。只读实参之间可以共享。对写权限、受限聚合类型和局部别名的完整检查由 `verify` 完成。未申请验证的普通代码仍有语言常规的引用语义。
+With or without a return value, a function may list one or more writable parameters in a single `modifies` clause, each typed as `vec`, `vec32`, `vecf`, `buf`, or a struct directly owning arrays. Call sites may pass a named fresh array or struct, one of the caller's own writable parameters, or one of their array fields. Regular builds check at entry that all writable arrays are disjoint from one another and do not share storage with other parameters or their direct fields; read-only arguments may alias freely. Complete checks on write permissions, restricted aggregate types, and local aliases are enforced by `verify`. Unverified regular code keeps normal language reference semantics.
 
-[交换两列的前缀](../examples/proofs/swap_prefix.gd)声明 `modifies x, y;`。调用时传入同一个结构体的两个独立数组字段。每轮循环先证明已处理位置的值分别来自 `old(y)` 和 `old(x)`，再证明其余位置各自保持原值。两个数组的长度可以不同。把第二个实参改为与第一个相同的字段时，`verify` 会拒绝这个调用。示例中的 `old` 只出现在 `ghost` 条款里，普通构建无需复制这两列。
+[Prefix swap](../examples/proofs/swap_prefix.gd) declares `modifies x, y;` and passes two distinct array fields of the same struct at the call site. Each iteration proves processed slots hold values from `old(y)` and `old(x)` respectively while untouched slots retain their entry values. The two arrays need not have the same length. Passing the same field twice is rejected by `verify`. Because `old` appears only in `ghost` clauses here, regular builds copy neither array.
 
-[栈示例](../examples/proofs/stack.gd)把元素数组和栈大小放在同一个 `Stack` 里。`modifies s;` 允许更新其中的数组，`old(s).size[0]` 读取入栈前的大小。`round_trip` 对任意有空间的栈证明压入再弹出的值正确，大小恢复，原有有效元素保持不变。未使用的尾部不受约束。
+The [stack example](../examples/proofs/stack.gd) places the element array and stack size in one `Stack` struct. `modifies s;` allows mutating its arrays, and `old(s).size[0]` reads the pre-push size. For any stack with free capacity, `round_trip` proves that pushing and popping returns the pushed value, restores the size, and preserves prior live elements while leaving unused tail slots unconstrained.
 
-参数从左到右求值。先传入的数组引用会看到后续实参对内容的更改，已经读取的标量和复制出的字符串保留原值。例如 `text(a, fill(a))` 会先调用 `fill`，再用其返回值作为长度复制更新后的内容。`&&` 和 `||` 右侧的写入仅在该侧实际求值时发生。若 `while` 的条件会修改数组，验证器还会比较相邻两次进入循环体时的度量，防止条件把已减小的值重新增大。
+Arguments evaluate left to right. An array reference passed earlier sees writes performed by later arguments, whereas already-read scalars and copied strings retain their original values—for example, `text(a, fill(a))` calls `fill` first and then copies the updated contents up to the returned length. Writes on the right-hand side of `&&` or `||` happen only if that side executes. If a `while` condition mutates an array, the verifier also compares the measure across consecutive loop-body entries so the condition cannot increase a decreased measure.
 
-调用后验证器保留数组长度，为内容引入全新的符号值，再用已证明的后置条件约束它。要让调用者依赖未修改区域，需像下面这样明确描述。嵌套在分支、`arena`、`match` 和循环内的修改调用也计入循环的写集合。
+Across a modifying call, the verifier preserves array lengths, introduces fresh symbolic contents, and constrains them solely via the callee's proved postconditions. To let callers depend on unmodified regions, write frame conditions explicitly as below. Modifying calls nested inside branches, `arena`, `match`, or inner loops count toward the enclosing loop's write set.
 
 ```gd
 ensures forall(k in 0..len(values), k == i || k == j || values[k] == old(values)[k]);
 ```
 
-### 元素出现次数
+### Element Multiplicity
 
-在 `ghost` 条款中，`permutation(a, b)` 表示两个数组长度相等，且任意值的出现次数相同。比如 `[2, 2, 9]` 与 `[9, 2, 2]` 满足这个条件，和 `[2, 9, 9]` 不满足。用下面的后置条件说明一个操作可以改变顺序，但不会丢失或复制元素。
+In `ghost` clauses, `permutation(a, b)` states that two arrays have equal length and identical element multiplicities—for instance, `[2, 2, 9]` and `[9, 2, 2]` satisfy it, whereas `[2, 9, 9]` does not. Use the postcondition below to state that an operation may reorder elements without dropping or duplicating any.
 
 ```gd
 ghost ensures permutation(values, old(values));
 ```
 
-两个参数必须同为 `buf`、`vec32`、`vec` 或 `vecf`。比较以实际存储的位模式为准，`buf` 和 `vec32` 会先截断写入值。`vecf` 区分正负零和不同的 NaN 位模式。该谓词只用于静态证明，不能放在量词内部。普通构建不会为它复制数组或计算频率。[反转示例](../examples/proofs/permutation.gd)展示如何把交换的保证传递给整个循环。
+Both arguments must share the same array type (`buf`, `vec32`, `vec`, or `vecf`). Comparison operates on stored bit patterns: `buf` and `vec32` truncate written values first, and `vecf` distinguishes `+0.0` from `-0.0` as well as distinct NaN bit patterns. This predicate is proof-only and cannot appear inside quantifiers. Regular builds neither copy arrays nor compute frequencies for it. The [reversal example](../examples/proofs/permutation.gd) shows how to propagate a swap's guarantee through an entire loop.
 
-验证器对每个输入建立取值到出现次数的映射。单点写入先把旧值减计一次，再把写入后的值加计一次。条件分支选择实际路径上的映射，函数调用和循环归纳引入新的符号内容。初次证明可以让输入的频率任意取值，只有在这个更宽松的问题已经无解时才接受证明。判定路径可行或给出反例时，输入的频率必须精确匹配可见区间的所有元素。短数组可以逐项构造模型，其余情况用从空表逐项累加的量化递推式求解。
+The verifier maintains a value-to-count map per input. A single-element write decrements the overwritten value's count by one and increments the written value's count by one. Branches select the map along the taken path; calls and loop induction introduce fresh symbolic contents. Initial proof attempts may leave input frequencies unconstrained, accepting a proof only if that relaxed query is already unsat. When checking path feasibility or constructing counterexamples, input frequencies must match every element in the visible range exactly: short arrays construct explicit element-wise models, while general cases use a quantified recurrence accumulating from an empty map.
 
-## 有界量词
+## Bounded Quantifiers
 
-`forall` 与 `exists` 分别表达半开区间上的全称和存在条件，见[查找首个负数和填充数组](../examples/proofs/quantified.gd)。区间使用有符号比较，允许空区间、负下界和嵌套。运行时会短路，验证器则保守地要求任一下标求值都安全。例子 `exists(i in 0..2, i == 0 || 1 / (i - 1) > 0)` 运行时在 0 处成功，验证器仍会拒绝对 1 求值时的零除。
+`forall` and `exists` express universal and existential conditions over half-open ranges; see [finding the first negative element and filling an array](../examples/proofs/quantified.gd). Ranges use signed comparisons and permit empty intervals, negative lower bounds, and nesting. Evaluation short-circuits at runtime, whereas the verifier conservatively requires every in-range index to evaluate safely: `exists(i in 0..2, i == 0 || 1 / (i - 1) > 0)` succeeds at `i == 0` at runtime, yet the verifier still rejects the division by zero at `i == 1`.
 
-验证器直接编码带位向量下标的量词，不对区间长度设置展开上限。证明有时会先检查一组必要实例。弱化后的条件若已无解，原条件也无解。候选反例仍须完整求解，判定可行性时也只接受满足完整公式的模型。例如，遇到多个契约叠加时，验证器可先求解一个更强的问题，要求所有非空区间都落在 `[0, 16)` 内，并逐项检查其中的每个下标。找到的模型可证实路径可行，没找到时仍需完整求解。试探性查询无结论会回到完整查询，最终超时或 `unknown` 不会被计作证明。
+The verifier encodes bitvector-indexed quantifiers directly with no unrolling limit on range length. Proof search may first check a set of necessary instances: if the weakened condition is already unsat, the full condition is unsat too. Candidate counterexamples still require full verification, and feasibility checks accept only models satisfying the full formula. When multiple contracts stack, for instance, the verifier may first solve a strengthened query requiring all non-empty ranges to lie within `[0, 16)` and checking each index explicitly; any model found confirms reachability, while finding none falls back to the full query. Inconclusive heuristic queries always fall back to the full query, and final timeouts or `unknown` never count as proofs.
 
-长调用链也可以先单独证明有限展开覆盖了所有可能的下标。验证器保留路径条件和待检查的反例条件，暂时允许量词结果任意取值，检查是否仍有某个区间超出展开范围。对于嵌套量词，内层区间的边界随外层下标重新计算。只有这个越界问题无解时，有限展开才等价于完整问题，既能证明断言，也能给出反例。若无法证明覆盖，仍按原范围求解。
+For deep call chains, the verifier can also prove separately that finite unrolling covers every possible index. Keeping the path condition and negated goal while temporarily leaving quantifier results unconstrained, it checks whether any range can exceed the unrolling bound (recomputing inner range bounds for each outer index in nested quantifiers). Only when that out-of-range query is unsat is finite unrolling equivalent to the full problem for both proofs and counterexamples; otherwise the original range is solved directly.
 
-## 循环归纳
+## Loop Induction
 
 ```gd
 fn transfer(n: i64) -> i64
@@ -313,28 +313,28 @@ fn transfer(n: i64) -> i64
 }
 ```
 
-1. 在第一次判断条件前证明所有 `invariant`，包括循环一次都不执行的情况。
-2. 对循环体可能修改的每个外层变量引入任意新值，包括嵌套循环中的修改。假设不变式成立，检查条件为真时的一次任意迭代。
-3. 对正常回到循环头和 `continue` 的路径证明不变式仍成立。有 `decreases` 时，还要证明每次进入循环体时度量非负，并在每条回边上严格变小。
-4. 条件为假时可由不变式推出 `rest == 0`，从而得到 `moved == n`。`break` 直接退出，保留退出点状态，不能假设循环条件此时为假。`return` 直接检查函数后置条件。
+1. Prove every `invariant` before the first condition evaluation, including the zero-iteration case.
+2. Introduce fresh arbitrary values for every outer variable the loop body may modify, including writes inside nested loops. Assume the invariants hold and verify one arbitrary iteration where the condition is true.
+3. Prove the invariants hold on normal back-edges to the loop header and on `continue` paths. When `decreases` is present, also prove the measure is non-negative on every body entry and strictly smaller on every back-edge.
+4. When the condition is false, the invariants imply `rest == 0` and thus `moved == n`. `break` exits directly with the break-site state without assuming the loop condition is false. `return` checks function postconditions directly.
 
-对于没有显式不变式且以 `i < len(s)` 为首个判断的简单扫描，若循环体仅在顶层用 `i = i + 1` 更新一次下标，验证器会尝试推导下标范围。它分别证明初始状态和回边满足该范围，并把两次检查标为 `inferred invariant`。其他未声明不变式的循环只保留未修改变量的事实和数组长度。没有 `decreases` 时仍检查安全性和正常返回的契约。若所有可达路径都直接跳出循环，验证器也可证明它没有可达回边。证明不依赖循环展开次数。
+For simple scans lacking explicit invariants whose first check is `i < len(s)` and whose body updates `i` once at top level via `i = i + 1`, the verifier attempts to infer the index range, proves both initialization and back-edge preservation, and labels those checks `inferred invariant`. Other unannotated loops preserve only unmodified facts and array lengths. Without `decreases`, safety and normal-return contracts are still checked; if every reachable path exits the loop immediately, the verifier can also prove there is no reachable back-edge. Proofs do not depend on loop unrolling counts.
 
-首次判断若能证明为假，验证器保留循环前的状态，仍检查初始不变式及条件本身的求值安全。`for i in lo..hi` 使用进入循环时保存的边界。验证器证明私有游标满足归纳范围，并在每条回边上用有符号比较证明游标严格递增。有限整数域保证终止，无需求值可能溢出的 `hi - lo`。显式写在 `for` 上的不变式会与自动推导的范围一起检查。循环头用下一个下标检查已处理的前缀，`continue` 也必须保持这些性质。
+If the first condition check can be proved false, the verifier retains pre-loop state while still checking initial invariants and evaluation safety of the condition itself. `for i in lo..hi` snapshots its bounds on loop entry. The verifier proves a private cursor stays within the inductive range and strictly increases under signed comparison on every back-edge; the finite integer domain guarantees termination without computing a potentially overflowing `hi - lo`. Explicit invariants on `for` are checked alongside the inferred range. At the loop header, the next index describes the processed prefix, and `continue` must preserve those invariants as well.
 
-### 等差求和与整数乘法
+### Arithmetic Series and Integer Multiplication
 
-[等差求和](../examples/proofs/series.gd)从逐项累加的循环出发，证明任意有符号区间的结果与首项、公差和三角数的公式一致。逆序和空区间得到零。正向区间按无符号约定将 `n = hi - lo` 解释成迭代次数。程序先按奇偶性证明 `triangle(n + 1) == triangle(n) + n`，再用循环不变式证明每次迭代都保持求和公式。这里 `n != -1` 只限制仍要前进一步的计数，最终计数可达到 2⁶⁴−1。证明覆盖源级整数恒等式。不同目标上的寄存器使用和实际指令另做差分测试。
+[Arithmetic series](../examples/proofs/series.gd) starts from a term-by-term accumulation loop and proves that for any signed interval, the result matches the closed form using first term, stride, and triangular numbers. Reversed and empty intervals produce zero; non-empty forward intervals interpret `n = hi - lo` unsigned as the iteration count. The program first proves `triangle(n + 1) == triangle(n) + n` by parity, then uses a loop invariant to preserve the summation formula across iterations. Here `n != -1` constrains only counts that still step forward; the final count may reach 2⁶⁴ − 1. Proofs cover source-level integer identities; target register usage and machine instructions undergo separate differential testing.
 
-[三次多项式求和](../examples/proofs/polynomial.gd)分三步验证更高次的情形。`cubic_term` 证明即使采样点跨过有符号整数上限，四个相邻点的差分仍可还原任意三次及以下多项式。`accumulate` 用循环不变式证明按下标逐项累加的结果等于闭式，覆盖任意初值、空区间和跨零区间。`polynomial` 核对后端采用的因式分解。三者共用同一个 `closed` 定义。示例中有些函数带后置条件且函数体为空，验证器仍需对所有满足前置条件的实参证明这些等式。
+[Cubic polynomial summation](../examples/proofs/polynomial.gd) verifies higher degrees in three steps. `cubic_term` proves that differences of four consecutive sample points recover any polynomial of degree at most 3 even when sample points wrap past `i64` max. `accumulate` proves via a loop invariant that index-by-index summation equals the closed form for arbitrary initial values, empty ranges, and ranges crossing zero. `polynomial` verifies the factorization used by the backend. All three share one `closed` definition. Some functions in the example have postconditions and empty bodies, and the verifier still proves those equalities for all inputs satisfying their preconditions.
 
-对包含多次符号乘法的整数目标，验证器可以先把乘法放宽为相同输入产生相同输出的任意函数。放宽后仍然无解时，原目标也无解。若有解或求解器无法确定，则用完整的 64 位乘法复核。路径可达性和反例始终使用精确乘法。
+For integer goals containing multiple symbolic multiplications, the verifier may first relax multiplication to an uninterpreted function preserving only congruence. If the relaxed query is unsat, the original goal is unsat too; if sat or inconclusive, full 64-bit multiplication re-checks it. Path reachability and counterexamples always use exact multiplication.
 
-### 验证后分块读取
+### Verified Chunked Reading
 
-[循环下标证明](../examples/proofs/range_guard.gd)直接用 `u64` 比较距离。`flipped_order` 另行证明翻转双方最高位再做有符号比较与之等价。即使 `lo` 和 `hi` 跨零、迭代次数超过有符号最大值，非空循环中的 `cursor - lo` 按无符号解释仍小于 `hi - lo`。结合首下标和剩余长度的入口判断，就能证明所有 `cursor + bias` 都在界内。证明覆盖 64 位整数关系。编译器对绑定稳定性的分析和指令编码仍须独立测试。
+[Loop index guard proof](../examples/proofs/range_guard.gd) compares distances directly in `u64`. `flipped_order` separately proves that flipping the top bit of both operands and performing a signed comparison is equivalent. Even when `lo` and `hi` straddle zero and the iteration count exceeds signed max, `cursor - lo` interpreted unsigned stays strictly below `hi - lo` inside any non-empty loop. Combined with entry checks on the first index and remaining length, this proves every `cursor + bias` stays in bounds. The proof covers 64-bit integer arithmetic; compiler binding-stability analysis and instruction encoding still require separate testing.
 
-[行数统计](../examples/proofs/line_count.gd)证明了任意输入上读取下标有效、结果介于零和字节数之间，并且结果恰好等于 LF 的个数。循环不变式 `lines == count_if(k in 0..i, data[k] == '\n')` 描述已检查的前缀。把递增语句改为 `lines = 1;` 再验证，就会得到不变式无法保持的反例。
+[Line counting](../examples/proofs/line_count.gd) proves read safety, a result between zero and byte length, and exact equality with the LF count on arbitrary inputs. The loop invariant `lines == count_if(k in 0..i, data[k] == '\n')` tracks the scanned prefix. Changing the increment to `lines = 1;` and re-verifying yields an invariant-preservation counterexample.
 
 ```sh
 bin/gordon verify examples/proofs/line_count.gd --allow-io --total \
@@ -343,19 +343,19 @@ printf 'a\nb\n' | build/lines
 bin/gordon replay build/lines-proof --binary build/lines
 ```
 
-普通构建保留前缀检查，长输入可能需要反复扫描。通过证明并显式去除契约后，循环外只剩总长度查询或标量结果，编译器就能按块读取。若程序本身还在其他位置读取内容，编译器会保留完整输入。
+Regular builds retain prefix checks, so long inputs may require repeated scans. Once verified and built with `--erase-contracts`, only the total length query or scalar result remains outside the loop, allowing the compiler to read input in chunks. If the program reads input contents elsewhere, the compiler keeps the full buffer.
 
-[计数模型](../tools/gordon/verify/counts.py)使用 64 位前缀和。对同一条件和相同的外部变量值，每个被访问的下标 `j` 都满足 `P[j+1] = P[j] + (条件成立时为 1，否则为 0)`。非空区间上的结果为 `P[hi] - P[lo]`，空区间为零。这一等式按 64 位回绕运算，区间顺序仍按有符号整数判断。修改数组或捕获的值后，验证器会区分不同版本。
+The [counting model](../tools/gordon/verify/counts.py) uses 64-bit prefix sums. For a fixed predicate and captured outer values, every visited index `j` satisfies `P[j+1] = P[j] + (1 if the predicate holds, else 0)`. A non-empty range produces `P[hi] - P[lo]`, and an empty range produces 0, using 64-bit wrapping arithmetic while range order remains signed. Modifying an array or captured value creates a distinct version.
 
-单层 `forall` 或 `exists` 的条件可以使用 `count_if`。例如 `forall(b in 0..len(bins), bins[b] == count_if(j in 0..i, a[j] == b))` 表示每个桶都等于已处理前缀中该值的出现次数。前缀函数以捕获值为参数，同一条件在同一数组版本上可以按桶取值。路径条件、计数上下界和递推约束都随外层下标重新绑定。即使外层是 `exists`，每个候选下标上的计数也必须正确。若计数条件仅比较下标和一个与该下标无关的值，验证器可以直接计算区间中小于、等于或大于该值的元素个数。
+A single-level `forall` or `exists` body may use `count_if`—for example, `forall(b in 0..len(bins), bins[b] == count_if(j in 0..i, a[j] == b))` states that each bucket equals that value's count in the processed prefix. Prefix functions take captured values as arguments so one predicate on one array version can be queried per bucket. Path conditions, count bounds, and recurrence axioms rebind to the outer index. Even under an outer `exists`, counts must be exact at every candidate index. When a counting predicate simply compares an index against an index-independent value, the verifier computes the count of `<`, `==`, or `>` elements in the range directly.
 
-在两层或更多量词的条件内、`count_if` 的条件内或 `fold_left` 的单步表达式内使用计数仍会被拒绝。这些位置及单层量词的条件内也不能使用 `fold_left`。
+Using `count_if` inside two or more quantifier layers, inside another `count_if`, or inside a `fold_left` step expression is rejected. `fold_left` is also rejected in those positions and inside single-level quantifiers.
 
-验证器可以先在短区间内找反例。遇到具体数字串等有限输入时，验证器可先单独证明当前公式涉及的每个区间都落在展开范围内，再用逐项约束取代量词。任意一个区间超出范围，或区间大小无法确定时，就不能依靠这条路径给出证明。只在短区间内找不到反例不足以证明一般结论。对于长区间，只有必要条件已不可满足或完整量化公式排除了反例时才接受证明。复杂条件可能导致求解超时。
+The verifier may first look for counterexamples on short ranges. For finite inputs such as concrete digit strings, it can separately prove that every range in the formula lies within the unrolling bound and then replace quantifiers with element-wise constraints. If any range exceeds the bound or has undetermined size, this path cannot yield a proof. Failing to find a counterexample on short ranges never proves a general statement. On long ranges, proofs succeed only when necessary conditions are already unsat or the full quantified formula excludes counterexamples. Complex predicates may time out.
 
-### 顺序累积
+### Sequential Folding
 
-[带初值求和](../examples/proofs/sum.gd)把循环处理到的前缀和 `fold_left` 联系起来。每次迭代前，变量 `sum` 都等于从 `seed` 开始依次加上前 `i` 项的结果。退出时，前缀覆盖整个向量。把循环里的加号改成减号，可以得到不变式无法保持的反例。
+[Seeded summation](../examples/proofs/sum.gd) links the loop's processed prefix to `fold_left`. Before each iteration, `sum` equals the result of adding the first `i` elements starting from `seed`; on exit, the prefix covers the full vector. Changing `+` to `-` in the loop produces an invariant-preservation counterexample.
 
 ```sh
 bin/gordon verify examples/proofs/sum.gd --total --erase-contracts \
@@ -364,27 +364,27 @@ build/sum
 bin/gordon replay build/sum-proof --binary build/sum
 ```
 
-[顺序累积模型](../tools/gordon/verify/counts.py)令 `P[lo] = seed`，对 `lo <= j < hi` 约束 `P[j+1] = step(j, P[j])`。非空区间返回 `P[hi]`，否则返回初值。每个前缀的类型取自初值。`i64` 和 `u64` 的普通加法都按 64 位回绕，比较和除法保留各自的符号规则。`f64` 按下标顺序逐步舍入，`bool` 也要计算每一步。即使下标和累积变量换名，只要初值、起点、单步规则及其捕获的值相同，就能引用相同的前缀。
+The [sequential folding model](../tools/gordon/verify/counts.py) sets `P[lo] = seed` and constrains `P[j+1] = step(j, P[j])` for `lo <= j < hi`, returning `P[hi]` on non-empty ranges and `seed` otherwise. Prefix type is taken from `seed`. `i64` and `u64` addition wraps modulo 64 bits while comparisons and division preserve their signedness. `f64` rounds sequentially in index order, and `bool` evaluates every step. Even when the index or accumulator variable is renamed, folds with the same seed, start index, step rule, and captured values share the same prefix function.
 
-验证器采用保守的安全条件。它检查范围内的每个下标和该类型的任意累积值，所以仅靠累积过程保证除数非零或下标合法时，程序可能无法通过验证。单步表达式或其他量词的条件中不能再嵌套计数或累积，这一限制同样适用于展开后的纯函数。空区间仍然需要证明初值的求值安全。
+The verifier enforces a conservative safety condition: it checks every index in range against an arbitrary accumulator value of that type, so programs whose non-zero divisor or index bounds depend on values accumulated during the fold may fail verification. Step expressions and other quantifier bodies cannot nest `count_if` or `fold_left`, including after pure-function expansion. Empty ranges still require proving evaluation safety of `seed`.
 
-## 直接递归和互相递归
+## Direct and Mutual Recursion
 
-[distance](../examples/proofs/recursion.gd) 使用函数级 `decreases hi - lo;`。验证器先在前置条件下证明入口度量非负。每次递归调用时，它先证明实参满足被调函数的前置条件，且新度量非负、严格小于调用者的入口值，然后才能把被调函数的后置条件作为归纳假设。
+[distance](../examples/proofs/recursion.gd) uses a function-level `decreases hi - lo;`. The verifier first proves the entry measure is non-negative under the preconditions. At every recursive call, it proves the arguments satisfy the callee's preconditions and the new measure is non-negative and strictly less than the caller's entry value before assuming the callee's postconditions as an inductive hypothesis.
 
-[判断奇偶](../examples/proofs/mutual.gd)中，`even(n)` 调用 `odd(n - 1)`，`odd(n)` 又调用 `even(n - 1)`。两者从 0 开始分别给出基例，每条边都严格下降。以下命令只选择了一个入口，验证仍会检查两个函数。
+In [parity checking](../examples/proofs/mutual.gd), `even(n)` calls `odd(n - 1)` and `odd(n)` calls `even(n - 1)`. Each defines its base case at 0, and every call edge strictly decreases the measure. Selecting one entry point verifies both functions:
 
 ```sh
 gordon verify examples/proofs/mutual.gd --function even --total
 ```
 
-递归环内的函数可以使用不同的表达式，但必须能在同一非负整数尺度上比较。缺少度量时，验证器拒绝该组。把示例中的 `odd(n - 1)` 改成 `odd(n)`，即使另一条边继续下降，这条边也会因度量相等而出现反例。保留契约的程序在运行到这一步时会报告 `function decreases` 错误。
+Functions in a recursive cycle may use different expressions provided they compare on the same non-negative integer scale; omitting a measure rejects the whole cycle. Changing `odd(n - 1)` to `odd(n)` yields a counterexample on that edge for an unchanged measure even though the other edge still decreases. A binary built with contracts retained fails at runtime with a `function decreases` error.
 
-即使证明了终止性，深递归仍可能耗尽机器栈。某些直接尾递归会复用栈帧，详见[架构](architecture.md)。
+Even with termination proved, deep recursion can still exhaust the machine stack. Certain direct tail calls reuse stack frames; see [Architecture](architecture.md).
 
-## 复现失败
+## Reproducing Failures
 
-[负例](../examples/proofs/counterexamples.gd) 中每个函数都是独立的失败用例。以下命令都应返回非零状态。
+Each function in the [negative examples](../examples/proofs/counterexamples.gd) is a standalone failing case; every command below exits non-zero.
 
 ```sh
 bin/gordon verify examples/proofs/counterexamples.gd --function overflow
@@ -394,10 +394,10 @@ bin/gordon verify examples/proofs/counterexamples.gd --function stalled
 bin/gordon verify examples/proofs/counterexamples.gd --function impossible
 ```
 
-`overflow` 在 `x = 9223372036854775807` 时回绕，`unsafe_division` 在 `d = 0` 时会触发运行时错误。`overshoot` 每次加 2，无法保持上界。`stalled` 在 1 处反复执行 `continue`，度量没有变小。`impossible` 的两个前置条件没有共同解。
+`overflow` wraps at `x = 9223372036854775807`, and `unsafe_division` traps at `d = 0`. `overshoot` increments by 2 and violates its upper bound. `stalled` repeats `continue` at 1 without decreasing its measure. `impossible` has unsatisfiable preconditions.
 
-## 证明范围
+## Verification Scope
 
-支持 `i64`、`u64`、`f64`、`bool`、`void` 返回、上述受限序列和聚合类型、常量、局部绑定与赋值、标量运算、分支、循环、提前返回、`arena`、`assert` 和带有递减度量的直接递归与互相递归。拒绝可变全局状态、其他未建模类型、无度量递归、文件操作、`monotonic_ns` 计时以及 `parse_int`、`parse_uint`、`str_uint` 等未建模内置调用。需要验证无符号解析时，可改用 [`std::parse_u64`](stdlib.md#整数)。标准输入输出需要显式选择 `--allow-io`。无条件转移后同一块内的剩余语句也会被拒绝。
+Supported constructs include `i64`, `u64`, `f64`, `bool`, `void` returns, the restricted sequence and aggregate types above, constants, local bindings and assignments, scalar operations, branches, loops, early returns, `arena`, `assert`, and direct or mutual recursion with `decreases` measures. Rejected constructs include mutable global state, other unmodeled types, unmeasured recursion, file operations, `monotonic_ns` timing, and unmodeled built-in calls such as `parse_int`, `parse_uint`, and `str_uint`. For verified unsigned parsing, use [`std::parse_u64`](stdlib.md#integers) instead. Standard I/O requires `--allow-io`. Trailing statements in the same block after an unconditional transfer of control are also rejected.
 
-证明依赖编译器给出的类型和绑定、验证器的语义编码以及 Z3 的求解结果。结论针对所选函数的 IR。它不覆盖编译器后端、运行时实现、全局初始化、机器栈空间或其他资源耗尽，也不保证契约完整表达了业务意图。
+Proofs rely on compiler-supplied types and bindings, the verifier's semantic encoding, and Z3's solver decisions. Conclusions apply to the IR of the selected functions only. They do not cover compiler backends, the runtime implementation, global initialization, machine stack space, or other resource exhaustion, nor do they guarantee that contracts fully capture intended business logic.

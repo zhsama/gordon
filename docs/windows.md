@@ -1,41 +1,41 @@
-# 生成 Windows 控制台程序
+# Building Windows Console Programs
 
-`x86_64-windows` 和 `aarch64-windows` 默认使用 Gordon 自建后端。编译器直接写出 PE32+ 可执行文件。生成的程序使用 Windows 自带的 `KERNEL32.dll` 和 `SHELL32.dll`，无需单独分发运行库、Zig 或 Python。项目管理与 LSP 使用的 Python 属于开发工具。
+`x86_64-windows` and `aarch64-windows` use Gordon's built-in backend by default, emitting PE32+ executables directly. Generated programs depend only on Windows' built-in `KERNEL32.dll` and `SHELL32.dll`, requiring no redistributed runtime libraries, Zig, or Python. Python used for project management and the LSP is a development-time tool only.
 
-## 构建与检查
+## Building and Inspecting
 
-在已构建的源码目录里，以下两条命令都不需要外部汇编器、链接器或 Windows SDK。
+From a built source directory, neither command below requires an external assembler, linker, or Windows SDK:
 
 ```sh
 gordon build examples/language/events.gd --target x86_64-windows -o events-x64.exe
 gordon build examples/language/events.gd --target aarch64-windows -o events-arm64.exe
 ```
 
-低层编译器选项分别是 `gordonc --emit-x86_64-pe` 和 `gordonc --emit-arm64-pe`。要在 Windows 上用现有编译器重建它自己，请在解压后的工具链中执行 `gordon bootstrap`。使用新文件名保存结果，系统可能会锁定正在运行的程序。
+The low-level compiler flags are `gordonc --emit-x86_64-pe` and `gordonc --emit-arm64-pe`. To rebuild the compiler with itself on Windows, run `gordon bootstrap` from an extracted toolchain. Save the result under a new filename, as Windows may lock a running executable.
 
-需要 LLVM 优化时请选 `--backend llvm`。要检查自建后端输出的汇编并独立链接，可执行以下两步。后一条在 Linux 交叉构建时需要 Zig。
+Select `--backend llvm` when you want LLVM optimizations. To inspect assembly emitted by the built-in backend and link it separately, run the two steps below (the second step requires Zig when cross-building on Linux):
 
 ```sh
 gordon build examples/language/events.gd --emit-x86_64-windows -o events.s
 gordon link events.s --target x86_64-windows -o via-asm.exe
 ```
 
-## 调用与栈帧
+## Calling Conventions and Stack Frames
 
-内部调用把每个值放在一个 64 位字里，包括浮点数的原始位和递归终止性检查参数。对外部语言公开函数时，请用 [C ABI 导出](interop.md)生成签名和包装函数。
+Internal calls pass every value as a 64-bit word, including raw floating-point bits and recursion termination measures. To expose functions to other languages, use [C ABI exports](interop.md) to generate declarations and wrappers.
 
-- [x64 编码器](../compiler/x64_encode.gd)使用 RCX、RDX、R8、R9 传递前四个字，调用方留出 32 字节供被调用函数保存参数。大帧先逐页探测，再调整 RSP。RBP 指向固定帧，计算表达式时可以临时改变栈深度。参见微软的 [x64 调用约定](https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention?view=msvc-170)和[展开信息](https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64?view=msvc-170)。
-- [ARM64 编码器](../compiler/a64_frame.gd)用 x0 至 x7 传递前八个字，不使用平台保留的 x18。x29 指向保存的帧记录。超过单条展开记录长度的函数按指令边界分段，保持尾声完整。参见微软的 [ARM64 调用约定](https://learn.microsoft.com/en-us/cpp/build/arm64-windows-abi-conventions?view=msvc-170)和[展开信息](https://learn.microsoft.com/en-us/cpp/build/arm64-exception-handling?view=msvc-170)。
-- 两种架构均在调用点保持 16 字节栈对齐。程序使用宽字符命令行与文件路径，语言层以 UTF-8 表示路径。标准输入输出按字节读写。
+- The [x64 encoder](../compiler/x64_encode.gd) passes the first four words in `RCX`, `RDX`, `R8`, and `R9`, with the caller reserving 32 bytes of shadow space for the callee. Large frames probe stack pages before adjusting `RSP`. `RBP` holds a fixed frame pointer so expression evaluation may temporarily adjust stack depth. See Microsoft's [x64 calling convention](https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention?view=msvc-170) and [unwind data](https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64?view=msvc-170).
+- The [ARM64 encoder](../compiler/a64_frame.gd) passes the first eight words in `x0` through `x7`, leaves the platform-reserved `x18` untouched, and stores the frame record in `x29`. Functions exceeding the length of a single unwind record are split on instruction boundaries while keeping epilogs intact. See Microsoft's [ARM64 ABI conventions](https://learn.microsoft.com/en-us/cpp/build/arm64-windows-abi-conventions?view=msvc-170) and [exception handling](https://learn.microsoft.com/en-us/cpp/build/arm64-exception-handling?view=msvc-170).
+- Both architectures maintain 16-byte stack alignment at call sites. Executables use wide-character command lines and file paths while exposing UTF-8 paths at the language level. Standard input and output operate on raw bytes.
 
-## 从运行时源码重建
+## Rebuilding from Runtime Source
 
-[Windows 启动代码](../runtime/windows.c)复用公共的标量运算、分配和 I/O 接口。[重建脚本](../runtime/windows.py)使用固定 Zig 0.17.1 生成两种架构的运行时，保存到 [windows.json](../runtime/windows.json)。从种子构建时只需校验源码摘要、文件布局和符号。要自行核对快照与源码是否一致，请在 Linux x86-64 上执行以下命令。
+The [Windows startup code](../runtime/windows.c) reuses Gordon's common scalar operations, allocator, and I/O interfaces. The [rebuild script](../runtime/windows.py) uses pinned Zig 0.17.1 to generate runtimes for both architectures and writes them to [windows.json](../runtime/windows.json). Seed builds only verify source digests, layout, and symbols. To check that the snapshot matches the runtime source on Linux x86-64, run:
 
 ```sh
 python3 runtime/windows.py --check
 ```
 
-维护者修改运行时后用 `--update` 重新生成快照，再执行 `./build.py`。[PE 写出器](../compiler/pe.gd)按[微软 PE 格式](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format)分开安排指令、只读数据和零初始化的变量，合并运行时和用户函数的展开表。文件按 512 字节对齐，内存按 4096 字节对齐。ARM64 页相对寻址使用装载后的地址。
+After modifying the runtime, maintainers regenerate the snapshot with `--update` and run `./build.py`. The [PE writer](../compiler/pe.gd) lays out instructions, read-only data, and zero-initialized globals in separate sections per the [Microsoft PE format](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format) and merges runtime and user unwind tables. File alignment is 512 bytes and memory alignment is 4096 bytes. ARM64 page-relative addressing computes offsets from loaded addresses.
 
-[回归测试](../tests/test_pe.py)核对节边界和完整展开范围。在 Linux 上可为 `GORDON_WINE` 和 `GORDON_WINE_ARM64` 分别指定两个架构的 Wine 入口，再运行回归测试或[平台矩阵](targets.md#如何复查)（平台矩阵中也可用 `--wine`、`--wine-arm64` 或 `--runner` 显式覆盖）。本次使用 Wine 10.0（x64）及 QEMU + Wine 10.0（ARM64）运行了原生直出、统一安装器、中文路径与多包工作区、LSP、Z3 验证回放，并以 Windows Clang 23.1.8 在双架构跑通了 `--backend llvm`/`--backend c` 与三后端自举。Wine 与 QEMU 属于兼容/模拟环境，不等同于原生 Windows 真机（未在 Windows 真机测试 NTFS 重解析点/文件锁语义、Defender/SmartScreen 或原生控制台）。另据实测，在 Wine 10.0 下 x64 `zig.exe cc` 独立调用自身即因缓存与系统库查询报错（属 Wine 兼容层限制，不代表真机 Windows 行为），ARM64 侧未测 Zig。
+[Regression tests](../tests/test_pe.py) check section boundaries and full unwind coverage. On Linux, set `GORDON_WINE` and `GORDON_WINE_ARM64` to the Wine entry points for each architecture before running the regression tests or the [target matrix](targets.md#how-to-verify) (the target matrix also accepts explicit `--wine`, `--wine-arm64`, or `--runner` overrides). Validation used Wine 10.0 (x64) and QEMU + Wine 10.0 (ARM64) to test direct native emission, the unified installer, non-ASCII (Chinese) paths and multi-package workspaces, the LSP, Z3 proof replay, and—using Windows Clang 23.1.8 on both architectures—`--backend llvm`, `--backend c`, and three-backend bootstrapping. Wine and QEMU are compatibility and emulation layers rather than native Windows hardware (NTFS reparse-point and file-locking semantics, Defender/SmartScreen, and the native Windows console have not been tested on real Windows machines). In addition, standalone invocation of x64 `zig.exe cc` under Wine 10.0 fails on its own during cache and system library lookup (a Wine compatibility limitation rather than native Windows behavior); Zig was not tested on ARM64.

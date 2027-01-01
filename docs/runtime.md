@@ -1,12 +1,12 @@
-# Gordon 运行时
+# Gordon Runtime
 
-## Linux x86-64 直出后端
+## Direct Linux x86-64 Backend
 
-该后端生成的程序直接调用内核，不依赖 libc、动态加载器或垃圾回收器。编译器根据可达入口与重定位边，只把用到的位置无关运行时代码和数据放入可执行文件。默认只使用一个线程；启用 `--workers` 时通过 `clone` 与 `futex` 为独立循环创建辅助线程，未启用时不链接调度代码（见[自动并行循环](parallel.md)）。
+Executables produced by the direct Linux x86-64 backend invoke Linux syscalls directly with no libc, dynamic loader, or garbage collector. Starting from reachable entry points and relocation edges, the compiler embeds only the position-independent runtime code and data actually used. Programs run single-threaded by default; `--workers` spawns helper threads with `clone` and `futex` for independent loops, and the scheduler is omitted when unused (see [Parallel Loops](parallel.md)).
 
-## 构建与验证
+## Building and Verification
 
-从仓库根目录执行下列命令。需要 Python 3.11 或更新版本，以及 GNU binutils 的 `as`、`ld`、`objcopy`、`readelf` 和 `nm`。
+Run from the repository root with Python 3.11+ and GNU binutils (`as`, `ld`, `objcopy`, `readelf`, `nm`):
 
 ```sh
 mkdir -p build
@@ -14,55 +14,55 @@ python3 runtime/embed.py build/runtime.gd
 python3 -m unittest discover -s tests -p 'test_runtime*.py' -v
 ```
 
-生成器以地址 0 链接运行时，把 `.text` 编码为字节串常量 `RT_IMAGE`，把每个 `rt_*` 入口的字节偏移导出为同名大写整数常量。`RT_PARTS` 记录可独立移动的分段边界，`RT_EDGES` 记录链接时需要修补的相对地址。运行时镜像须小于 64 KiB。偏移 0 有效。修改任一汇编源文件后需重新生成常量并重建编译器，生成物不入库。
+`embed.py` links the runtime at address 0, encodes `.text` as the byte string constant `RT_IMAGE`, and exports each `rt_*` symbol's byte offset as a matching uppercase integer constant. `RT_PARTS` records independently relocatable chunk boundaries, and `RT_EDGES` lists relative addresses to patch during linking. The runtime image must stay under 64 KiB, and offset `0` is valid. After changing any runtime assembly file, regenerate `build/runtime.gd` and rebuild the compiler; generated outputs are not tracked in Git.
 
-测试不依赖 Gordon 编译器。测试程序从生成的常量还原镜像，把它放在非对齐地址，按导出的偏移调用入口。内存测试用 Linux 的 `/proc/self/status` 观察常驻内存，用 `RLIMIT_AS` 验证受限地址空间下的回收和失败行为。
+Runtime tests do not depend on the Gordon compiler. The test harness reconstructs the image from the generated constants, maps it at an unaligned address, and invokes entry points by offset. Memory tests inspect resident set size via `/proc/self/status` and exercise reclamation and OOM behavior under `RLIMIT_AS`.
 
-## 调用约定
+## Calling Convention
 
-运行时入口使用 AMD64 System V 的整数参数寄存器。Gordon 内部把 `f64` 的原始位模式与整数一样传递和返回，运算时才移入 SSE2 寄存器。这一约定不适用于直接调用 C 的浮点函数。参数依次使用 `rdi`、`rsi`、`rdx`、`rcx`、`r8`、`r9`，返回值在 `rax`。运行时保留 `rbx`、`rbp`、`r12` 到 `r15`，允许调用方仅保证栈按 8 字节对齐。布尔值为 0 或 1。
+Runtime entry points use the AMD64 System V integer argument registers (`rdi`, `rsi`, `rdx`, `rcx`, `r8`, `r9`) and return in `rax`. Internally, Gordon passes and returns `f64` as raw 64-bit integer patterns and moves them to SSE2 registers only for arithmetic—this does not match calling C floating-point functions directly. Runtime functions preserve `rbx`, `rbp`, and `r12`–`r15` and tolerate an 8-byte aligned stack at call sites. Booleans are `0` or `1`.
 
-程序入口将 `r15` 指向可写的零初始化状态区，填入参数个数和参数表后即可调用运行时。
+Program startup points `r15` to a writable zero-initialized state block and populates `argc` and `argv` before calling into the runtime.
 
-| 相对 `r15` 的字节偏移 | 含义 |
+| Byte Offset from `r15` | Meaning |
 | --- | --- |
-| 0、8 | `argc` 和 `argv`，包含程序自身的路径参数 |
-| 16、24、32 | 当前分配游标、映射上界和块首地址 |
-| 40 | SIGPIPE 处理标志 |
-| 48 | 0 表示未检查，1 表示基线指令集，2 表示可用 AVX2 |
-| 49 | CPU 和操作系统支持 AVX-512F、AVX-512BW 及所需状态且具备 POPCNT 时置 1 |
-| 50 | 允许使用 BMI2 变移位指令时置 1 |
-| 51 | CPU 支持 BMI1 的 `ANDN` 指令时置 1 |
-| 52 | 偏移 49 已置 1 且处理器还支持 AVX-512 VNNI 时置 1 |
-| 53 | 偏移 49 已置 1 且处理器还支持 AVX-512DQ 时置 1 |
-| 54、55 | 保留空间 |
-| 56、64 | 备用块链表的首地址和备用映射的总字节数 |
-| 72 至 127 | 保留空间 |
-| 128 起 | 编译器安排的全局变量 |
+| 0, 8 | `argc` and `argv` (including the program's own path at `argv[0]`) |
+| 16, 24, 32 | Current allocation cursor, mapping upper bound, and current block base |
+| 40 | `SIGPIPE` suppression flag |
+| 48 | `0` = unchecked, `1` = baseline ISA, `2` = AVX2 available |
+| 49 | `1` when CPU and OS support AVX-512F, AVX-512BW, required XSAVE state, and POPCNT |
+| 50 | `1` when BMI2 variable-shift instructions are available |
+| 51 | `1` when CPU supports BMI1 `ANDN` |
+| 52 | `1` when offset 49 is `1` and CPU also supports AVX-512 VNNI |
+| 53 | `1` when offset 49 is `1` and CPU also supports AVX-512DQ |
+| 54, 55 | Reserved |
+| 56, 64 | Head of spare-block free list and total bytes cached in spare mappings |
+| 72–127 | Reserved |
+| 128+ | Compiler-assigned global variables |
 
-所有引用都是 64 位地址。`str`、`buf`、`vec32`、`vec` 和 `vecf` 的前 8 字节是小端非负长度，数据紧跟其后。`str` 和 `buf` 按字节计数，`vec32` 按 32 位整数计数，`vec` 和 `vecf` 各按 64 位元素计数。结构体从首地址开始依次存放字段，每个字段占 8 字节。枚举的首个字是从 0 开始的变体编号，随后是该变体的载荷。调用方负责写入全部字段。
+All references are 64-bit addresses. `str`, `buf`, `vec32`, `vec`, and `vecf` start with an 8-byte little-endian non-negative element count followed immediately by element data (1-byte elements for `str`/`buf`, 4-byte for `vec32`, 8-byte for `vec`/`vecf`). Structs lay out fields consecutively at 8 bytes per field. Enums start with a 0-based variant tag word followed by payload words. Callers initialize all fields.
 
-## 分配与作用域
+## Allocation and Scopes
 
-`rt_alloc(n)` 返回按 16 字节对齐的原始空间。常见路径只推进当前块的游标。空间不足时用匿名私有 `mmap` 新建至少 256 KiB 的块，大对象按页向上取整。分配前检查负数、向量元素数换算和对齐时的溢出。`buf`、`vec32`、`vec` 和 `vecf` 保证全零，可直接使用新映射的零页。仅在复用旧空间时清零可能写过的部分，因此创建稀疏大向量时无需扫描全部元素。
+`rt_alloc(n)` returns 16-byte-aligned raw memory. The fast path bumps the current block cursor. When space runs out, the runtime requests a new private anonymous `mmap` of at least 256 KiB (large objects round up to the page size). Allocation checks for negative sizes, element-count multiplication overflow, and alignment overflow. `buf`, `vec32`, `vec`, and `vecf` are guaranteed zero-initialized: fresh mappings rely on OS zero pages, and reused regions zero only the previously written range, so creating a sparse large vector never touches untouched pages.
 
-进入 `arena` 时，编译器用 `rt_mark()` 保存当前位置。退出时用 `rt_reset(mark)` 恢复游标，之后分配的对象立即失效。运行时可以缓存整块空闲映射，超过缓存上限的映射会归还系统。标记按作用域嵌套使用。运行时信任编译器传入的标记，编译器负责防止作用域内的引用逃逸。全局分配和未被优化的作用域外分配存活至进程退出。
+Entering an `arena` saves the cursor with `rt_mark()`, and leaving it rewinds with `rt_reset(mark)`, immediately invalidating objects allocated inside. The runtime caches freed whole mappings up to a limit and unmaps excess blocks back to the OS. Marks nest strictly by scope; the runtime trusts compiler-supplied marks, and the compiler prevents arena references from escaping. Global allocations and allocations outside optimized scopes live until process exit.
 
-没有存活的分配时，`rt_mark()` 返回 0，无需申请内存。恢复到这个标记时，空闲首块和备用块合计最多保留 16 MiB，按包含块头并向上对齐到页的映射大小计。仍含存活对象的块不计入空闲缓存。如果下一个对象放不下，运行时会先释放空闲首块，再查找备用块或申请更大的映射。空块上的标记仍为 0，因此首个输入对象扩容时可以安全地移动整个块。
+When no allocations are live, `rt_mark()` returns `0` without allocating memory. Resetting to `0` keeps at most 16 MiB across the idle primary block and spare list, measured by page-rounded mapping size including block headers; blocks holding live objects do not count toward the idle cache. If the next allocation does not fit, the runtime unmaps the idle primary block before searching spares or mapping a larger block. Because an empty block still yields mark `0`, growing the first input object can safely move the entire block.
 
-[区域分析](../compiler/regions.gd)沿调用图判断函数是否可能将引用写入全局变量。对不会这样做且只返回标量或无返回值的函数，编译器可在返回前恢复进入时的内存游标。数组只能存储标量，结构体字段不能重新赋值，这排除了通过可写参数保存临时引用的可能。流式参数在调用者中开启、在被调用者中关闭，自动标记从关闭流之后开始。只借用参数的调用、完全写入调用者栈槽的构造无需标记。
+[Region analysis](../compiler/regions.gd) traverses the call graph to detect whether a function may write a reference into a global. Functions that cannot do so and return only a scalar or `void` can automatically rewind their allocation cursor before returning. Because arrays store only scalars and struct fields are immutable, temporary references cannot escape through writable parameters. Streaming arguments open in the caller and close in the callee, so automatic marking begins after closing the stream. Calls that only borrow arguments or write constructed values straight into caller stack slots require no mark.
 
-尾递归复用栈帧时，编译器分开判断尾跳和最终返回能否回收内存。如果函数不会向全局变量写入引用，且所有尾跳的引用实参都来自函数参数、字符串字面量、全局变量或它们的 `let` 别名，编译器可在算完所有实参后恢复游标。即使最后一轮返回新建的字符串，中间各轮的临时对象也能回收，最终结果仍然有效。只要有一个尾跳可能把新对象传给下一轮，所有尾跳都会保留这些分配。如果尾跳位于循环内，已经完成的迭代仍可逐轮回收，只有实际发生尾跳的那一轮需要按实参判断。显式 `arena` 内的递归调用使用独立栈帧，返回后再按块的规则回收。
+For frame-reusing self-tail-recursion, the compiler analyzes tail jumps and final returns separately. If the function cannot write references to globals and every reference argument on every tail jump comes from parameters, string literals, globals, or their `let` aliases, the compiler resets the cursor after evaluating all tail-jump arguments. Intermediate iterations then reclaim temporary memory even when the final iteration returns a newly allocated string. If any tail jump might pass a newly allocated object to the next iteration, all tail jumps keep those allocations. When a tail jump occurs inside a loop, completed iterations still reclaim per iteration, and only the jumping iteration depends on its arguments. Recursive calls inside an explicit `arena` use separate frames and reclaim according to the block's rules upon return.
 
-编译器单独判断各个循环能否逐轮回收临时对象。在循环里把已有引用赋给外层变量时，如果引用来自循环开始前的对象或它的不可变字段，本轮的临时对象仍可回收。例如在外层循环创建一条记录，在内层把记录里的字符串存到循环之外，只有外层需要保留分配。若内层循环将新对象赋给外层变量，对象会保留到声明该变量的那一轮结束。可能通过全局赋值、调用或尾跳实参传出的对象也会保留。
+Each loop is evaluated independently for per-iteration reclamation. Assigning an existing reference to an outer variable inside a loop still allows per-iteration reclamation if that reference originated before the loop or from an immutable field of such an object (for example, creating a record in an outer loop and storing its string field outside in an inner loop retains allocations only in the outer loop). Assigning a newly created object to an outer variable retains allocations until the iteration declaring that variable finishes. Objects that may escape through global writes, calls, or tail-jump arguments are likewise retained.
 
-从枚举中取出的引用沿用被匹配值的寿命。`if` 和 `match` 表达式返回引用时，编译器按所有分支中最短的寿命判断。例如两个分支都取循环外的值，临时对象仍可逐轮回收。如果其中一个分支新建了对象并赋给循环外的变量，就需要保留这层循环的分配。
+References unpacked from an enum inherit the matched value's lifetime. When `if` or `match` returns a reference, the compiler uses the shortest lifetime among all branches: if every branch selects an outer reference, per-iteration reclamation stays enabled; if any branch allocates a new object assigned to an outer variable, that loop's allocations are kept.
 
-循环内提前返回引用时，编译器会保留返回值可能依赖的各层当前迭代的分配。其他迭代仍能在下一轮开始前回收临时对象，包括经过 `continue` 的路径。`break` 和最终条件求值也会经过相应的清理。回收只需恢复游标并处理整块映射，无需扫描存活对象。`--stats` 的 `local_arenas` 统计额外引入的标记数。显式 `arena` 的作用域和逃逸检查不依赖优化。
+On an early `return` of a reference from inside loops, the compiler preserves the current iteration's allocations for every enclosing loop on which the return value may depend. All other iterations still reclaim before advancing, including across `continue`. `break` and final loop-condition checks likewise run the required cleanup. Reclamation simply rewinds cursors and handles whole mappings without scanning live objects. `--stats` counts compiler-inserted marks in `local_arenas`. Explicit `arena` scoping and escape checking do not depend on optimization.
 
-用 `let` 直接构造的小结构体和枚举，如果只读取字段、用于模式匹配，或传入不会保存引用且返回标量或无返回值的函数，编译器可以在当前栈帧里存放对象。每次迭代复用同一块空间。直接取字段或匹配函数返回值时，调用者也可以为构造结果留出位置。这项优化只覆盖对象本身，里面引用的数组或字符串仍遵循原来的分配规则。如果对象需要在调用者返回后继续存活，或它会传给可能复用当前栈帧的递归调用，编译器保留普通分配。长期运行的代码仍应使用 `arena` 明确限制临时分配的寿命。
+Small structs and enums constructed directly in `let` bindings can live in the current stack frame when they are only field-read, pattern-matched, or passed to non-capturing scalar/`void` functions, reusing the same slot across loop iterations. Callers that immediately read a field from or match a function's return value can also reserve a stack slot for the callee's construction. This applies only to the wrapper object itself; referenced arrays or strings keep their usual lifetimes. Objects that must outlive the caller or are passed to frame-reusing recursive calls fall back to normal allocation. Long-running programs should still use `arena` to bound temporary lifetimes explicitly.
 
-用 `let` 直接分配的 `buf`、`vec32`、`vec` 和 `vecf` 在长度可静态确定且所有引用都不会逃逸时，也能使用栈空间。允许下标读写、`len`、复制为字符串的 `text` 和传给不会保留引用的标量或无返回值函数。每次重新执行声明都会重设长度并清零，包括循环中的下一次迭代。栈空间不足、引用次数超出分析范围或无法确定寿命时保留普通分配。
+`buf`, `vec32`, `vec`, and `vecf` allocated directly in `let` bindings with statically known lengths and non-escaping references can also use stack space, supporting indexing, `len`, copying to strings with `text`, and passing to non-capturing scalar/`void` functions. Each execution of the declaration resets length and re-zeros storage, including on subsequent loop iterations. Insufficient stack budget, reference counts beyond the analysis limit, or indeterminate lifetimes fall back to normal allocation.
 
 ```gordon
 fn main() {
@@ -76,42 +76,42 @@ fn main() {
 }
 ```
 
-这里复制到外层的是整数 65。离开作用域后，临时缓冲区的空间可以复用。
+Here only the integer `65` is copied out; once the `arena` exits, `tmp`'s storage can be reused.
 
-需要读取 `old(a)` 的函数用独立匿名映射保存入口快照，并在每条正常返回路径上用 `munmap` 释放。若 `a` 是结构体，快照的字段表放在当前栈帧，标量和不可变字符串直接保存，每个数组独立复制。这样不影响函数体中应当继续存活的分配，递归的每层也有自己的快照。验证后显式消除契约的程序无需保留这些快照。
+Functions referencing `old(a)` capture entry snapshots in independent anonymous mappings and release them with `munmap` on every normal return path. For structs, the snapshot field table sits in the stack frame, scalars and immutable strings are copied directly, and each array is copied independently. This leaves live body allocations untouched and gives each recursive call its own snapshot. Verified binaries built with contract erasure omit these snapshots.
 
-只有编译器能排除逃逸和别名时，未对外暴露的逻辑字节数组才可能换用[按位存储](../runtime/flags.s)。长度仍按字节计数，物理空间按 64 位字向上取整。所有下标操作、长度和分配上限按原程序检查，跨步批量写入前也会检查游标溢出。具备相应指令集时，BMI2 为各个写入独立计算掩码，AVX2 每次对 256 个逻辑标记计算匹配个数和下标总和。非整字的尾部由源程序继续处理。每个此类数组在逻辑长度前另有两个 64 位字段，分别记录待处理的写入描述符字节数和最小下标。长度达到 393,216 的数组再预留 12 KiB 存放跨步写入描述符。运行时在读取可能受影响的位置前完成待处理的写入，参见[分块队列](../runtime/flag_queue.s)。
+Private logical byte arrays proven free of escape and aliasing may switch to [bit-packed storage](../runtime/flags.s). Length remains counted in bytes while backing storage rounds up to 64-bit words. All bounds, length, and allocation checks match the source program, and strided batch writes check cursor overflow up front. When supported, BMI2 computes per-write masks and AVX2 computes match counts and index sums 256 logical flags at a time, leaving partial-word tails to scalar code. Each bit-packed array reserves two 64-bit header fields before its logical length for pending write-descriptor byte count and minimum pending index; arrays of length 393,216 or more reserve an additional 12 KiB for strided write descriptors, flushed before any potentially intersecting read (see [chunked queue](../runtime/flag_queue.s)).
 
-## 字符串、输入输出与失败
+## Strings, I/O, and Traps
 
-- 字符串可包含零字节，末尾没有终止符保证。相等比较同时检查长度和内容。`text(b, n)` 复制前 `n` 字节，`slice(s, lo, hi)` 复制半开区间，要求 `0 <= lo <= hi <= len(s)`。
-- 浮点字面量和 `parse_float` 共用[十进制舍入函数](../runtime/decimal.gd)。[浮点输出](../runtime/float_text.gd)选择能还原原始有限值的最短有效数字，十进制指数小于 −4 或至少为 16 时使用科学计数法。临时工作区在区域结束时释放。
-- `parse_int` 接受可选的单个负号和至少一位 ASCII 十进制数字，允许前导零。正号、空白、下划线、其他字节和超出有符号 64 位范围的值都会触发错误。`str_int` 支持最小负数。
-- `read_file` 和 `read_stdin` 读到 EOF 才返回，允许管道和短读。一般读取先用当前块的剩余空间，必要时将数据移到独立的新块，再用 `mremap` 扩展。普通文件不超过 1 GiB 时，`fstat` 返回的大小可用于预留空间，最终长度取决于实际读取结果。只有尚未返回的输入对象可以移动。
-- 输入只用于计数、回绕字节求和或取长度，且计算中没有可观察的副作用时，编译器可以使用[分块读取](../runtime/streams.s)。丢弃读取结果也要实际读到 EOF，保留短读和错误语义。大于 64 KiB 的普通文件、管道和流式套接字按 64 KiB 分块，数据起点对齐至 64 字节。读完释放分块空间，只保留总长度。小文件、设备、启用 `O_DIRECT` 的标准输入或无法判定读取模式时走完整读取，输入须能整体放进地址空间。
-- 标准输入为数据报或有序分组套接字时，先用 `MSG_PEEK | MSG_TRUNC` 查询下一条消息大小，再按需扩大缓冲区，避免短缓冲区截断分组。空消息按 EOF 处理。分块模式所需的空间与最大分组大小相关。
-- `monotonic_ns()` 读取 Linux 的 `CLOCK_MONOTONIC`。两次读数之间包含调度和等待时间。读取失败或纳秒值超出有符号 64 位范围时程序报错退出。
-- `same_file(a, b)` 比较内核返回的设备号和 inode，会跟随符号链接，查询失败时返回假。编译器用它检测输出路径与任一输入文件重合的情况。
-- `rt_print_str`、`rt_print_int` 和 `rt_print_bool` 接收值、文件描述符和换行标志。输出会补写短写的剩余部分。首次输出时阻塞 `SIGPIPE`，使管道关闭也能走写入失败处理。
-- 文件路径必须非空，不能包含零字节，最多 4095 字节。`write_file` 直接截断并写入，创建模式为 `0666`。`write_exe` 在目标目录独占创建模式为 `0755` 的临时文件，写入并关闭后以 `rename` 替换目标，支持覆盖正在运行的编译器。两种创建模式都受 `umask` 限制。替换需要目标目录的写权限，替换符号链接时会换掉链接本身。
-- 越界、整数除零、断言或契约失败、非法数值转换、内核拒绝内存分配和文件操作失败都会尝试向标准错误写入诊断，并以状态 101 退出。`panic(s)` 同样退出并输出给定消息。系统在实际缺页时直接终止进程的情况无法由运行时捕获。
+- Strings may contain NUL bytes and are not NUL-terminated. Equality compares both length and contents. `text(b, n)` copies the first `n` bytes; `slice(s, lo, hi)` copies the half-open slice requiring `0 <= lo <= hi <= len(s)`.
+- Float literals and `parse_float` share the [decimal rounding routine](../runtime/decimal.gd). [Float formatting](../runtime/float_text.gd) produces the shortest significand that rounds back to the original finite value, switching to scientific notation when the decimal exponent is `< −4` or `>= 16`; temporary scratch space is freed when the arena exits.
+- `parse_int` accepts an optional single `-` and one or more ASCII decimal digits, allowing leading zeros. Plus signs, whitespace, underscores, other bytes, and values outside signed 64-bit range trap. `str_int` supports `−2⁶³`.
+- `read_file` and `read_stdin` read until EOF, handling pipes and short reads. Standard reads start in the current block's free space, moving data to a dedicated block if necessary and growing with `mremap`. For regular files up to 1 GiB, `fstat` hints the initial reservation, while the actual bytes read determine the final length. Only unreturned input objects may be relocated.
+- When input feeds only counting, wrapping byte summation, or `len` with no observable side effects, the compiler may use [chunked reading](../runtime/streams.s). Even discarded reads consume until EOF to preserve short-read and error semantics. Regular files larger than 64 KiB, pipes, and stream sockets are read in 64 KiB chunks aligned to 64 bytes; the chunk buffer is freed afterward, keeping only the total length. Small files, devices, `O_DIRECT` stdin, and unrecognized access patterns perform full reads and must fit in address space.
+- When stdin is a datagram or seqpacket socket, the runtime probes the next message size with `MSG_PEEK | MSG_TRUNC` and grows the buffer as needed so packets are not truncated; an empty message signals EOF. Chunked mode memory usage scales with the largest packet.
+- `monotonic_ns()` reads Linux `CLOCK_MONOTONIC`; intervals include scheduling and wait time. Syscall failure or nanosecond overflow beyond signed 64-bit range traps.
+- `same_file(a, b)` compares kernel device ID and inode after following symlinks, returning `false` on lookup failure. The compiler uses it to detect output paths aliasing any input file.
+- `rt_print_str`, `rt_print_int`, and `rt_print_bool` take a value, file descriptor, and newline flag, looping over short writes. The first write suppresses `SIGPIPE` so closed pipes surface through normal write-error handling.
+- File paths must be non-empty, NUL-free, and at most 4095 bytes. `write_file` truncates and writes with mode `0666`. `write_exe` exclusively creates a mode `0755` temporary file in the target directory, writes and closes it, and atomically replaces the destination via `rename` (supporting in-place replacement of a running compiler). Both modes are subject to `umask`; replacement requires write permission on the destination directory and replaces a symlink itself rather than its target.
+- Bounds failures, integer division by zero, assertion or contract failures, invalid numeric conversions, kernel allocation refusals, and file I/O errors attempt to write a diagnostic to stderr and exit with status `101`. `panic(s)` likewise prints its message and exits `101`. Kernel-level termination on actual page faults cannot be caught by the runtime.
 
-## 其他 Linux 直出后端
+## Other Direct Linux Backends
 
-[direct.c](../runtime/direct.c) 使用架构对应的入口和 Linux 系统调用。它复用以下可移植运行时的算术、内存布局与区域标记。分配新块时使用匿名映射，扩容通过 `mremap` 完成，区域退回时用 `munmap` 释放多余块。快照有独立的映射，在后置条件完成后释放。生成的程序不需要 libc、动态加载器或 GC。
+[direct.c](../runtime/direct.c) provides per-architecture startup and Linux syscalls while reusing the portable runtime's arithmetic, object layout, and arena marks. New blocks come from anonymous `mmap`, expansion uses `mremap`, excess blocks are returned with `munmap` on region reset, and snapshots use separate mappings freed after postconditions. Output binaries need no libc, dynamic loader, or GC.
 
-除使用独立汇编运行时的 x86-64 外，[其余八种架构](linux-abi.md)各有一份固定的[运行时快照](seed.md)，由 [machine.gd](../compiler/machine.gd) 和本次生成的程序指令一起写入 ELF。可执行内容与可写数据按 64 KiB 边界隔开，避免同一页同时要求写和执行权限。布局检查覆盖 64 KiB 对齐，实际执行使用 QEMU 用户态模拟。文件段的约束见 [ELF 程序头](https://gabi.xinuos.com/elf/07-pheader.html)。
+Aside from x86-64's standalone assembly runtime, each of the [eight other Linux architectures](linux-abi.md) embeds a frozen [runtime snapshot](seed.md) that [machine.gd](../compiler/machine.gd) combines with generated program instructions into the ELF binary. Executable and writable segments are separated on 64 KiB boundaries so no page requires simultaneous write and execute permissions. Layout tests check 64 KiB alignment, and execution is tested under QEMU user-mode emulation. See [ELF Program Headers](https://gabi.xinuos.com/elf/07-pheader.html) for segment rules.
 
-## WebAssembly 直出后端
+## Direct WebAssembly Backend
 
-[WASI 运行时](wasm.md)将 32 位指针和区域标记放在 64 位值中，复用可移植运行时的对象和快照布局。内存由宿主提供，按 64 KiB 页增长。`arena` 结束后空间可复用，已经增长的线性内存不会缩小。
+The [WASI runtime](wasm.md) stores 32-bit pointers and region marks inside 64-bit values while reusing the portable object and snapshot layout. Memory is host-supplied and grows in 64 KiB pages; exiting an `arena` makes space reusable without shrinking linear memory.
 
-## 可移植运行时
+## Portable Runtime
 
-[portable_core.h](../runtime/portable_core.h) 定义字值、算术、数组、快照和区域分配器。[portable_io.h](../runtime/portable_io.h) 提供参数、文件、标准流、计时和进程入口。生成 C 时把两者嵌入翻译单元。LLVM 以及 x86-64、AArch64 和 RV64 汇编产物通过 [llvm.c](../runtime/llvm.c) 中的薄包装调用同一份实现。
+[portable_core.h](../runtime/portable_core.h) defines word values, arithmetic, arrays, snapshots, and the arena allocator; [portable_io.h](../runtime/portable_io.h) implements arguments, files, standard streams, timing, and process entry. The C backend embeds both headers directly into its output. LLVM and the x86-64, AArch64, and RV64 assembly backends call the same implementation through thin wrappers in [llvm.c](../runtime/llvm.c).
 
-`i64`、布尔值、浮点位型和引用在接口上都用 64 位字表示。真实地址经本机指针类型转换，不能假定指针恒为 64 位。区域标记的实际布局由目标 C 编译器决定，包装层负责在保留的 16 字节内读写。窄元素按其自身宽度装载和存储。大端系统和小端系统上的 `vec32` 都会按无符号 32 位值读取。
+At the ABI boundary, `i64`, booleans, float bit patterns, and references are all 64-bit words. Real addresses round-trip through native pointer types rather than assuming 64-bit pointers. The target C compiler determines the concrete `GMark` layout, and wrapper code reads and writes it inside the reserved 16-byte slot. Narrow elements load and store at their true widths; `vec32` reads as unsigned 32-bit integers on both big-endian and little-endian hosts.
 
-区域分配器以 16 字节为步长。容量不足时使用 `calloc` 申请新的块，普通首块为 256 KiB。退出区域后释放新增的块，并把保留块的位置退回入口。刚回收的部分在下次分配时按需清零。空区域可以复用首个普通块，较大的新分配可替换空块。分配和回收都无需扫描对象图。程序仍然需要控制长期存活的对象和递归栈深度。
+The portable arena allocates on 16-byte boundaries, requesting new blocks via `calloc` (starting with a 256 KiB primary block). Leaving an arena frees newly added blocks and rewinds the retained block cursor, re-zeroing recycled ranges on demand. Empty arenas reuse the primary block and may replace it if a larger allocation arrives. Allocation and reclamation never trace an object graph; programs remain responsible for bounding long-lived data and recursion depth.
 
-Windows 使用宽字符路径与命令行，标准流按二进制处理。WASI Preview 1 的文件访问由宿主授权，无法设置可执行权限。[平台表](targets.md)说明目标 CPU、调用约定、链接方式和测试环境。
+On Windows, paths and command lines use wide characters and standard streams run in binary mode. Under WASI Preview 1, file access is capability-gated by the host and executable permissions cannot be set. See the [target table](targets.md) for target CPUs, calling conventions, link pipelines, and test environments.

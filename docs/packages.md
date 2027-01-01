@@ -1,10 +1,10 @@
-# 用 Gordon 管理项目
+# Managing Projects with Gordon
 
-把构建好的 `bin/` 加入 `PATH`，确认 `gordon --version` 显示 `gordon 0.1.0`。项目工具使用 Python 3.11 或更新版本的标准库。编译器、运行时和生成的程序无需安装 Python 包。
+Add the built `bin/` directory to `PATH` and verify `gordon --version` prints `gordon 0.1.0`. The project CLI requires only the Python 3.11+ standard library. The compiler, runtime, and generated binaries have no Python package dependencies.
 
-## 从一个程序开始
+## Starting with a Program
 
-在准备放置项目的目录中执行下面的命令。
+Run the following commands in the directory where you want to create your project:
 
 ```sh
 gordon new hello
@@ -13,50 +13,50 @@ gordon check
 gordon run
 ```
 
-程序会打印 `Hello, world!`。修改 `src/main.gd` 后再次执行 `gordon run` 即可。如果目录已经存在，在目录中用 `gordon init`。两个命令都默认生成可执行程序，支持 `--bin` 和 `--lib`，也可以用 `--name hello` 单独指定包名。已有的入口文件或清单会阻止初始化，已有的 `.gitignore` 会保留。
+The program prints `Hello, world!`. Edit `src/main.gd` and run `gordon run` again to see changes. If the directory already exists, run `gordon init` inside it instead. Both commands create an executable package by default, accept `--bin` and `--lib`, and accept `--name hello` to specify the package name separately. Existing entry files or manifests block initialization; an existing `.gitignore` is preserved.
 
-项目命令从当前目录向上查找最近的 `gordon.toml`，因此在 `src/` 中也能构建整个项目。在父目录可用 `gordon -C hello run`。把 `-C 目录` 放在命令前，所有相对路径和程序的工作目录都会从这里开始。连续指定时，下一个目录相对于前一个目录解析。`gordon -C hello dev` 对整个会话生效。
+Project commands search upward from the current directory for the nearest `gordon.toml`, so running them inside `src/` still builds the entire project. From a parent directory, use `gordon -C hello run`. Place `-C <dir>` before the subcommand; all relative paths and the executed program's working directory resolve from that directory. When repeated, each directory resolves relative to the previous one. `gordon -C hello dev` applies to the entire session.
 
-| 命令 | 用途 |
+| Command | Purpose |
 | --- | --- |
-| `gordon check` | 检查整个包及其依赖的类型 |
-| `gordon lint` | 检查重复条件、不可达语句等[常见问题](lint.md)，不改文件 |
-| `gordon build` | 生成 `target/gordon/hello`。库以源码分发，构建库会检查类型 |
-| `gordon build --stats` | 重新编译并在标准错误打印生成的函数和优化次数。结果仍可供随后的普通构建复用。使用自建后端时，可加 `--scalar` 对照[批量计算](vectorization.md) |
-| `gordon targets` | 查看[支持的目标和后端](targets.md)。例如 `gordon build --target riscv64-linux --backend native` 为 Linux RISC-V 生成程序 |
-| `gordon toolchain list` | 查看 Zig 和 Z3 的安装状态，按需用 [`toolchain install`](toolchain.md) 安装 |
-| `gordon build --backend llvm --backend-plugin ./generator` | 将检查后的类型树和 LLVM IR 交给[指定生成器](backend-plugins.md)，再链接结果 |
-| `gordon link app.ll -o app` | 将 `gordon build --emit-llvm` 导出的中间文件链接成程序 |
-| `gordon test --target wasm32-wasip1` | 使用 Node.js 的 [WASI Preview 1](wasm.md) 运行项目测试 |
-| `gordon test --target aarch64-linux --backend native --runner /usr/bin/qemu-aarch64` | 用[运行器](targets.md#用运行器执行跨目标程序)执行目标平台的测试。`run` 支持相同参数 |
-| `gordon run -- a "b c"` | 构建并在当前工作目录运行程序。原样传递 `--` 后的两个参数，返回程序退出码 |
-| `gordon fmt --check` | 检查本包的格式，省略 `--check` 可原地格式化 |
-| `gordon doc -o api.md` | 把声明和文档注释写成 Markdown（不接受 `--locked`），详见[格式化与文档](format.md) |
-| `gordon verify` | 调用契约验证工具，具体选项见 `gordon verify --help` |
-| `gordon lsp` | 在标准输入输出上启动编辑器语言服务 |
-| `gordon clean` | 移除工具管理的构建产物和缓存，保留锁文件及其他文件 |
+| `gordon check` | Type-check the package and all of its dependencies |
+| `gordon lint` | Check for [common mistakes](lint.md) such as duplicate conditions and unreachable statements without modifying files |
+| `gordon build` | Build `target/gordon/hello`. Libraries are distributed as source; building a library type-checks it |
+| `gordon build --stats` | Recompile and print emitted function and optimization counts to stderr. Results remain reusable by subsequent normal builds. With the native backend, add `--scalar` to compare against [vectorized execution](vectorization.md) |
+| `gordon targets` | List [supported targets and backends](targets.md). For example, `gordon build --target riscv64-linux --backend native` builds for Linux RISC-V |
+| `gordon toolchain list` | Show Zig and Z3 installation status; install as needed with [`toolchain install`](toolchain.md) |
+| `gordon build --backend llvm --backend-plugin ./generator` | Pass the type-checked AST and LLVM IR to a [backend plugin](backend-plugins.md), then link the result |
+| `gordon link app.ll -o app` | Link an intermediate file exported by `gordon build --emit-llvm` into an executable |
+| `gordon test --target wasm32-wasip1` | Run project tests on [WASI Preview 1](wasm.md) via Node.js |
+| `gordon test --target aarch64-linux --backend native --runner /usr/bin/qemu-aarch64` | Execute cross-target tests with a [runner](targets.md#running-cross-target-programs-with-runners). `run` accepts the same flags |
+| `gordon run -- a "b c"` | Build and run the program in the current working directory, passing the two arguments after `--` verbatim and returning the program's exit code |
+| `gordon fmt --check` | Check formatting for the package; omit `--check` to format in place |
+| `gordon doc -o api.md` | Write declarations and doc comments as Markdown (does not accept `--locked`); see [Formatting and API Documentation](format.md) |
+| `gordon verify` | Run the contract verifier; see `gordon verify --help` for options |
+| `gordon lsp` | Start the editor language server over stdio |
+| `gordon clean` | Remove tool-managed build artifacts and caches while keeping the lockfile and other files |
 
-也可以不创建项目，直接使用 `gordon run demo.gd -- arg`、`gordon test demo.gd`、`gordon check demo.gd` 或 `gordon build demo.gd -o demo`。显式文件模式只使用给出的源码，不自动加载包依赖。单文件运行和测试使用临时目录，不生成项目缓存。
+You can also work without creating a project using `gordon run demo.gd -- arg`, `gordon test demo.gd`, `gordon check demo.gd`, or `gordon build demo.gd -o demo`. Explicit file mode compiles only the specified source files and does not load package dependencies. Single-file `run` and `test` use temporary directories and leave no project cache.
 
-直接运行 `gordon` 或 `gordon help` 查看全部命令。用 `gordon help build` 查看构建选项，`gordon help toolchain install` 查看子命令选项。帮助命令不会编译或执行项目。
+Run `gordon` or `gordon help` to list all commands, `gordon help build` for build options, or `gordon help toolchain install` for subcommand options. Help commands never compile or run project code.
 
-## 连续开发
+## Continuous Development
 
-在终端运行 `gordon dev` 进入前台会话。看到 `gordon>` 后直接输入 `check`、`run` 或 `build`。每次保存代码后重新输入命令即可看到新结果。`help` 列出命令，`help test` 查看测试选项，`exit` 或 Ctrl+D 退出。会话内的错误会返回提示符，方便修复后重试。
+Run `gordon dev` in a terminal to start an interactive foreground session. At the `gordon>` prompt, enter commands such as `check`, `run`, or `build`, and re-run them after saving edits. `help` lists commands, `help test` shows test options, and `exit` or Ctrl+D ends the session. Errors return to the prompt so you can fix code and retry.
 
-脚本里用 `-c` 指定一条或多条命令。以下操作会先检查项目、生成程序，再用锁定的依赖运行程序。第一条失败的命令会停止整组操作并返回该退出码。
+In scripts, pass one or more commands with `-c`. The example below type-checks the project, builds the executable, and runs it with locked dependencies. Execution stops at the first failing command and returns its exit code.
 
 ```sh
 gordon dev --timings -c check -c 'build --locked' -c 'run --locked'
 ```
 
-会话只复用命令解析器和已加载的工具模块。每次操作仍会读取项目、检查锁文件和构建缓存，退出后没有后台进程。`--timings` 向标准错误输出每条命令的耗时，包含首次加载相应工具模块的时间，不含启动会话的时间。
+A session reuses only the CLI parser and loaded Python tool modules. Each command still reads the project, verifies the lockfile, and checks the build cache; no background processes remain after exit. `--timings` prints per-command durations to stderr, including first-time loading of the relevant tool modules but excluding session startup.
 
-命令里的引号和空格按 shell 分词，不展开环境变量、通配符或重定向。用 `run -- "two words"` 传递带空格的参数。使用 `-c` 时标准输入可以留给被运行的程序。非交互环境需要显式指定 `-c`，不会把管道数据当作命令。需要启动语言服务时，在会话外运行 `gordon lsp`。
+Command arguments follow shell-style quoting and whitespace splitting without expanding environment variables, globs, or redirections. Pass arguments with spaces using `run -- "two words"`. With `-c`, stdin stays available to the executed program. Non-interactive environments require explicit `-c` flags; piped stdin is never interpreted as session commands. Start the language server outside a session with `gordon lsp`.
 
-## 加入本地库
+## Adding a Local Library
 
-在上面的 `hello/` 里创建相邻的库。
+From inside `hello/` above, create a sibling library and add it as a path dependency:
 
 ```sh
 gordon new ../numbers --lib
@@ -64,7 +64,7 @@ gordon add --path ../numbers
 gordon tree
 ```
 
-现在 `hello/gordon.toml` 的内容如下。
+`hello/gordon.toml` now looks like this:
 
 ```toml
 [package]
@@ -75,7 +75,7 @@ version = "0.1.0"
 numbers = { path = "../numbers" }
 ```
 
-将 `hello/src/main.gd` 改为下面的内容，执行 `gordon run` 会打印 `42`。
+Update `hello/src/main.gd` as follows; `gordon run` prints `42`:
 
 ```gordon
 fn main() -> i64 {
@@ -84,7 +84,7 @@ fn main() -> i64 {
 }
 ```
 
-在 `hello/` 中创建一条测试。后面升级依赖时，再跑一次就能知道库的返回值有没有变化。
+Add a test in `hello/` so that later dependency upgrades verify whether the library's return value changed:
 
 ```sh
 mkdir -p tests
@@ -96,19 +96,19 @@ GD
 gordon test
 ```
 
-- `src/main.gd` 标记可执行包。没有它时，`src/lib.gd` 标记库。依赖必须是库。每个包递归收集 `src/` 下的 `.gd` 文件。
-- 同一程序的顶层名称全局共享。库可以直接声明 `metric::Point`、`pixels::Point`，使用者可直接写完整名称，或在文件开头用 [`use metric::Point;` 和 `use pixels::Point as Pixel;`](language.md#名称与导入) 区分同名类型。包名、文件名不会自动提供前缀。`use` 不改变依赖图或锁文件，见[同名类型示例](../examples/names)。
-- 同时维护多个包时，可用[工作区](workspaces.md)的 `--workspace` 和 `--package` 批量选择成员。
-- 包名以 ASCII 字母或下划线开头，其余字符可以是 ASCII 字母、数字、下划线或连字符。版本使用三段非负整数，例如 `1.2.0`，每段都不能有前导零。依赖键必须与目标包名一致。
-- 除了示例中的字段，清单还可以声明[随包分发的 C 代码](#锁定和缓存)。依赖路径相对于声明它的清单。命令行中的 `--path` 相对于执行命令的目录，添加时自动转成清单中的相对路径。
-- `gordon add numbers --path ../numbers` 可额外核对名称。用 `gordon remove numbers` 删除直接依赖。自动编辑支持上面的一行一项格式，无法安全编辑时会提示手动修改。
-- 同名依赖必须解析到同一目录。相同库经多条路径到达时只编译一次，`gordon tree` 用 `(*)` 标识重复引用。循环依赖、同名不同目录或重复添加会报错。`gordon metadata` 输出 JSON，包括包列表、依赖边、源码绝对路径和产物目录。
+- `src/main.gd` marks an executable package; without it, `src/lib.gd` marks a library. Dependencies must be libraries. Each package recursively collects `.gd` files under `src/`.
+- Top-level names in a program share a global namespace. Libraries can declare namespaced types such as `metric::Point` and `pixels::Point`; callers can write qualified names directly or disambiguate them at the top of a file with [`use metric::Point;` and `use pixels::Point as Pixel;`](language.md#names-and-imports). Package and file names do not add automatic prefixes. `use` does not affect the dependency graph or lockfile; see the [same-name types example](../examples/names).
+- When maintaining multiple packages together, use [workspaces](workspaces.md) with `--workspace` and `--package` to select members in bulk.
+- Package names start with an ASCII letter or underscore, followed by ASCII letters, digits, underscores, or hyphens. Versions consist of three dot-separated non-negative integers without leading zeros (e.g., `1.2.0`). Dependency keys must match the target package name.
+- Beyond the fields shown above, manifests can declare [bundled C sources](#locking-and-caching). Dependency paths in a manifest are relative to that manifest. `--path` on the command line resolves relative to the working directory and is stored as a manifest-relative path.
+- `gordon add numbers --path ../numbers` additionally checks the package name. `gordon remove numbers` removes a direct dependency. Automatic editing supports the one-entry-per-line format shown above; if a manifest cannot be edited safely, the tool prompts you to edit it manually.
+- Dependencies with the same name must resolve to the same directory. A shared library reached through multiple paths is compiled once, and `gordon tree` marks repeated references with `(*)`. Cycles, same-named dependencies pointing to different directories, and duplicate additions produce errors. `gordon metadata` outputs JSON containing the package list, dependency edges, absolute source paths, and artifact directory.
 
-## 标准库和本地版本仓库
+## Standard Library and Local Registry
 
-`gordon add std` 把工具链自带的标准库复制到本项目。例如，执行后可以在程序中调用 `int_max(2, 3)`。写入 `vendor/std-0.1.0/gordon.toml` 时会规范化清单格式（补出空 `[dependencies]` 节），因此项目 `gordon.lock` 中的 `std` 校验值与 SDK 原 `std/` 目录摘要不同，尽管全部 `src/*.gd` 源码逐字节一致。需要引用单独维护的标准库源码时，改用 `gordon add --path ../std`。
+`gordon add std` copies the toolchain's bundled standard library into the project (making functions such as `int_max(2, 3)` available). Writing `vendor/std-0.1.0/gordon.toml` normalizes the manifest format (adding an empty `[dependencies]` section), so the `std` checksum in `gordon.lock` differs from the digest of the SDK's original `std/` directory even though all `src/*.gd` source files are byte-for-byte identical. To reference a separately maintained standard library checkout, use `gordon add --path ../std`.
 
-要给其他项目提供固定版本的库，可以用一个普通目录作为本地仓库。接着上面的例子，在 `hello/` 中执行以下命令，将相邻库的路径依赖换成一份固定副本。
+To share fixed library versions with other projects, use a plain directory as a local registry. Continuing from `hello/` above, replace the sibling path dependency with a pinned registry copy:
 
 ```sh
 registry="$PWD/../registry"
@@ -120,34 +120,34 @@ gordon add std
 gordon run --locked
 ```
 
-- `publish` 在临时目录生成包含传递依赖的源码快照，用编译器检查通过后才发布到 `仓库/包名/版本/`。同名同版本只能重复发布完全相同的快照。源码、文档或测试有变动时，请先修改清单版本。发布不会运行程序或测试。
-- `search` 按包名进行不区分大小写的子串匹配，省略查询词会列出全部版本。同一包的版本按主、次、补丁版本号的数值升序排列，例如 `1.2.9` 排在 `1.2.10` 之前。指定本地目录时全程离线。
-- 读取版本时校验快照的 SHA-256、包名、版本、依赖边界和锁文件。校验值和源码放在同一个仓库里，只能帮助发现损坏，不能认证发布者。请从可信来源取得仓库。
-- `add` 检查库的源码后，把它和传递依赖分别存放在 `vendor/包名-版本/`。相同副本可复用，内容不同的同名目录会保留并报错。
-- `remove` 只解除直接依赖，保留磁盘上的副本。检查 `gordon tree` 确认旧副本已无引用后，可自行删除。
+- `publish` stages a source snapshot including transitive dependencies in a temporary directory, type-checks it with the compiler, and writes it to `<registry>/<package>/<version>/`. Republishing the same name and version succeeds only if the snapshot is byte-for-byte identical. Bump the manifest version whenever source, docs, or tests change. `publish` does not run programs or tests.
+- `search` performs a case-insensitive substring match on package names; omitting the query lists all versions. Versions of the same package sort numerically in ascending order by major, minor, and patch (for example, `1.2.9` before `1.2.10`). Searching a local directory is completely offline.
+- Reading a release verifies its SHA-256 digest, package name, version, dependency boundaries, and lockfile. Because checksums are stored alongside the source in the same registry, they detect corruption but do not authenticate the publisher. Use registries only from trusted sources.
+- `add` checks the library source and stores it and its transitive dependencies under `vendor/<package>-<version>/`. Identical copies are reused; an existing directory with different contents is preserved and reported as an error.
+- `remove` deletes only the direct dependency entry, leaving vendored directories on disk. Once `gordon tree` confirms an old copy is no longer referenced, delete it manually.
 
-需要跨机器分发时，用 `gordon index --registry "$registry" --output ../site` 生成静态快照。部署后，`search`、`add`、定向 `update` 和 `install` 也可显式指定 `--registry https://…`。制作快照、部署要求和信任边界见[静态软件包仓库](catalog.md)。
+For cross-machine distribution, run `gordon index --registry "$registry" --output ../site` to export a static snapshot. Once hosted, `search`, `add`, targeted `update`, and `install` accept `--registry https://…`. See [Distributing Static Package Repositories](catalog.md) for snapshot creation, hosting requirements, and trust boundaries.
 
-### 选择和固定版本
+### Selecting and Pinning Versions
 
-在 `add`、`update` 和 `install` 中使用 `--registry` 时，可以指定精确版本，也可以显式写出 `^` 或 `~`。这两个符号遵循 [Cargo 的版本范围规则](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#version-requirement-syntax)。Gordon 保留无前缀写法的精确含义，所有写法都要求完整三段版本，不接受通配符、预发布或构建后缀。
+When passing `--registry` to `add`, `update`, or `install`, specify an exact version or an explicit `^` or `~` range. Both operators follow [Cargo's version requirement syntax](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#version-requirement-syntax). Gordon keeps bare versions exact; every specifier requires all three version components and rejects wildcards, prerelease labels, and build metadata.
 
-| 写法 | 可选版本 |
+| Specifier | Matching versions |
 | --- | --- |
-| `numbers@1.2.3` | 仅 `1.2.3` |
-| `numbers@^1.2.3` | `>=1.2.3` 且 `<2.0.0` |
-| `numbers@^0.2.3` | `>=0.2.3` 且 `<0.3.0` |
-| `numbers@^0.0.3` | 仅 `0.0.3`，`^0.0.0` 也只匹配 `0.0.0` |
-| `numbers@~1.2.3` | `>=1.2.3` 且 `<1.3.0` |
-| `numbers@~0.0.3` | `>=0.0.3` 且 `<0.1.0` |
+| `numbers@1.2.3` | Only `1.2.3` |
+| `numbers@^1.2.3` | `>=1.2.3` and `<2.0.0` |
+| `numbers@^0.2.3` | `>=0.2.3` and `<0.3.0` |
+| `numbers@^0.0.3` | Only `0.0.3`; `^0.0.0` likewise matches only `0.0.0` |
+| `numbers@~1.2.3` | `>=1.2.3` and `<1.3.0` |
+| `numbers@~0.0.3` | `>=0.0.3` and `<0.1.0` |
 
-例如，仓库中有 `0.1.0`、`0.1.10` 和 `0.2.0` 时，`gordon add 'numbers@^0.1.0' --registry "$registry"` 会选择并打印 `numbers@0.1.10`。范围下限本身可以尚未发布。命令只检查范围内版本号最大的快照。没有匹配版本或选中的快照损坏时会报错，不会尝试较低版本。
+For example, when a registry contains `0.1.0`, `0.1.10`, and `0.2.0`, `gordon add 'numbers@^0.1.0' --registry "$registry"` selects and prints `numbers@0.1.10`. The lower bound itself does not need to exist in the registry. Only the highest matching snapshot is checked; if no version matches or the chosen snapshot is corrupt, the command fails without falling back to an older release.
 
-范围只在本次命令中生效。`add` 和定向 `update` 将选定版本的相对路径写入清单，并在锁文件中记录精确版本和校验值。两者都不保存范围和仓库路径。请将 `vendor/` 中用到的副本、`gordon.toml` 和 `gordon.lock` 一起提交。即使仓库随后发布了新版或已被移走，`gordon build --locked` 也会直接使用这些副本，校验失败时停止构建。
+Ranges apply only to the current invocation. `add` and targeted `update` write the selected version's relative path into `gordon.toml` and record the exact version and checksum in `gordon.lock`; neither stores the version range or registry location. Commit the referenced `vendor/` copies alongside `gordon.toml` and `gordon.lock`. Even if newer releases are published later or the registry disappears, `gordon build --locked` builds directly from those copies and aborts on any checksum mismatch.
 
-### 切换一个直接依赖的版本
+### Switching a Direct Dependency Version
 
-仍在 `hello/` 中操作。先把相邻库 `numbers` 的版本改为 `0.2.0` 并发布，保留原有函数行为。然后切换到新版本，检查依赖树和测试结果。应看到 `numbers v0.2.0` 和 `1 passed`。
+Still inside `hello/`, bump the sibling `numbers` library to `0.2.0` while keeping its behavior unchanged, publish it, switch to the new version, and verify the tree and tests. You should see `numbers v0.2.0` and `1 passed`.
 
 ```sh
 (cd ../numbers &&
@@ -158,15 +158,15 @@ gordon tree --locked
 gordon test --locked
 ```
 
-- 定向更新必须用 `--registry` 指定本地仓库或 HTTPS 地址，并给出精确版本或范围。要回退到原版，执行 `gordon update numbers@0.1.0 --registry "$registry"`。定向更新会改锁文件，不能与 `--locked` 同用。无参数的 `gordon update` 只刷新当前依赖图的校验值，不切换版本。
-- 清单不另存来源。只有直接依赖的路径恰好为 `vendor/包名-当前版本`，并且实际目录与该路径一致时，才能切换。手动放在同一位置的库也按此规则处理。普通 `--path` 依赖继续在源码目录维护。如果要改用仓库副本，先 `gordon remove numbers`，再 `gordon add numbers@0.2.0 --registry "$registry"`。只经其他库引入的依赖应随上游库一起更新。
-- 更新前要求现有锁文件与完整依赖图一致。若本地源码或清单有改动，请先检查差异，恢复意外修改或用 `gordon lock` 确认预期修改。新版本及其传递依赖沿用 `add` 的校验和副本复用规则。同名依赖仍须指向同一目录。
-- 工具先检查新库，再检查切换后的整个项目，不运行程序或测试。检查或写入失败时保留原清单、锁文件和已有副本。成功后旧版本目录也会保留，便于核对和回退。
-- 在工作区中可用 `--package hello` 选择成员。使用 `--workspace` 时，每个成员都必须直接依赖要切换的库。仓库路径相对于执行命令的目录。各成员按清单顺序独立更新，失败时先前已完成的成员会保留变更。
+- Targeted updates require `--registry` (a local directory or HTTPS URL) and an exact version or range. To roll back, run `gordon update numbers@0.1.0 --registry "$registry"`. Targeted updates modify the lockfile and cannot be combined with `--locked`. Running `gordon update` with no arguments only refreshes checksums for the existing dependency graph without changing versions.
+- Manifests do not store dependency provenance. A direct dependency can be switched only when its manifest path is exactly `vendor/<package>-<current-version>` and resolves to that directory (manually placed libraries in the same location follow the same rule). Plain `--path` dependencies continue to be maintained in their source directories. To replace a path dependency with a registry copy, run `gordon remove numbers` followed by `gordon add numbers@0.2.0 --registry "$registry"`. Transitive dependencies update together with the upstream library that brings them in.
+- Before updating, the existing lockfile must match the full dependency graph. If local source or manifests changed, inspect the diff and either revert unintended edits or confirm intended changes with `gordon lock`. The new version and its transitive dependencies follow `add`'s validation and copy-reuse rules, and same-named dependencies must still resolve to one directory.
+- The tool type-checks the new library first, then type-checks the updated project without running programs or tests. On check or write failure, the original manifest, lockfile, and existing copies remain untouched. On success, the old version directory is also kept for inspection or rollback.
+- In a workspace, select a member with `--package hello`. With `--workspace`, every member must directly depend on the library being switched. Registry paths resolve relative to the working directory. Members update independently in manifest order; if one fails, earlier members keep their updates.
 
-## 安装和卸载程序
+## Installing and Uninstalling Programs
 
-在 `hello/` 中安装当前项目，或者从其他目录用 `gordon install --path 项目目录 --root 安装目录`。安装目标必须显式指定，工具不会修改 `PATH`。
+Install the current project from inside `hello/`, or from another directory using `gordon install --path <project-dir> --root <install-dir>`. The installation root must be specified explicitly; Gordon never modifies `PATH`.
 
 ```sh
 prefix="$PWD/../local"
@@ -175,20 +175,20 @@ gordon install --locked --root "$prefix"
 gordon uninstall hello --root "$prefix"
 ```
 
-可执行包也可以发布。下面的命令从本地仓库中指定的源码版本重新编译安装。
+Executable packages can also be published. The commands below rebuild and install a release from a local registry:
 
 ```sh
 gordon publish --locked --registry "$registry"
 gordon install 'hello@~0.1.0' --registry "$registry" --root "$prefix"
 ```
 
-从仓库安装时总会校验所选快照的锁文件。即使指定 `--locked`，每次用范围安装时仍会重新选择版本。要在另一台机器上安装同一版，请保留相同的仓库快照，并使用安装时打印的精确版本，例如 `gordon install hello@0.1.0 --registry "$registry" --root "$prefix"`。
+Installing from a registry always verifies the selected snapshot's lockfile. Even with `--locked`, range specifiers re-resolve against the registry on every invocation. To install the exact same version on another machine, keep the same registry snapshot and pass the exact version printed during installation, such as `gordon install hello@0.1.0 --registry "$registry" --root "$prefix"`.
 
-安装只接受可执行包，不会运行程序、构建脚本或包内的预编译文件。安装目录的文件系统需要支持硬链接。已有同名文件会阻止安装。卸载时会核对 `bin/` 内的隐藏安装记录和程序内容，记录缺失或程序已被修改时保留文件。升级前请先卸载旧版本。
+`install` accepts only executable packages and never executes project code, build scripts, or precompiled binaries inside a package. The target filesystem must support hard links. An existing file with the same name blocks installation. `uninstall` verifies the hidden installation receipt in `bin/` and the installed binary's contents; if the receipt is missing or the binary has been modified, the file is preserved. Uninstall the old version before upgrading.
 
-## 锁定和缓存
+## Locking and Caching
 
-如果项目或库需要[调用 C 函数](extern.md)，在该包的 `gordon.toml` 中列出随包分发的实现和本地头文件。
+If a project or library needs to [call C functions](extern.md), list its bundled C implementation files and local headers in that package's `gordon.toml`:
 
 ```toml
 [native]
@@ -196,16 +196,16 @@ sources = ["src/host.c"]
 headers = ["src/host.h"]
 ```
 
-- `sources` 至少包含一个 `.c` 文件，`headers` 可省略。用 `/` 分隔相对于包根目录的路径。为方便跨平台分发，目录和文件名不能以空格或句点结尾，也不能包含[Windows 保留名或字符](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file)。不能用绝对路径、`.` 或 `..` 路径分量、符号链接、同一文件名的重复条目，也不能指向包根下的 `.git/`、`target/` 或 `vendor/`。
-- `package`、`vendor`、`publish` 和安装程序会保留声明的文件和相对位置。传递依赖的实现也参与链接。锁文件记录路径，依赖的校验值覆盖这些文件的内容。根包只修改文件内容时可继续用 `--locked`，增删条目时要更新锁文件。
-- `check` 只检查 Gordon 声明和调用。在最终生成程序时，默认由 LLVM 后端编译，可选 `--backend c` 或支持该目标的 `--backend native`。包含 C 代码的程序每次构建都重新链接。只导出 IR、汇编或头文件时不执行链接。
-- 只使用可信的 C 源码。编译器能读取清单外的头文件，程序也能在 `main` 前执行 C 初始化代码。请显式列全本地头文件，并在部署环境提供匹配的系统头文件与工具链。包管理器不会扫描 `#include`、执行自定义构建脚本或隔离 C 代码。
+- `sources` must contain at least one `.c` file; `headers` is optional. Use `/` separators relative to the package root. For cross-platform distribution, directory and file names cannot end with spaces or periods and cannot use [Windows reserved names or characters](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file). Absolute paths, `.` or `..` components, symlinks, duplicate entries for the same file, and paths under `.git/`, `target/`, or `vendor/` at the package root are rejected.
+- `package`, `vendor`, `publish`, and `install` preserve the declared files and their relative paths. C sources from transitive dependencies are also linked. The lockfile records the paths, and dependency checksums cover their contents. Editing only C file contents in the root package remains compatible with `--locked`; adding or removing entries requires updating the lockfile.
+- `check` validates only Gordon declarations and calls. Building a final executable compiles with the LLVM backend by default, or with `--backend c` or `--backend native` where supported for the target. Programs with C sources re-link on every build. Emitting IR, assembly, or headers skips linking.
+- Use only trusted C sources. The C compiler can include headers outside the manifest, and C initializers can execute before `main`. List all local headers explicitly and provide matching system headers and toolchains in the target environment. The package manager does not scan `#include` directives, run custom build scripts, or sandbox C code.
 
-临时追加的 `--link` 可以传本地 C 源文件、目标文件和静态库。工作区内路径以启动命令时的目录为准，先应用 `-C`。这类文件在清单源码之后按参数顺序传入，需要自行保留，锁文件不记录它们。
+Ad-hoc `--link` arguments accept local C source files, object files, and static libraries. Inside a workspace, paths resolve relative to the command's starting directory (after applying `-C`). These files are passed after manifest sources in argument order, must be kept available manually, and are not recorded in the lockfile.
 
-建议把 `gordon.toml` 和 `gordon.lock` 一起提交。首次构建会创建锁文件，平常执行构建、运行、测试、基准、打包或修改依赖时自动刷新。只查看 `tree` 或 `metadata` 不会写锁文件。
+Commit `gordon.toml` and `gordon.lock` together. The first build creates the lockfile, and normal `build`, `run`, `test`, `bench`, `package`, and dependency-editing commands refresh it automatically. Read-only `tree` and `metadata` never write the lockfile.
 
-锁文件记录包名、版本、包类型、相对路径和依赖关系。每个依赖的 SHA-256 校验值覆盖其清单、源码相对路径和文件内容。根包可以继续改源码，不必每次改锁。依赖的测试和文档不参与编译，也不计入校验值。
+The lockfile records each package's name, version, kind, relative path, and dependency graph. Each dependency's SHA-256 checksum covers its manifest, relative source paths, and file contents. The root package's source can be edited without rewriting the lockfile on every change. Dependency tests and docs are neither compiled nor included in checksums.
 
 ```sh
 gordon lock
@@ -214,19 +214,19 @@ gordon test --locked
 gordon build --locked
 ```
 
-在持续集成中使用后三条命令。`--locked` 遇到缺失或过期的锁文件会在编译前失败，并保留原文件。确认依赖变动后，在开发环境执行 `gordon lock` 或无参数的 `gordon update` 刷新。两个命令都只读取本地路径，不查询网络版本。
+Use the last three commands in CI. `--locked` fails before compilation if the lockfile is missing or out of date, leaving existing files untouched. After confirming dependency changes locally, run `gordon lock` or argumentless `gordon update` to refresh it. Both read only local paths and never query the network.
 
-程序、测试和基准的缓存键包括编译器内容、输入路径、源码内容和入口选项。命中时还会校验输出文件的内容。编译失败或检测到编译期间输入有变动时，工具会保留上次成功的产物。等编辑完成后重新执行命令即可。
+Cache keys for executables, tests, and benchmarks incorporate compiler binary contents, input paths, source contents, and entry options; cache hits also verify the output file's contents. If compilation fails or inputs change while compiling, the tool preserves the last successful artifact—re-run once editing completes.
 
-同一项目中的构建、清理、锁文件更新和依赖编辑会依次执行。工具对项目根目录使用目录锁（POSIX 使用 `flock` 协作锁，Windows 使用内核互斥体），进程退出后自动释放。编辑器和其他项目对共享路径依赖的修改不受这把锁约束。安装和卸载另行锁定安装目录下的 `bin/`。
+Builds, cleans, lockfile updates, and dependency edits in the same project are serialized by a directory lock on the project root (advisory `flock` on POSIX, kernel mutex on Windows), released automatically when the process exits. External editors or other projects sharing a path dependency are not governed by this lock. `install` and `uninstall` separately lock `<root>/bin/`.
 
-`run`、`test` 和 `bench` 在启动程序前释放项目锁。测试和基准会先构建全部选中的入口，再依次执行。工具用临时硬链接保留本次选中的程序，因此运行期间可以执行 `clean` 或重新构建，后续入口和基准迭代仍使用原来的程序。项目文件系统需要支持目录锁和硬链接。
+`run`, `test`, and `bench` release the project lock before launching user programs. `test` and `bench` build all selected entries up front and then execute them sequentially. Temporary hard links retain the selected binaries during execution, allowing concurrent `clean` or rebuilds without affecting remaining tests or benchmark iterations. The project filesystem must support directory locks and hard links.
 
-构建中断后可以直接重试。工具会根据磁盘上的文件内容核对缓存记录。依赖编辑中断后，先检查 `gordon.toml`，确认内容后运行 `gordon lock` 即可更新锁文件。请勿手动编辑 `target/gordon/` 中的文件。遇到同名的自有文件或已手动修改的产物，请先移走该文件。
+Interrupted builds can be safely retried; cache records are checked against files on disk. After an interrupted dependency edit, review `gordon.toml` and run `gordon lock` to reconcile the lockfile. Do not manually edit files under `target/gordon/`. If an unowned or hand-edited file conflicts with an output path, move it aside first.
 
-## 测试和基准
+## Testing and Benchmarking
 
-用前面创建的 `hello/tests/answer.gd` 练习列出测试、按名称筛选和运行全部测试。
+Use the `hello/tests/answer.gd` file created earlier to list, filter, and run tests:
 
 ```sh
 gordon test --list
@@ -234,17 +234,17 @@ gordon test answer
 gordon test
 ```
 
-工具在本包的 `src/` 和 `tests/` 中查找名称最后一段以 `test_` 开头的函数，`test_answer` 和 `numbers::test_answer` 都能被发现。可以用区分大小写的名称子串筛选。每个入口必须无参数，返回 `void` 或 `i64`。每个测试在包根目录启动独立进程，退出码为零表示通过。一个测试运行失败后还会运行其余测试，最后汇总，任一失败则命令返回 1。编译错误会中止本次执行。依赖包的测试需进入各自目录单独运行。
+The runner discovers functions in the current package's `src/` and `tests/` whose final name segment starts with `test_` (both `test_answer` and `numbers::test_answer` match). Filters match case-sensitive substrings of the function name. Each test must take no parameters and return `void` or `i64`. Each test executes in its own process with the package root as working directory; exit code 0 passes. Remaining tests still run after a failure, followed by a summary, and any failure causes exit code 1. Compilation errors abort the run. Run a dependency's tests from its own directory.
 
-同时选择多个测试时，随工具链提供的编译器按批次生成可执行文件。每个进程通过自己启动文件的名称选择测试，`argc()` 仍是 1。每批有独立的缓存记录。测试不共享全局变量、内存或退出状态。自定义运行器需要保留收到的程序文件名。若运行器会改名，使用 `gordon test --no-batch`，每个入口就会分别编译。通过 `GORDONC` 指定其他版本的编译器时默认分别编译。
+When multiple tests are selected, the bundled compiler builds them in batches into shared executables. Each process selects its test from its invoked filename while `argc()` remains 1. Each batch has an independent cache record. Tests do not share globals, memory, or exit state. Custom runners must preserve the invoked executable name; if a runner alters it, pass `gordon test --no-batch` to compile each entry separately. Selecting another compiler via `GORDONC` compiles each test separately by default.
 
-[`gordon verify --tests`](verification.md#验证项目测试) 静态验证测试及其调用的函数，还会检查选中的 `i64` 测试是否返回零，不会运行测试。验证上例时，先给 `numbers_answer` 加上后置条件 `ensures result == 42;`，让调用方能证明断言。再运行 `gordon verify --tests --function test_answer` 精确选择这个入口。
+[`gordon verify --tests`](verification.md#verifying-project-tests) statically verifies tests and the functions they call, and checks that selected `i64` tests return zero, without executing them. For the example above, add `ensures result == 42;` to `numbers_answer` so callers can prove the assertion, then run `gordon verify --tests --function test_answer` to verify that single entry.
 
-工作区中可用 `gordon verify --tests --workspace --locked` 逐包验证，每个选中的包都需要有测试。导出证明时用 `--package NAME` 选择一个成员，`--emit-smt` 的路径相对于该成员目录。
+In a workspace, run `gordon verify --tests --workspace --locked` to verify members one by one; every selected package must contain tests. When exporting proofs, pick a single member with `--package NAME`; `--emit-smt` resolves relative to that member's directory.
 
-基准始终分别编译，沿用相同的入口规则，在本包的 `src/` 和 `benches/` 查找 `bench_` 函数。`gordon bench --iterations 15` 报告每个函数在 15 次独立进程运行中的耗时中位数，默认运行 5 次。计时包含进程启动和程序 I/O，不含编译。测量短函数时请在基准内部循环足够多次，并使用计算结果。
+Benchmarks are always compiled individually under the same entry rules, searching the current package's `src/` and `benches/` for `bench_` functions. `gordon bench --iterations 15` reports the median runtime of each benchmark across 15 separate process runs (default: 5). Timing includes process startup and program I/O, excluding compilation. For short functions, loop enough times inside the benchmark and use the computed result.
 
-## 离线分发
+## Offline Distribution
 
 ```sh
 gordon vendor ../hello-offline --locked
@@ -252,15 +252,15 @@ gordon vendor ../hello-offline --locked
 gordon package --locked
 ```
 
-`vendor` 要求目标目录尚不存在。它导出一个完整项目，把所有传递依赖放进新项目的 `vendor/`，重新生成相对路径清单和锁文件。复制这个目录到另一台装好工具链的机器即可构建。
+`vendor` requires that the target directory does not yet exist. It exports a self-contained project with all transitive dependencies copied under `vendor/` and regenerated relative-path manifests and lockfile. Copy that directory to another machine with the toolchain installed to build offline.
 
-`package` 将同样的内容写入 `target/gordon/hello-0.1.0.tar.gz`。归档按路径排序，固定文件时间、权限和所有者信息。使用相同工具链和输入时，可以复现相同的归档字节。两个命令都不执行项目代码，也不替代编译或测试。
+`package` writes the same layout to `target/gordon/hello-0.1.0.tar.gz`. Archive entries are sorted by path with fixed timestamps, permissions, and ownership, so identical toolchains and inputs reproduce identical archive bytes. Neither command runs project code or substitutes for building and testing.
 
-导出内容限于生成的清单和锁文件、各包 `src/` 下的 `.gd`、根包 `tests/` 和 `benches/` 下的 `.gd`、各包 `[native]` 列出的 `.c` 和 `.h`，以及各包已有的 `README.md`、`LICENSE` 和 `LICENSE.md`。其他运行时数据需另行准备。源码目录内的符号链接会被拒绝。运行、测试或测量外部项目之前请先审阅源码及其依赖。
+Exported contents are limited to the generated manifests and lockfile, `.gd` files under each package's `src/`, `.gd` files under the root package's `tests/` and `benches/`, `.c` and `.h` files declared under each package's `[native]`, and any existing `README.md`, `LICENSE`, and `LICENSE.md` files in each package. Other runtime data must be provided separately. Symlinks inside source directories are rejected. Inspect source code and dependencies before running, testing, or benchmarking external projects.
 
-## 从 Gordan 项目迁移
+## Migrating from Gordan Projects
 
-- **直接沿用旧项目**：仅包含 `gordan.toml` 与配对 `gordan.lock`（`# Generated by Gordan.`）的既有项目、工作区和本地/静态 HTTPS 仓库快照，可直接运行 `gordon check/build/test/run/verify --locked` 与 `gordon add/install --registry`；工具按实际清单文件名校验依赖摘要，**不会改写 `gordan.lock`**。已有未修改的 `vendor/<包名>-<版本>/gordan.toml` 副本在 `add`/`update` 命中同版本时会原地复用且不改写，若内容变动、多出文件、存在双清单或符号链接则仍拒绝替换。
-- **构建输出与忽略规则**：无论新旧项目，Gordon 的默认产物与缓存均写入 `target/gordon/`（`gordon clean` 仅清理该目录，不触碰遗留 `target/gordan/`）；`gordon new` / `init` 生成的 `.gitignore` 为 `/target/`，同时忽略新旧两套构建目录，且启动器、项目命令与 `verify -o` / `--emit-smt` 均拒绝写入新旧清单、锁文件和 `target/gordon/`、`target/gordan/`。
-- **冲突、不可变发布与旧安装回执**：同一目录同时存在 `gordon.toml` 与 `gordan.toml`、清单与锁文件跨配对（如 `gordon.toml` 旁残留 `gordan.lock`）、在旧项目目录执行 `gordon init`，或同一应用同时存在 `.<name>.gordon-install` 与 `.<name>.gordan-install` 时均会直接报错拒绝。仓库发布快照按字节不可变：已发布同版本的旧包（含 `gordan.toml`）不能用改名为 `gordon.toml` 后的不同字节原地覆盖，重新发布时须升级版本号。`gordon install` 拒绝覆盖已有文件或孤立旧回执；`gordon uninstall` 会核验并安全移除未修改的旧 `gordan-install-v1` 安装。
-- **渐进迁移到规范命名**：`gordon new`、`init`、`vendor`、`package`、`publish` 及 `add` 写入 `vendor/` 时始终产出规范 `gordon.toml` + `gordon.lock`。手动迁移既有项目时，执行 `mv gordan.toml gordon.toml`，移除 `gordan.lock`（或改为 `gordon.lock`），再运行 `gordon lock` 生成新版 `gordon.lock`（`# Generated by Gordon.` 与更新后的依赖摘要）；随后按需删除旧 `target/gordan/` 即可。
+- **Existing projects continue working directly**: Legacy projects, workspaces, and local or static HTTPS registry snapshots containing only `gordan.toml` and a matching `gordan.lock` (`# Generated by Gordan.`) work directly with `gordon check/build/test/run/verify --locked` and `gordon add/install --registry`. The tool verifies dependency digests against the actual manifest filename and **never rewrites `gordan.lock`**. Existing unmodified `vendor/<package>-<version>/gordan.toml` copies are reused in place without modification when `add` or `update` selects the same version; if contents changed, extra files exist, dual manifests are present, or symlinks appear, replacement is still rejected.
+- **Build outputs and ignore rules**: For both legacy and new projects, Gordon writes default artifacts and caches to `target/gordon/` (`gordon clean` removes only `target/gordon/` and never touches a legacy `target/gordan/`). `gordon new` and `gordon init` generate a `.gitignore` containing `/target/`, ignoring both build directories. The launcher, project commands, and `verify -o` / `--emit-smt` all refuse to write to new or legacy manifests, lockfiles, `target/gordon/`, or `target/gordan/`.
+- **Conflicts, immutable releases, and legacy install receipts**: Commands fail immediately if a directory contains both `gordon.toml` and `gordan.toml`, mixes manifest and lockfile names (such as `gordan.lock` next to `gordon.toml`), runs `gordon init` inside a legacy project directory, or contains both `.<name>.gordon-install` and `.<name>.gordan-install` receipts for the same program. Published registry snapshots are byte-immutable: an existing release published with `gordan.toml` cannot be overwritten in place with different bytes after renaming to `gordon.toml`—bump the version to republish. `gordon install` refuses to overwrite existing files or orphaned legacy receipts; `gordon uninstall` verifies and safely removes unmodified legacy `gordan-install-v1` installations.
+- **Gradual migration to canonical naming**: `gordon new`, `init`, `vendor`, `package`, `publish`, and `add` writing under `vendor/` always produce canonical `gordon.toml` and `gordon.lock` files. To migrate an existing project manually, run `mv gordan.toml gordon.toml`, remove `gordan.lock` (or rename it to `gordon.lock`), and run `gordon lock` to generate a new `gordon.lock` (`# Generated by Gordon.` with updated dependency digests); remove the old `target/gordan/` directory afterward as needed.

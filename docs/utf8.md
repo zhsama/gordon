@@ -1,12 +1,12 @@
-# UTF-8 校验与编解码
+# UTF-8 Validation, Decoding, and Encoding
 
-引入[标准库](stdlib.md)后即可使用以下函数。Gordon 的 `str` 可以包含任意字节。所有偏移从 0 开始，`len(s)` 返回字节数。计数单位是 Unicode 标量值，组合标记单独计数，零字节也算一个标量。
+All functions below are available once you depend on the [standard library](stdlib.md). Gordon's `str` holds arbitrary bytes; all offsets are 0-based byte indices and `len(s)` returns byte length. Scalar counts measure Unicode scalar values—combining marks count individually, and NUL (`\0`) counts as one scalar value.
 
-## 校验和计数
+## Validation and Counting
 
-`utf8_valid(s)` 判断整串是否合法，空串合法。需要计数或定位错误时，直接调用 `utf8_count(s)` 即可。两者最多扫描一遍，使用常量额外空间，扫描过程中不逐个分配解码结果。
+`utf8_valid(s)` reports whether the entire string is valid UTF-8 (the empty string is valid). To count scalar values or locate the first encoding error, call `utf8_count(s)` directly. Both run in at most one pass with O(1) extra space and allocate nothing per scalar value.
 
-`utf8_count` 返回 `Utf8Count`。成功时 `ok` 为真，`count` 是总数，`error` 为 -1。失败时 `ok` 为假，`count` 只含出错序列之前的完整标量，`error` 指向首个违规字节。若已有字节都合法但序列尚未结束，`error` 等于 `len(s)`。
+`utf8_count` returns a `Utf8Count` struct. On success, `ok` is `true`, `count` is the total number of scalar values, and `error` is `-1`. On failure, `ok` is `false`, `count` covers only complete scalar values preceding the malformed sequence, and `error` gives the byte offset of the first offending byte. If the trailing bytes form a valid prefix of an incomplete sequence, `error` equals `len(s)`.
 
 ```gordon
 let data = "猫😀\0";
@@ -19,11 +19,11 @@ assert(!bad.ok && bad.count == 1 && bad.error == 4);
 assert(utf8_count("猫\xe2\x82").error == 5);
 ```
 
-## 读写单个标量
+## Decoding and Encoding Single Scalars
 
-`utf8_decode(s, start)` 只检查从 `start` 开始的一个标量。要求 `0 <= start <= len(s)`，越界会触发契约错误。成功时 `Utf8Decode.value` 是标量值，`width` 是占用的 1 到 4 个字节，`error` 为 -1。遇到非法序列、从续字节开始或到达串尾时，`ok` 为假，`value` 和 `width` 都为 0，`error` 与计数采用相同的绝对偏移规则。遍历时先检查 `ok`，成功后再按 `width` 前进。
+`utf8_decode(s, start)` inspects a single scalar value beginning at byte offset `start` (`0 <= start <= len(s)`; out-of-range offsets trigger a contract failure). On success, `Utf8Decode.value` is the decoded scalar value, `width` is its encoded length in bytes (`1..4`), and `error` is `-1`. On an invalid sequence, a stray continuation byte, or `start == len(s)`, `ok` is `false`, both `value` and `width` are `0`, and `error` follows the same absolute byte-offset rule as `utf8_count`. When iterating, check `ok` first and advance by `width` on success.
 
-`utf8_encode(value)` 返回 `BytesResult`。它将 U+0000 到 U+10FFFF 内除代理码点 U+D800 到 U+DFFF 以外的整数编码为最短的 UTF-8 字节串。其他输入返回 `BytesResult(false, "")`。解码和校验也拒绝过长编码、代理码点和超出范围的值，遇错不跳过字节或插入替换字符。
+`utf8_encode(value)` returns a `BytesResult`. It encodes any integer in `U+0000..U+10FFFF` excluding UTF-16 surrogates (`U+D800..U+DFFF`) into its shortest UTF-8 byte sequence; all other inputs return `BytesResult(false, "")`. Decoding and validation likewise reject overlong encodings, surrogates, and out-of-range code points without skipping bytes or inserting replacement characters.
 
 ```gordon
 let s = "A😀\0";
@@ -35,15 +35,15 @@ assert(utf8_encode(face.value).value == "😀");
 assert(!utf8_encode(0xd800).ok);
 ```
 
-## 检查往返性质
+## Checking the Round-Trip Property
 
-在仓库根目录运行以下命令。
+Run the following from the repository root:
 
 ```sh
 bin/gordon verify std --tests --function test_utf8_round_trip --total --locked --timeout-ms 30000
 bin/gordon -C std test --locked
 ```
 
-第一条命令会检查[测试里的 `check_utf8_round_trip`](../std/tests/utf8.gd)。这个函数没有前置条件，因此证明覆盖任意 `i64` 输入。合法标量编码后，从第一个字节解码必定得到原值，消耗的字节数恰好等于编码长度。非法输入必定返回失败和空串。
+The first command verifies [`check_utf8_round_trip` in the test suite](../std/tests/utf8.gd). Because the function has no preconditions, the proof covers every `i64` input: every valid scalar value encodes and decodes back from byte 0 to the original value while consuming the exact encoded length, and every invalid input returns failure with `""`.
 
-第二条命令实际运行标准库测试。其中往返测试逐个检查 −1 到 0x110000（含两端）的整数，也检查 `I64_MIN` 和 `I64_MAX`。
+The second command executes the standard library tests dynamically, including a round-trip loop checking every integer from −1 through `0x110000` inclusive along with `I64_MIN` and `I64_MAX`.

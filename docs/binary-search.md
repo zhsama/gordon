@@ -1,16 +1,16 @@
-# 证明二分查找返回第一次出现的位置
+# Proving Binary Search Returns the First Occurrence
 
-在 `[-7, 0, 0, 5]` 里查找 `0`，第一次探测就会在下标 2 命中。此时直接返回会漏掉下标 1。[示例](../examples/proofs/binary_search.gd)先用 `lower_bound` 找到第一个大于或等于 `key` 的位置，再由 `binary_search` 判断是否相等。
+Searching for `0` in `[-7, 0, 0, 5]` hits index 2 on the first probe; returning immediately misses index 1. The [example](../examples/proofs/binary_search.gd) first calls `lower_bound` to find the earliest index where `values[i] >= key`, then checks equality in `binary_search`.
 
-| 查找值 | `lower_bound` | `binary_search` |
+| Key | `lower_bound` | `binary_search` |
 | --- | --- | --- |
 | `0` | 1 | 1 |
 | `2` | 3 | -1 |
 | `6` | 4 | -1 |
 
-## 验证和运行
+## Verifying and Running
 
-按[验证指南](verification.md)准备好编译器和 Z3 共享库，在仓库根目录执行以下命令。
+Prepare the compiler and Z3 shared library per the [verification guide](verification.md), then run the following commands from the repository root.
 
 ```sh
 work=$(mktemp -d)
@@ -21,56 +21,56 @@ bin/gordon verify "$src" --total --timeout-ms 30000 --erase-contracts -o "$work/
 "$work/search"
 ```
 
-两次验证都应报告 `midpoint`、`lower_bound`、`binary_search` 和 `main` 的 `termination proved`。两个程序运行成功时均无输出。这里给每次求解查询 30 秒。Z3 4.8.12 在证明 `hi - lo` 严格递减时可能超过默认的 5 秒。超时或 `unknown` 只表示未能判定。
+Both runs should report `termination proved` for `midpoint`, `lower_bound`, `binary_search`, and `main`. Both binaries produce no output on success. Each solver query is given 30 seconds because Z3 4.8.12 can exceed the default 5-second limit when proving that `hi - lo` strictly decreases. A timeout or `unknown` indicates only that the solver could not decide.
 
-## 分界为什么正确
+## Why the Partition Is Correct
 
-设 `n = len(values)`。两个查找函数只要求向量非递减，允许重复值。
+Let `n = len(values)`. Both search functions require only a non-decreasing vector, allowing duplicate elements.
 
 ```gd
 requires forall(i in 0..len(values), forall(j in i..len(values), values[i] <= values[j]));
 ```
 
-这条前置条件直接给出任意两个有序下标之间的大小关系。向量长度在验证器允许的范围内任取，`key` 可以是任意 `i64`。验证器对符号输入做循环归纳，`main` 中的四个元素只用于演示。
+This precondition directly gives the ordering relation between any two sorted indices. Vector length ranges over all sizes permitted by the verifier, and `key` can be any `i64`. The verifier proves the loop by induction over symbolic inputs; the four-element vector in `main` is for demonstration only.
 
-循环保持 `0 <= lo <= hi <= n`。每次判断循环条件前，三个半开区间满足以下关系。
+The loop maintains `0 <= lo <= hi <= n`. Before each condition check, three half-open intervals satisfy:
 
-| 区间 | 已知性质 |
+| Interval | Known property |
 | --- | --- |
-| `[0, lo)` | 每个元素都小于 `key` |
-| `[lo, hi)` | 仍需判断 |
-| `[hi, n)` | 每个元素都大于或等于 `key` |
+| `[0, lo)` | Every element is `< key` |
+| `[lo, hi)` | Still undecided |
+| `[hi, n)` | Every element is `>= key` |
 
-初始时两侧为空。进入循环后 `lo < hi`，`midpoint` 用 `lo + ((hi - lo) >> 1)` 计算中点。差值为正，右移一位等价于除以 2 后向下取整。加回 `lo` 后结果仍小于 `hi`，避免了直接相加两个端点可能造成的溢出。验证器单独证明 `lo <= mid < hi`，因此 `values[mid]` 可读，`mid + 1` 也不会超过 `hi`。
+Both outer intervals start empty. Inside the loop `lo < hi`, and `midpoint` computes `lo + ((hi - lo) >> 1)`. Because `hi - lo` is positive, shifting right by 1 equals floor division by 2. Adding `lo` stays strictly less than `hi` and avoids the overflow possible when summing both endpoints directly. The verifier proves `lo <= mid < hi` separately, ensuring `values[mid]` is in bounds and `mid + 1` never exceeds `hi`.
 
-- 若 `values[mid] < key`，有序性保证直到 `mid` 的所有元素都小于 `key`，可以令 `lo = mid + 1`。
-- 否则，从 `mid` 起的所有元素都大于或等于 `key`，可以令 `hi = mid`。相等时也走这一支，继续寻找更早的匹配。
+- If `values[mid] < key`, sortedness guarantees every element through `mid` is `< key`, allowing `lo = mid + 1`.
+- Otherwise, every element from `mid` onward is `>= key`, allowing `hi = mid`. Equality takes this branch too, continuing the search for an earlier match.
 
-两个分支都使非负的 `hi - lo` 严格变小。这正是 `decreases` 要证明的终止条件。退出时 `lo == hi`，中间区间为空，左右两侧的性质给出 `lower_bound` 的全部后置条件。空向量的分界为 0，所有元素都小于目标时分界为 `n`。
+Both branches strictly reduce the non-negative distance `hi - lo`, discharging `decreases`. At loop exit `lo == hi`, the middle interval is empty, and the two outer invariants yield every postcondition of `lower_bound`. An empty vector partitions at `0`; when all elements are `< key`, the partition is `n`.
 
-## 为什么恰好在缺失时返回 -1
+## Why Absence Returns -1 Exactly
 
-令 `pos` 为分界。短路条件 `pos < len(values) && values[pos] == key` 只在下标有效时读取。命中时，所有更早的元素都严格小于目标。若 `pos == n`，整个向量都小于目标。剩下的情况是 `values[pos] > key`，有序性保证后面也没有匹配。
+Let `pos` be the partition index. Short-circuit evaluation of `pos < len(values) && values[pos] == key` reads the vector only when `pos` is in bounds. On a hit, every earlier element is strictly less than `key`. If `pos == n`, every element in the vector is less than `key`. Otherwise `values[pos] > key`, and sortedness guarantees no match exists further right.
 
-因此返回非负下标时必须指向第一次出现的位置。下面的布尔等式还要求缺失与返回 `-1` 双向等价，排除了有匹配却报告缺失的实现。
+Any non-negative return value must therefore point to the first occurrence. The boolean equivalence below also makes absence iff returning `-1`, ruling out an implementation that reports `-1` when a match exists.
 
 ```gd
 ensures (result == -1) == forall(i in 0..len(values), values[i] != key);
 ```
 
-报告中的 `unreachable obligations` 包括空区间中不会执行的读取。例如，初始化时左右两侧都为空。返回 `-1` 时，前缀 `0..result` 也为空，第一条后置条件中的 `||` 会短路，避免读取 `values[-1]`。
+`unreachable obligations` in the report counts reads inside empty intervals that never execute. Both outer intervals start empty on entry, and when returning `-1`, the prefix `0..result` is empty and `||` in the first postcondition short-circuits before reading `values[-1]`.
 
-可以在临时副本上把比较改成 `<=`。此时程序会跳过相等元素，验证应失败并报告 `lower_bound: cannot prove invariant preservation`。
+Changing `<` to `<=` on a temporary copy skips equal elements; verification fails with `lower_bound: cannot prove invariant preservation`.
 
 ```sh
 sed 's/values\[mid\] < key/values[mid] <= key/' "$src" > "$work/skip.gd"
 bin/gordon verify "$work/skip.gd" --total --timeout-ms 30000
 ```
 
-## 运行成本和证明范围
+## Runtime Cost and Proof Scope
 
-保留契约时，非递减检查会比较 `n(n + 1) / 2` 对元素。`binary_search` 和它调用的 `lower_bound` 都会检查这条前置条件。每次检查循环不变式至多读取 `n` 个元素，检查后置条件也只需线性时间。一次查找的总耗时为 **O(n²)**。
+With contracts retained, checking non-decreasing order compares `n(n + 1) / 2` pairs, and both `binary_search` and `lower_bound` check that precondition. Each loop-invariant check reads at most `n` elements, and postconditions run in linear time, making a single lookup **O(n²)**.
 
-`--erase-contracts` 在证明成功后去掉这些运行时契约，保留 `assert` 和语言安全检查。设本轮宽度为 `w`，下一轮宽度为 `⌊w/2⌋` 或 `w - ⌊w/2⌋ - 1`，至多为原来的一半。对已经构造好的向量，一次查找耗时 **O(log n)**，额外空间 **O(1)**。调用方仍须保证输入有序。
+`--erase-contracts` strips those runtime checks after verification succeeds while preserving `assert` and language safety checks. For interval width `w`, the next iteration's width is `⌊w/2⌋` or `w - ⌊w/2⌋ - 1`—at most half. On an already-constructed vector, lookup takes **O(log n)** time and **O(1)** extra space. Callers remain responsible for providing sorted input.
 
-复杂度来自上述算法分析。验证器证明了类型化 IR 上的契约、访问安全和终止性，未验证渐近成本、编译器后端、运行时实现或资源是否充足。证明只覆盖本示例及其调用，不会给标准库中独立实现的查找函数增加保证。
+These bounds come from the algorithm analysis above. The verifier proves contracts, access safety, and termination on the typed IR; it does not verify asymptotic complexity, compiler backends, the runtime implementation, or resource availability. The proof covers only this example and its callees, adding no guarantees to separate search routines in the standard library.

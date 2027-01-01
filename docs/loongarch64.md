@@ -1,10 +1,10 @@
-# LoongArch64 Linux 原生后端
+# LoongArch64 Linux Native Backend
 
-`loongarch64-linux` 默认直接生成小端 LoongArch64 LP64D 可执行文件。编译器自行选指令、分配寄存器、编码并写入静态 PIE。应用通过 Linux 系统调用访问操作系统，无需目标机上的 libc 或动态加载器。
+`loongarch64-linux` defaults to emitting little-endian LoongArch64 LP64D executables directly. Gordon performs instruction selection, register allocation, encoding, and static PIE emission internally, calling the Linux kernel directly without a target libc or dynamic loader.
 
-## 编译与运行
+## Building and Running
 
-在构建好的源码目录中执行。前两条构建命令应得到逐字节相同的文件。Linux LoongArch64 主机可以直接运行程序，其他架构可以使用 QEMU。
+Run from a built repository root. The first two builds must produce byte-identical binaries. Executables run natively on LoongArch64 Linux hosts or under QEMU on other architectures.
 
 ```sh
 src=examples/language/events.gd
@@ -15,24 +15,24 @@ readelf -hl events-la
 qemu-loongarch64 ./events-la
 ```
 
-要链接静态 musl，请用 `--target loongarch64-linux-musl`。驱动支持 LLVM 和 C 两条路径。`loongarch64-unknown-linux-musl` 是同一目标的别名。当前自建编码器只写可执行文件，未提供 LoongArch 文本汇编输出。
+To link static musl instead, use `--target loongarch64-linux-musl` (aliased as `loongarch64-unknown-linux-musl`), supported via the LLVM and C backends. The built-in encoder writes ELF executables directly and does not emit textual LoongArch assembly.
 
-## 参数、寄存器与栈
+## Arguments, Registers, and Stack
 
-[编码器](../compiler/la64_encode.gd)按 [LoongArch ELF ABI 2.01](https://loongson.github.io/LoongArch-Documentation/LoongArch-ELF-ABI-EN.html)保留线程指针 `r2` 与平台寄存器 `r21`。Gordon 的内部参数和返回值按 64 位字传递，浮点值跨函数边界时传原始位。程序使用的运行时入口也只传递字或指针。公开给其他语言的函数使用[独立的 C ABI 包装](interop.md)。
+The [encoder](../compiler/la64_encode.gd) preserves thread pointer `r2` and platform register `r21` per the [LoongArch ELF ABI 2.01](https://loongson.github.io/LoongArch-Documentation/LoongArch-ELF-ABI-EN.html). Internal arguments and return values pass as 64-bit words, carrying raw bits for `f64`, and runtime entry points likewise take words or pointers. Functions exposed to other languages use the [separate C ABI wrapper](interop.md).
 
-- 前八个参数用 `a0` 至 `a7`。其他参数由调用方放在栈上，递归度量按最后一个附加参数处理。函数调用时栈按 16 字节对齐。
-- `fp` 指向入栈时的 `sp`，因此较大的函数也能直接定位第九个参数。栈帧保存旧 `fp`、返回地址以及实际使用的 `s0` 至 `s8`。局部变量由[共享分配器](../compiler/asm.gd)按作用域与使用频率分配，溢出后写到固定栈槽。
-- [算术指令](../compiler/la64_arith.gd)实现带符号除余、溢出检查和双精度运算。乘法用有符号积的高半部核对低半部符号扩展。浮点转换到整数前检查范围，比较保留 NaN 的无序语义。
-- [ELF 写出器](../compiler/machine.gd)为跨函数跳转和全局地址各留两个指令位置。先用 `PCADDU12I` 处理相对地址的高位，再由 `JIRL` 或 `ADDI.D` 处理低位。两条路径的单位分别是四字节指令和字节。编码可对照[龙芯架构参考手册](https://loongson.github.io/LoongArch-Documentation/LoongArch-Vol1-EN.html)。
+- `a0`–`a7` carry the first eight arguments; additional arguments pass on the stack, with any recursion metric appended last. The stack stays 16-byte aligned at calls.
+- `fp` records entry `sp` so even large frames index the ninth argument directly. The frame saves old `fp`, return address, and any used callee-saved `s0`–`s8`. The [shared allocator](../compiler/asm.gd) assigns locals by scope and frequency, spilling the rest to fixed stack slots.
+- [Arithmetic lowering](../compiler/la64_arith.gd) handles signed division/remainder, overflow checks, and binary64 operations. Checked multiplication verifies the high signed product matches the sign extension of the low half. Float-to-int checks range before conversion, and float comparisons preserve unordered NaN semantics.
+- The [ELF emitter](../compiler/machine.gd) reserves two instructions each for cross-function jumps and global addresses: `PCADDU12I` computes the PC-relative upper part, followed by `JIRL` (4-byte instruction units) or `ADDI.D` (byte units) for the low offset. See the [LoongArch Architecture Reference Manual](https://loongson.github.io/LoongArch-Documentation/LoongArch-Vol1-EN.html) for encodings.
 
-## 复核
+## Verification
 
-`readelf` 应显示 ELF64、`DYN`、机器号 258、标志 `0x43`（v1、LP64D），没有 `INTERP` 或 `DYNAMIC` 段。可写区和代码区按 64 KiB 边界隔开。运行时来自[可重建快照](seed.md#重建跨架构运行时)。以下命令在 Linux x86-64 上要求可用的 QEMU，证明步骤还需要 Z3。
+`readelf` should report ELF64, `DYN`, machine `258`, flags `0x43` (v1, LP64D), and no `INTERP` or `DYNAMIC` segment, with code and writable segments separated on 64 KiB boundaries. The embedded runtime comes from the [rebuildable snapshot](seed.md#rebuilding-cross-architecture-runtimes). On Linux x86-64, the commands below require QEMU, and `--verify` also requires Z3:
 
 ```sh
 python3 tools/check_targets.py --targets loongarch64-linux --backend native --bootstrap --verify --require-run
 python3 tools/check_abi.py --target loongarch64-linux --backend native --require-run
 ```
 
-第一项让目标编译器重新编译应用和自身，逐字节对照各输出，并检查已验证程序的构建与重放。第二项核对调用约定和数值行为。QEMU 测试不覆盖龙芯硬件的实际性能。
+The first command rebuilds an application and the compiler itself using the target compiler, compares outputs byte for byte, and tests verified build and replay. The second checks calling conventions and numeric behavior. QEMU runs verify semantics but do not measure Loongson hardware performance.

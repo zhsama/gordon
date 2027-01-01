@@ -1,28 +1,28 @@
-# 单线程矩阵乘法
+# Single-Threaded Matrix Multiplication
 
-[测量脚本](../bench/matmul/measure.py)按社区项目 rattle-bench 的[公开规格](https://github.com/CS21B043/rattle-bench/blob/a90532a1db1208db5f20adeeca50513e45b43c82/matmul/SPEC.md)比较 [Gordon](../bench/matmul/main.gd)、Blood、Rattle 和 Rust 的乘法内核。默认测 `reordered 256 7`，四种语言用相同的循环次序、矩阵和线程数。计时不含进程启动，与[端到端报告](results.md)分开。
+[bench/matmul/measure.py](../bench/matmul/measure.py) compares the matrix-multiplication kernels of [Gordon](../bench/matmul/main.gd), Blood, Rattle, and Rust under the [public specification](https://github.com/CS21B043/rattle-bench/blob/a90532a1db1208db5f20adeeca50513e45b43c82/matmul/SPEC.md) from rattle-bench. By default it benchmarks `reordered 256 7`, matching loop order, matrix inputs, and thread count across all four languages. Timing excludes process startup and is reported separately from the [end-to-end report](results.md).
 
-本机三个档位的耗时和速度倍数见[实测报告](results.md#单线程矩阵乘法)。[原始结果](../bench/results/matmul.json)记录每个进程的输出。运行 `python3 tools/bench_report.py --check --require-local` 可复核各进程声明的参数和结果、重算中位数与总和，并重新编译两个 Gordon 配置核对可执行文件摘要。
+Local timings and speedups across all three variants appear in [Measured Results](results.md#single-threaded-matrix-multiplication), with full per-process outputs in [bench/results/matmul.json](../bench/results/matmul.json). Run `python3 tools/bench_report.py --check --require-local` to verify every process's reported parameters and checksums, recompute medians and sums, and recompile both Gordon configurations to check binary digests.
 
-## 复现
+## Reproduction
 
-在 Linux x86-64 上准备 Python 3.11 以上版本、GNU `strip` 和 `readelf`、允许执行文件的临时目录，以及仓库的 `bin/gordon` 和 `bin/gordonc`。从仓库根目录运行。
+On Linux x86-64, prepare Python 3.11 or newer, GNU `strip` and `readelf`, an executable temporary directory, and this repository's `bin/gordon` and `bin/gordonc`. Run from the repository root:
 
 ```sh
-# 仅用 Gordon 校验，预期 checksum=518001526000
+# Gordon-only smoke check; expected checksum=518001526000
 python3 bench/matmul/measure.py --n 128 --reps 2 --procs 1 --output build/matmul-smoke.json
 
-# 本机已准备好对照工具和公开源码。默认写入 build/matmul.json
+# Using prepared local comparators and public suite sources; writes build/matmul.json by default
 export RUSTUP_HOME=/tmp/gordan-tools/rustup CARGO_HOME=/tmp/gordan-tools/cargo
 python3 bench/matmul/measure.py --comparators /tmp/gordan-comparators
 
-# 分档比较，并加入同一份 Gordon 源码的标量构建
+# Compare all three variants and include Gordon's scalar build of the same source
 python3 bench/matmul/measure.py --comparators /tmp/gordan-comparators \
   --tools gordon gordon-scalar blood rattle rust --variants naive reordered optimized \
   --n 256 --reps 7 --procs 3 --output build/matmul-all.json
 ```
 
-在其他机器上按[对照环境](comparators.md)准备工具和预编译标准库。将 `blood`、`rattle`、`rustc` 放在 `PATH` 中，设置 `RATTLE_LIB` 指向包含 `core/core.rti` 等文件的目录。公开源码保留在仓库外。
+On another host, set up the toolchains and precompiled standard libraries per [Comparator Setup](comparators.md), place `blood`, `rattle`, and `rustc` on `PATH`, set `RATTLE_LIB` to the directory holding `core/core.rti` and sibling files, and clone the public suite outside this repository:
 
 ```sh
 git clone https://github.com/CS21B043/rattle-bench.git /tmp/rattle-bench
@@ -30,43 +30,43 @@ git -C /tmp/rattle-bench checkout --detach a90532a1db1208db5f20adeeca50513e45b43
 python3 bench/matmul/measure.py --suite /tmp/rattle-bench
 ```
 
-`--comparators DIR` 适用于本机的独立工具目录。Blood 会加载可信的 `DIR/env.sh`，Rattle 使用 `DIR/rattle/rattle` 和 `DIR/rattle-std/*.rti`，Rust 沿用调用者的环境。公开源码默认取自 `DIR/rattle-bench-src`，可用 `--suite` 指定其他位置。传入任一目录时默认测四种语言，否则只测 Gordon。可用 `--tools` 选子集。
+`--comparators DIR` targets a standalone comparator directory: Blood sources trusted `DIR/env.sh`, Rattle uses `DIR/rattle/rattle` and `DIR/rattle-std/*.rti`, and Rust uses the caller's environment. Public sources default to `DIR/rattle-bench-src` and can be overridden with `--suite`. Passing either flag benchmarks all four languages by default; omitting both benchmarks Gordon only. Use `--tools` to select a subset.
 
-脚本将所选[公开源码](https://github.com/CS21B043/rattle-bench/tree/a90532a1db1208db5f20adeeca50513e45b43c82/matmul)、Blood 包描述和规格复制到临时目录，逐一核对固定提交的 SHA-256。每种配置串行构建一次。所有进程设置 `THREADS=1`、`BLOOD_THREADS=1` 和 `BLOOD_JOBS=1`，清除外部 `GORDONC`、`LANG_LABEL`。
+The harness copies the selected [public sources](https://github.com/CS21B043/rattle-bench/tree/a90532a1db1208db5f20adeeca50513e45b43c82/matmul), Blood manifest, and specification into a temporary directory and checks every SHA-256 against the pinned commit. Each configuration builds once serially. Every process runs with `THREADS=1`, `BLOOD_THREADS=1`, `BLOOD_JOBS=1`, and external `GORDONC` and `LANG_LABEL` cleared.
 
-| 配置 | 构建 |
+| Configuration | Build Command |
 | --- | --- |
-| `gordon` / `gordon-scalar` | `bin/gordon build main.gd -o OUT`，标量配置另加 `--scalar` |
-| `blood` | 在 `blood/` 用 `blood build --release --opt 3 --lto full --offline -o OUT`。固定本地工具链、`BLOOD_CPU=x86-64-v3` 和全新缓存 |
-| `rattle` | 直接用 `rattle build --unproved -O3 --whole-program --no-fallback --threads 1` 编译 `rattle/rust-dialect/src/main.rt`。链接预编译标准库，跳过证明，没有证明保证 |
+| `gordon` / `gordon-scalar` | `bin/gordon build main.gd -o OUT` (scalar adds `--scalar`) |
+| `blood` | In `blood/`: `blood build --release --opt 3 --lto full --offline -o OUT` with local toolchain pinned, `BLOOD_CPU=x86-64-v3`, and a fresh cache |
+| `rattle` | Directly invokes `rattle build --unproved -O3 --whole-program --no-fallback --threads 1` on `rattle/rust-dialect/src/main.rt`, linking precompiled stdlib without proofs (no proof guarantees) |
 | `rust` | `rustc -O -C target-cpu=x86-64-v3 -C overflow-checks=yes -C codegen-units=1 rust/matmul.rs -o OUT` |
 
-## 输入与校验
+## Inputs and Verification
 
-矩阵按行存储，边长 N 为 1 到 2048。状态从 42 开始，先填完 A 再连续填 B，每个元素先更新 `s = (1103515245 × s + 12345) mod 2³¹`，再取 `(s >> 16) mod 1000`。Gordon 使用 4 字节的 [`vec32`](language.md) 单元，读取为非负 `i64`。其他三份源码使用 `i32`。全部元素非负，点积至多为 2048 × 999² = 2,043,906,048，能用有符号 32 位整数精确表示。普通循环（`naive`、`reordered`）中 Blood、Rattle 使用默认带溢出检查的变体（未测上游同源码的 `-wrapping` 变体），本次 Rust 构建显式启用 `-C overflow-checks=yes`，而 Gordon 整数运算回绕。溢出检查会阻碍循环重排与自动向量化，且 Blood、Rust 及三方 `optimized` 代码均面向 `x86-64-v3`（AVX2），指令集与检查开销差异会显著影响前两档与分块档的比值。
+Matrices are stored in row-major order with dimension `N` from 1 to 2048. Starting from `s = 42`, matrix `A` is filled completely followed continuously by `B`; each element updates `s = (1103515245 * s + 12345) mod 2^31` and takes `(s >> 16) mod 1000`. Gordon stores 4-byte [`vec32`](language.md) elements read as non-negative `i64`; the other three sources use `i32`. All entries are non-negative, and the maximum dot product is `2048 * 999^2 = 2,043,906,048`, fitting exactly in signed 32-bit integers. In the plain variants (`naive`, `reordered`), Blood and Rattle use their default overflow-checked variants (upstream `-wrapping` variants are not tested), Rust explicitly sets `-C overflow-checks=yes`, and Gordon arithmetic wraps. Overflow checks impede loop reordering and auto-vectorization; in addition, Blood, Rust, and all three comparators' `optimized` implementations target `x86-64-v3` (AVX2). ISA and overflow-check differences substantially affect ratios in both plain and blocked variants.
 
-每个程序计算最后一轮 C 的所有元素之和。Python 在计时外独立生成输入，保留 A 的各列和，逐行读取 B，再累加对应乘积。
+Each binary sums all elements of `C` from the final repetition. Python independently generates inputs outside the timed region, accumulates column sums of `A`, streams rows of `B`, and sums their products:
 
 ```text
 sum(C) = Σ_k (Σ_i A[i,k]) × (Σ_j B[k,j])
 ```
 
-这样校验只需要 O(N²) 时间和 O(N) 额外空间。N 为 256 时应得到 `4150875336870`。总和相同不能保证每个元素都正确。程序必须正常退出、标准错误为空，并且只打印一行以 LF 结束的 `RESULT`。脚本核对语言标签、档位、N、重复次数、线程数、最短时间、中位数和校验值。Rattle 的标签为 `rattle-rust-dialect`，两种 Gordon 构建都输出 `gordon`。时间须为有限正数，最短时间不能超过中位数。单次采样时两者须相等。小矩阵用时若被舍入成零，应增大 N 再测。
+This verifies in O(N^2) time and O(N) auxiliary space, giving `4150875336870` for `N = 256`. Equal sums do not guarantee every entry matches. Each process must exit 0 with empty stderr and print exactly one LF-terminated `RESULT` line. The harness validates language label (`rattle-rust-dialect` for Rattle, `gordon` for both Gordon builds), variant, `N`, rep count, thread count, minimum time, median time, and checksum. Timings must be finite positive numbers with `min <= median` (equal when `--reps 1`). Increase `N` if small matrices round to zero milliseconds.
 
-## 档位与计时
+## Variants and Timing
 
-| 档位 | 单线程内核 |
+| Variant | Single-Threaded Kernel |
 | --- | --- |
-| `naive` | 按 i、j、k 计算 A 的一行与 B 的一列的点积 |
-| `reordered` | 清零 C，按 i、k、j 遍历，内层连续读 B 并更新 C |
-| `optimized` | 允许各自优化。Gordon 按 k 每 32 行分块复用 B，三份对照源码打包 B，使用 4 × 16 的 SIMD 内核并处理边缘 |
+| `naive` | Computes each dot product of row `i` of `A` and column `j` of `B` in `i, j, k` order |
+| `reordered` | Zeroes `C`, iterates `i, k, j`, reading `B` contiguously and updating `C` |
+| `optimized` | Language-specific optimizations allowed; Gordon tiles `B` in 32-row strips along `k`, while the three comparators pack `B` and run a `4 x 16` SIMD microkernel with edge handling |
 
-档位描述的是源程序。Gordon 默认编译器在保证读写相互独立且下标全部有效时，会对 `naive` 派发行向量内核（`rt_rows32`，在支持的 CPU 上使用 AVX-512 `vpmulld`），并对 `reordered` 与 `optimized` 派发批处理内核（`rt_batch32`，在 [runtime/rows.s](../runtime/rows.s) 中运行时检测输入元素可无损装入有符号 16 位整数后缩窄打包，并优先使用 AVX-512 VNNI `vpdpwssd` 或 AVX2 `vpmaddwd`）。`reordered` 与 `optimized` 因此在运行时走同一快速路径。`gordon-scalar` 关闭这一转换，便于分辨源码遍历顺序与编译器/运行时优化的影响。
+Variant names describe the source program. When default Gordon proves read/write disjointness and index validity, it dispatches `naive` to a row-vectorized kernel (`rt_rows32`, using AVX-512 `vpmulld` on capable CPUs) and dispatches both `reordered` and `optimized` to a batched kernel (`rt_batch32` in [runtime/rows.s](../runtime/rows.s), which checks at runtime that inputs fit losslessly in signed 16-bit integers, narrows and packs them, and prefers AVX-512 VNNI `vpdpwssd` or AVX2 `vpmaddwd`). Consequently, `reordered` and `optimized` share the same fast path at runtime. `gordon-scalar` disables these transforms to separate source traversal order from compiler/runtime specialization.
 
-解读档位倍数时需同时区分三层边界：(1) **指令集上限**：默认 Gordon 可在支持的 CPU 上派发 AVX-512 / AVX-512 VNNI，而对照方限定于 `x86-64-v3`（AVX2），可在同一 ISA 上限下用 `--avx2` 单独对照；(2) **溢出检查语义**：普通档中对照方保留溢出检查，Gordon 整数回绕，溢出检查会阻碍循环重排与向量化；(3) **循环改写与运行时缩窄**：即便对齐 AVX2 与回绕语义，`naive` 中 Gordon 仍将列访存点积改写为按行向量化内核并提升边界检查，`reordered`/`optimized` 则在运行时核验输入落入 16 位有符号范围后缩窄打包并执行 16 位乘加，与三方 32 位循环结构不同。因此结果体现默认语言语义、循环改写与运行时缩窄的综合效果，而非纯指令编码差异。
+Interpret variant ratios across three distinct layers: (1) **ISA ceiling**: default Gordon may dispatch AVX-512 / AVX-512 VNNI on capable CPUs, while comparators are capped at `x86-64-v3` (AVX2)—compare under a matched ISA ceiling using `--avx2`; (2) **overflow-checking semantics**: comparators retain overflow checks in plain variants while Gordon wraps, and overflow checks inhibit loop reordering and vectorization; (3) **loop rewriting and runtime narrowing**: even with AVX2 and wrapping aligned, Gordon rewrites `naive`'s column-access dot product into a row-vectorized kernel with hoisted bounds checks, and `reordered`/`optimized` dynamically narrow verified 16-bit inputs into 16-bit multiply-accumulate kernels rather than executing 32-bit scalar/vector loops. Ratios therefore capture the combined effect of default language semantics, loop rewriting, and runtime narrowing rather than pure instruction-encoding differences.
 
-每个档位默认跑 3 轮独立进程，轮间将工具顺序循环左移一位。每个进程先反复执行同一内核预热至少 1 秒，再用单调时钟测 7 次乘法。需要的清零、打包均计入内核，输入生成、结果校验和输出在计时区间外。`--procs` 控制进程轮数，`--reps` 控制每个进程的计时次数。单条命令限时 120 秒。脚本用进程总耗时排除不足 1 秒的运行，倍数只使用内核数据。
+Each variant defaults to 3 independent process rounds with tool order rotated left by one per round. Each process warms up the kernel for at least 1 second and then times 7 multiplications with a monotonic clock. Required zeroing and packing are inside the kernel timing; input generation, verification, and printing are outside. `--procs` controls process rounds and `--reps` controls timed iterations per process. Per-command timeout is 120 seconds, and processes completing in under 1 second total are rejected. Ratios use kernel timings only.
 
-JSON 的 `invocation` 保留启动目录和命令，`machine`、`tools`、`runner_sha256` 和 `protocol` 记录机器、版本、命令模板、环境、脚本摘要和顺序。`upstream`、`sha256`、`input` 和 `binaries` 记录公开提交、源文件摘要、输入规则、期望总和及实测可执行文件的大小和 SHA-256。任何构建、校验或工具链复查失败都不会写入本次报告。
+The JSON records launch directory and CLI under `invocation`, plus `machine`, `tools`, `runner_sha256`, `protocol`, `upstream`, `sha256`, `input`, and `binaries` (sizes and SHA-256 of measured executables). Any build, verification, or toolchain re-check failure aborts writing the report.
 
-`workloads.<档位>.samples.<工具>.processes` 保存每个进程的完整标准输出和解析出的毫秒值。公开程序只输出最短时间和中位数，无法从中还原各次乘法耗时。`median_min_ms` 是各进程最短时间的中位数，对应[上游统计](https://github.com/CS21B043/rattle-bench/blob/a90532a1db1208db5f20adeeca50513e45b43c82/common/summarize.py)。本报告的 `median_ms` 取各进程中位数的中位数，`ratio_to_gordon` 用该值除以同档 Gordon 的 `median_ms`。大于 1 表示 Gordon 在这一档更快。未选 `gordon` 时省略倍数，不能跨档比较或外推到多线程。
+`workloads.<variant>.samples.<tool>.processes` retains each process's raw stdout and parsed millisecond values. Because the public binaries report only min and median, per-iteration samples cannot be recovered. `median_min_ms` is the median of per-process minimums (matching [upstream aggregation](https://github.com/CS21B043/rattle-bench/blob/a90532a1db1208db5f20adeeca50513e45b43c82/common/summarize.py)). This report's `median_ms` is the median of per-process medians, and `ratio_to_gordon` divides it by Gordon's `median_ms` on the same variant (> 1 means Gordon is faster). Ratios are omitted when `gordon` is excluded; do not compare across variants or extrapolate to multithreading.

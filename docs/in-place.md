@@ -1,16 +1,16 @@
-# 在向量中原地插入一个元素
+# Inserting an Element into a Vector In Place
 
-队列里有三个任务 `[42, 17, 23]`，现在要把任务 `8` 插到位置 1。向量有五个槽位，空闲位置里还留着旧数据。调用 [`insert_at(queue, 3, 1, 8)`](../examples/proofs/in_place.gd) 后，队列应当变成 `[42, 8, 17, 23]`，最后一个槽位里的 `99` 也要保留。
+A queue holds three tasks `[42, 17, 23]` in a 5-slot vector whose unused slots still contain stale data, and we want to insert task `8` at index 1. Calling [`insert_at(queue, 3, 1, 8)`](../examples/proofs/in_place.gd) turns the queue into `[42, 8, 17, 23]` while leaving `99` in the last slot untouched.
 
-| 下标 | 0 | 1 | 2 | 3 | 4 |
+| Index | 0 | 1 | 2 | 3 | 4 |
 | --- | --- | --- | --- | --- | --- |
-| 调用前 | 42 | 17 | 23 | -1 | 99 |
-| 将新任务写入第一个空位 | 42 | 17 | 23 | 8 | 99 |
-| 将区间 `[1, 4)` 向右轮转一格 | 42 | 8 | 17 | 23 | 99 |
+| Before call | 42 | 17 | 23 | -1 | 99 |
+| Write new task into first free slot | 42 | 17 | 23 | 8 | 99 |
+| Rotate `[1, 4)` right by one slot | 42 | 8 | 17 | 23 | 99 |
 
-## 先验证，再运行
+## Verify First, Then Run
 
-按[验证指南](verification.md)准备好编译器和 Z3 共享库。在仓库根目录执行下面的命令，后面的实验沿用同一个临时目录。
+Prepare the compiler and Z3 shared library per the [verification guide](verification.md). Run the commands below from the repository root; later experiments reuse the same temporary directory.
 
 ```sh
 work=$(mktemp -d)
@@ -19,74 +19,74 @@ bin/gordon verify "$src" --total -o "$work/insert"
 "$work/insert"
 ```
 
-`rotate_right`、`insert_at` 和 `main` 都应显示 `termination proved`。`main` 用断言检查表里最后一行，运行成功时没有输出。验证器还会对两个函数分别做证明，覆盖所有满足前置条件的向量、下标和元素值。
+`rotate_right`, `insert_at`, and `main` should all report `termination proved`. `main` asserts the table's final row and exits silently on success. The verifier proves both helper functions separately across all vectors, indices, and element values satisfying their preconditions.
 
-## 从插入的结果读起
+## Reading from the Postconditions
 
-`used` 是已有元素个数，`pos` 是插入位置，下标从 0 开始。`requires 0 <= pos && pos <= used && used < len(values);` 允许在开头、中间或末尾插入，也允许队列为空。最后一个不等式保证至少有一个空位。向量容量不变，调用者把有效长度更新为 `used + 1`。
+`used` is the number of live elements, and `pos` is the 0-based insertion index. `requires 0 <= pos && pos <= used && used < len(values);` permits inserting at the front, middle, or back—including into an empty queue—while the final inequality guarantees at least one spare slot. Vector capacity is unchanged; the caller updates its logical length to `used + 1`.
 
-`modifies values;` 允许函数改写向量。`old(values)[k]` 表示进入**当前函数**时位置 `k` 的值。`insert_at` 的四条 `ensures` 合起来规定了每个位置的结果。
+`modifies values;` permits mutating the vector. `old(values)[k]` denotes slot `k` on entry to the **current function**. Together, the four `ensures` clauses on `insert_at` specify every slot on return:
 
-| 返回时的位置 | 应有的值 |
+| Position on return | Expected value |
 | --- | --- |
-| `[0, pos)` | 该位置原来的值 |
-| `pos` | 新元素 `item` |
-| `[pos + 1, used + 1)` | 左邻位置原来的值，即 `old(values)[k - 1]` |
-| `[used + 1, len(values))` | 该位置原来的值 |
+| `[0, pos)` | Original value at `k` |
+| `pos` | New element `item` |
+| `[pos + 1, used + 1)` | Original value of the left neighbor, `old(values)[k - 1]` |
+| `[used + 1, len(values))` | Original value at `k` |
 
-`forall(k in a..b, 条件)` 要求从 `a` 到 `b` 之前的每个整数都满足条件。比如末尾追加时 `pos == used`，表里的右移区间为空，无需搬动已有元素。
+`forall(k in a..b, cond)` requires `cond` to hold for every integer `k` from `a` up to (excluding) `b`. Appending at the end (`pos == used`) makes the right-shifted interval empty, moving no existing elements.
 
-## 两次函数入口，两个快照
+## Two Function Entries, Two Snapshots
 
 ```gd
 values[used] = item;
 rotate_right(values, pos, used + 1);
 ```
 
-半开区间 `[lo, hi)` 包含 `lo`，排除 `hi`。这里传入 `used + 1`，恰好把刚写入的槽位也包括进来。在上面的例子里，`insert_at` 入口的 `old(values)[3]` 是 `-1`，而 `rotate_right` 入口的 `old(values)[3]` 已经是 `8`。
+The half-open interval `[lo, hi)` includes `lo` and excludes `hi`. Passing `used + 1` includes the slot just written. In the example above, `old(values)[3]` at entry to `insert_at` is `-1`, whereas at entry to `rotate_right` it is already `8`.
 
-验证调用者时，验证器只根据 `rotate_right` 的后置条件推断调用后的内容。第一条保证末元素 `8` 到达 `pos`。第二条保证其余元素依次右移，来源都在 `used` 之前，所以仍是插入前的值。第三条保证区间以外的槽位保持不变。
+When verifying the caller, the verifier deduces the post-call contents solely from `rotate_right`'s postconditions. The first guarantees the last element `8` lands at `pos`. The second guarantees the remaining elements shift right by one from indices below `used`, so they still hold their pre-insertion values. The third guarantees slots outside `[lo, hi)` stay unchanged.
 
 ```gd
 ensures forall(k in 0..len(values), (lo <= k && k < hi) || values[k] == old(values)[k]);
 ```
 
-这里的 `||` 表示“或者”。区间内左边已经成立，区间外左边为假，右边的相等关系就必须成立。仅声明 `modifies` 无法给调用者这条保证。
+Inside `[lo, hi)`, the left side of `||` holds; outside it, the left side is false, forcing the equality on the right to hold. Declaring `modifies` alone gives callers no such frame guarantee.
 
-## 为什么要倒着复制
+## Why Copy Backward
 
-空区间直接返回，避免读取 `hi - 1`。非空时先把最后一个元素保存在 `last` 中，从 `i = hi - 1` 开始向左扫描。例子中先把 `23` 从位置 2 复制到 3，再把 `17` 从 1 复制到 2。若从左往右写，第一步就会覆盖还没读出的 `23`。
+Empty intervals return immediately without reading `hi - 1`. Non-empty intervals save the last element in `last` and scan left from `i = hi - 1`. In the example, `23` moves from index 2 to 3, then `17` from 1 to 2; copying left to right would overwrite `23` before reading it.
 
-每次判断循环条件前，三条 `invariant` 一起描述当前状态。
+Before each loop condition check, three `invariant` clauses describe the state:
 
-1. `lo <= i && i < hi` 保证游标在区间内。
-2. 除了已经写好的 `[i + 1, hi)`，其余位置仍等于轮转入口时的值。
-3. 对已经写好的每个位置 `k`，其值等于入口时位置 `k - 1` 的值。
+1. `lo <= i && i < hi` keeps the cursor within the interval.
+2. Every slot outside the already-written suffix `[i + 1, hi)` still equals its value on entry to `rotate_right`.
+3. Every already-written slot `k` holds the rotation-entry value from `k - 1`.
 
-开始时已写区间为空。只要 `lo < i`，就有 `lo <= i - 1 < i < hi`。因此 `values[i] = values[i - 1]` 既不会越界，也一定能读到左邻的原值。写完后将 `i` 减一，已写区间恰好多出一个正确的位置。这就证明了不变式在任意一次迭代后仍成立。
+Initially the written suffix is empty. Whenever `lo < i`, we have `lo <= i - 1 < i < hi`, so `values[i] = values[i - 1]` stays in bounds and reads the left neighbor's untouched original value. Decrementing `i` grows the written suffix by one correct slot, preserving all invariants across an arbitrary iteration.
 
-`decreases i;` 要求进入循环体时 `i` 非负，每轮结束严格变小。循环最终停在 `i == lo`，把 `last` 写回 `values[lo]` 即可。只有一个元素时，这次写回保留原值。报告里的 `unreachable obligations` 包括空区间里不会执行的读取。
+`decreases i;` requires `i` to be non-negative on body entry and strictly smaller after each iteration. The loop terminates at `i == lo`, where writing `last` to `values[lo]` completes the rotation (leaving a single-element interval unchanged). `unreachable obligations` in the report includes reads inside empty intervals that never execute.
 
-## 试着引入错误
+## Introducing Bugs to Test the Proof
 
-以下命令只改临时副本。把 `lo < i` 改成 `lo <= i`，当 `lo == i == 0` 时就会读到下标 `-1`。验证应以非零状态退出，报告 `cannot prove index bounds`。
+The command below edits only a temporary copy. Changing `lo < i` to `lo <= i` reads index `-1` when `lo == i == 0`; verification exits non-zero with `cannot prove index bounds`.
 
 ```sh
 sed 's/while lo < i/while lo <= i/' "$src" > "$work/bounds.gd"
 bin/gordon verify "$work/bounds.gd" --total
 ```
 
-还可以分别从原文件复制一份，每次只做一处修改，再运行 `bin/gordon verify 副本路径 --total`。
+You can also make fresh copies of the original file, apply one change per copy, and run `bin/gordon verify <copy-path> --total`.
 
-| 改动 | 验证器发现的问题 |
+| Edit | Failure reported by the verifier |
 | --- | --- |
-| 把循环里的赋值改成 `values[i] = values[i];` | `cannot prove invariant preservation`。新加入已写区间的元素可能没有右移 |
-| 调用轮转时把 `used + 1` 写成 `used` | `insert_at: cannot prove postcondition`。新元素落在轮转区间之外 |
-| 删掉 `rotate_right` 保证区间外不变的那条 `ensures` | `insert_at: cannot prove postcondition`。程序仍可正常运行，但调用者失去了证明两侧不变的依据 |
+| Change the loop assignment to `values[i] = values[i];` | `cannot prove invariant preservation` — the slot added to the written suffix may not hold its left neighbor's value |
+| Pass `used` instead of `used + 1` to `rotate_right` | `insert_at: cannot prove postcondition` — the new element falls outside the rotated range |
+| Remove the `ensures` clause on `rotate_right` preserving elements outside `[lo, hi)` | `insert_at: cannot prove postcondition` — the program still runs correctly, but the caller loses the frame fact for untouched regions |
 
-## 原地更新的开销
+## Cost of In-Place Updates
 
-算法只保存一个元素和一个游标。普通构建会为 `old` 复制入口快照，还会在每轮检查量词。要在证明通过后省去这些运行时契约开销，可执行下面的命令。此时插入使用常量额外空间，搬动 `used - pos` 个已有元素。`main` 的断言和运行时边界检查仍然保留。
+The algorithm keeps only one saved element and one cursor. Normal builds copy an entry snapshot for `old` and evaluate quantifiers on every iteration. To remove that runtime contract overhead after verification succeeds, run the command below. Insertion then uses constant extra space and moves `used - pos` existing elements while preserving `main`'s assertions and runtime bounds checks.
 
 ```sh
 bin/gordon verify "$src" --erase-contracts -o "$work/insert-fast"
