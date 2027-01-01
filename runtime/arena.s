@@ -253,9 +253,16 @@ rt_buf:
     xor eax, eax
     cmp rcx, 256
     jae 2f
-    shr rcx, 3
-    rep stosq
-    mov rax, rdx
+    # The payload follows an eight-byte length. Both the dirty end and
+    # the allocation end are 16-byte aligned, so the rest is whole lanes.
+    mov [rdi], rax
+    pxor xmm0, xmm0
+    sub rcx, 8
+    jz 3f
+4:  movdqa [rdi + rcx - 8], xmm0
+    sub rcx, 16
+    jnz 4b
+3:  mov rax, rdx
     ret
 2:  rep stosb
     mov rax, rdx

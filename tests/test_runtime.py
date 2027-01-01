@@ -248,6 +248,43 @@ class RuntimeTests(unittest.TestCase):
         """)
         self.run_program(exe, preexec_fn=limit_memory)
 
+    def test_reused_buffers_clear_every_byte_around_short_fill_boundaries(self):
+        exe = self.build("""
+            mov edi, 1
+            call rt_vec
+            mov r14, rax
+            mov qword ptr [r14 + 8], 42
+            call rt_mark
+            mov r13, rax
+            mov r12d, 1
+        again:
+            mov rdi, r12
+            call rt_buf
+            lea rdi, [rax + 8]
+            mov rcx, r12
+            mov al, 0xa5
+            rep stosb
+            mov rdi, r13
+            call rt_reset
+            mov rdi, r12
+            call rt_buf
+            cmp [rax], r12
+            jne failed
+            lea rdi, [rax + 8]
+            mov rcx, r12
+            xor eax, eax
+            repe scasb
+            jne failed
+            cmp qword ptr [r14 + 8], 42
+            jne failed
+            mov rdi, r13
+            call rt_reset
+            inc r12
+            cmp r12, 320
+            jbe again
+        """)
+        self.run_program(exe)
+
     def test_empty_marks_leave_room_for_a_large_first_object(self):
         # Under 16 MiB, the large mapping fits with the program and stack
         # but not with another 256 KiB block, even one cached by an inner reset.
