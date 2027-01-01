@@ -71,6 +71,8 @@ __asm__(".pushsection .text.start,\"ax\"\n"
 
 typedef struct {
     struct GBlock *block;
+    struct GBlock *spare;
+    size_t spare_bytes;
     char **args;
     int count, error;
 } GState;
@@ -78,6 +80,9 @@ typedef struct {
 _Static_assert(sizeof(GState) <= 128, "runtime state overlaps user globals");
 extern GState *gd_state(void) __attribute__((const));
 #define g_block (gd_state()->block)
+#define g_spare (gd_state()->spare)
+#define g_spare_bytes (gd_state()->spare_bytes)
+#define G_HAS_SPARE 1
 #define g_args (gd_state()->args)
 #define g_arg_count (gd_state()->count)
 #undef errno

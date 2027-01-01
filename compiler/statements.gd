@@ -338,11 +338,17 @@ fn generate_block(first: i64) {
                     continue;
                 }
             }
-            assign_value(n, a);
-            keep_register(n);
             if k == S_LET && ty[n] == BUF {
                 find_period_pair(n);
             }
+            if k == S_LET && uninit_array_alloc(n) && (ty[n] != BUF || period_producer == 0) {
+                emit_uninit_array(n);
+                keep_register(n);
+                n = link[n];
+                continue;
+            }
+            assign_value(n, a);
+            keep_register(n);
         } else if k == S_SET {
             if tag[a] == E_INDEX {
                 if !scalar_only && ty[left[a]] == BUF {
@@ -371,6 +377,11 @@ fn generate_block(first: i64) {
         } else if k == S_EXPR {
             generate(a);
         } else if k == S_IF {
+            let next = fuse_mod_fill_sum(n);
+            if next != n {
+                n = next;
+                continue;
+            }
             n = generate_if(n);
             continue;
         } else if k == S_MATCH {
@@ -391,9 +402,18 @@ fn generate_block(first: i64) {
             continue_jumps = branch(ALWAYS, continue_jumps);
             break;
         } else if k == S_RETURN {
-            if arena_top == 0 && tag[a] == E_CALL && binding[a] == current_fn && tail_entry != 0 {
-                tail_call(a);
-                break;
+            if arena_top == 0 && tail_entry != 0 {
+                if tag[a] == E_CALL && binding[a] == current_fn {
+                    tail_call(a);
+                    break;
+                }
+                if trma_reg != 0 && match_trma_return(a, current_fn) {
+                    let tail_node = trma_call;
+                    generate(trma_prefix);
+                    pair(0x01, trma_reg, AX);
+                    tail_call(tail_node);
+                    break;
+                }
             }
             if is_constructor(a) && result_destination(current_fn) != 0 {
                 construct(a, binding[a], result_destination(current_fn));
@@ -424,7 +444,7 @@ fn frame_mark(mark: i64) {
 
 fn generate_fn(f: i64) {
     current_fn = f;
-    if emit_leaf(f) {
+    if emit_leaf(f) || emit_fast_recursive(f) {
         current_fn = 0;
         return;
     }
@@ -439,6 +459,22 @@ fn generate_fn(f: i64) {
     tail_mark = 0;
     if mark != 0 && borrows_tail_inputs(f) {
         tail_mark = mark;
+    }
+    trma_reg = 0;
+    trma_bp = false;
+    if mark == 0 && extra[param] == 0 && has_trma(f) {
+        if saved_count < 4 {
+            trma_reg = BANK[saved_count];
+            push(trma_reg);
+            saved_count = saved_count + 1;
+        } else if !frame_pointer {
+            trma_reg = BP;
+            trma_bp = true;
+            push(BP);
+        }
+        if trma_reg != 0 {
+            imm(trma_reg, 0);
+        }
     }
     tail_entry = offset;
     var rule = extra[f];
@@ -472,6 +508,14 @@ fn generate_fn(f: i64) {
     }
     generate_block(first);
     resolve(return_jumps, offset);
+    if trma_reg != 0 {
+        pair(0x01, AX, trma_reg);
+        if trma_bp {
+            pop(BP);
+        }
+        trma_reg = 0;
+        trma_bp = false;
+    }
     if extra[f] != 0 {
         if ty[f] != VOID {
             save_value(f, AX);

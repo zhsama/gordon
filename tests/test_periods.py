@@ -118,3 +118,76 @@ class PeriodicBytes(unittest.TestCase):
                 self.assertEqual(result.stdout, b"")
                 results.append(result.stderr)
             self.assertEqual(*results)
+
+    def test_dead_zero_init_and_fused_mod_fill_sum(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        directory = Path(folder.name)
+        src = directory / "mod_fill.gd"
+        src.write_text("""
+            fn run(n: i64, r: i64) -> i64 {
+                var total = 0;
+                arena {
+                    let v = vec(n);
+                    for i in 0..n {
+                        v[i] = (i * 17 + r) % 997;
+                    }
+                    var s = 42;
+                    for i in 0..len(v) {
+                        s = s + v[i];
+                    }
+                    total = s;
+                    if n > 0 {
+                        total = total + v[0] + v[n - 1];
+                    }
+                }
+                arena {
+                    let u = vec32(n);
+                    for i in 0..n {
+                        u[i] = (r + 13 * i) % 251;
+                    }
+                    var s2 = 0;
+                    for i in 0..n {
+                        s2 = s2 + u[i];
+                    }
+                    total = total + s2;
+                    if n > 0 {
+                        total = total + u[n - 1];
+                    }
+                }
+                return total;
+            }
+            fn main() {
+                let n = parse_int(arg(1));
+                let r = parse_int(arg(2));
+                println(run(n, r));
+            }
+        """)
+        bins = {}
+        for name, extra in (("native", []), ("avx2", ["--avx2"]), ("sse2", ["--sse2"]), ("scalar", ["--scalar"])):
+            out = directory / name
+            subprocess.run([ROOT / "bin/gordonc", *extra, src, "-o", out], check=True, timeout=10)
+            bins[name] = out
+        for n, r in ((0, 0), (1, 0), (7, 5), (16, 13), (33, 996), (100, -5), (1025, 0x7ffffffffffffff0)):
+            ref = subprocess.check_output([bins["scalar"], str(n), str(r)], timeout=5)
+            for name in ("native", "avx2", "sse2"):
+                with self.subTest(mode=name, n=n, r=r):
+                    self.assertEqual(subprocess.check_output([bins[name], str(n), str(r)], timeout=5), ref)
+
+        # Out-of-bounds fill must still trap even when followed by a sum loop.
+        bad = directory / "oob.gd"
+        bad.write_text("""
+            fn main() {
+                let v = vec(10);
+                for i in 0..12 { v[i] = (i * 17 + 3) % 997; }
+                var s = 0;
+                for i in 0..12 { s = s + v[i]; }
+                println(s);
+            }
+        """)
+        for extra in ([], ["--scalar"]):
+            out = directory / ("oob" + ("_s" if extra else ""))
+            subprocess.run([ROOT / "bin/gordonc", *extra, bad, "-o", out], check=True, timeout=10)
+            res = subprocess.run([out], capture_output=True, timeout=5)
+            self.assertEqual(res.returncode, 101)
+            self.assertIn(b"index out of bounds", res.stderr)

@@ -82,9 +82,13 @@ static inline G g_rem(G x, G y) {
 }
 
 static inline G g_sar(G x, G n) {
+#if defined(__GNUC__) || defined(__clang__)
+    return (G)(gi(x) >> (n & 63));
+#else
     // Right shift of a negative signed integer is implementation-defined in C11.
     n &= 63;
     return gi(x) < 0 ? ~(~x >> n) : x >> n;
+#endif
 }
 
 // Only the sign bits matter: overflow flips the expected sign of the result.
@@ -154,6 +158,9 @@ typedef struct {
 
 #ifndef G_DIRECT
 static GBlock *g_block;
+static GBlock *g_spare;
+static size_t g_spare_bytes;
+#define G_HAS_SPARE 1
 #define g_new_block(n) calloc(1, (n))
 #define g_free_block(b) free(b)
 #define g_resize_block(b, n) realloc((b), (n))
@@ -161,9 +168,20 @@ static GBlock *g_block;
 #define g_free_snapshot(p) free(p)
 #endif
 
-enum { G_MIN_BLOCK = 256 * 1024 };
+enum { G_MIN_BLOCK = 256 * 1024, G_MAX_RETAIN = 16 * 1024 * 1024 };
 // Block offsets must fit ptrdiff_t, including the header and page rounding.
 static const size_t g_max_alloc = PTRDIFF_MAX - sizeof(GBlock) - 4095;
+
+#ifdef G_HAS_SPARE
+static inline void g_drain_spare(void) {
+    while (g_spare) {
+        GBlock *b = g_spare;
+        g_spare = b->prev;
+        g_free_block(b);
+    }
+    g_spare_bytes = 0;
+}
+#endif
 
 static inline GMark g_mark(void) {
     // An empty scope must survive replacement of the cached first block.
@@ -172,11 +190,31 @@ static inline GMark g_mark(void) {
     return (GMark){g_block, g_block->used};
 }
 
-static inline void g_reset(GMark mark) {
+static void g_reset_slow(GMark mark) {
+#ifdef G_HAS_SPARE
+    if (!mark.block && !mark.used) {
+        while (g_block) {
+            GBlock *b = g_block;
+            g_block = b->prev;
+            g_free_block(b);
+        }
+        g_drain_spare();
+        return;
+    }
+#endif
     while (g_block != mark.block) {
         GBlock *b = g_block;
-        if (mark.used && !b->prev && b->size == G_MIN_BLOCK) break;
+        if (mark.used && !b->prev && b->size <= G_MAX_RETAIN) break;
         g_block = b->prev;
+#ifdef G_HAS_SPARE
+        if (b->used > b->dirty) b->dirty = b->used;
+        if (b->size <= G_MAX_RETAIN && g_spare_bytes + b->size <= G_MAX_RETAIN) {
+            b->prev = g_spare;
+            g_spare = b;
+            g_spare_bytes += b->size;
+            continue;
+        }
+#endif
         g_free_block(b);
     }
     if (g_block) {
@@ -185,19 +223,59 @@ static inline void g_reset(GMark mark) {
     }
 }
 
+static inline void g_reset(GMark mark) {
+    if (g_block && g_block == mark.block) {
+        if (g_block->used > g_block->dirty) g_block->dirty = g_block->used;
+        g_block->used = mark.used;
+        return;
+    }
+    g_reset_slow(mark);
+}
+
 static void g_grow(size_t bytes) {
     if (g_block && g_block->used == sizeof(GBlock)) {
         g_free_block(g_block);
         g_block = NULL;
+    } else if (g_block && g_block->used > g_block->dirty) {
+        g_block->dirty = g_block->used;
     }
     size_t size = (sizeof(GBlock) + bytes + 4095) & ~(size_t)4095;
     if (size < G_MIN_BLOCK) size = G_MIN_BLOCK;
+#ifdef G_HAS_SPARE
+    for (GBlock **link = &g_spare; *link; link = &(*link)->prev) {
+        GBlock *b = *link;
+        if (b->size >= size) {
+            *link = b->prev;
+            g_spare_bytes -= b->size;
+            b->prev = g_block;
+            b->used = sizeof(GBlock);
+            g_block = b;
+            return;
+        }
+    }
+#endif
     GBlock *b = g_new_block(size);
+#ifdef G_HAS_SPARE
+    if (!b && g_spare) {
+        g_drain_spare();
+        b = g_new_block(size);
+    }
+#endif
     if (!b) g_fail("out of memory");
     b->prev = g_block;
     b->size = size;
     b->used = sizeof(GBlock);
     g_block = b;
+}
+
+static inline void *g_alloc_raw(size_t n) {
+    if (n > g_max_alloc) g_fail("invalid allocation size");
+    size_t bytes = n ? (n + 15) & ~(size_t)15 : 16;
+    if (!g_block || bytes > g_block->size - g_block->used) g_grow(bytes);
+    GBlock *b = g_block;
+    unsigned char *p = (unsigned char *)b + b->used;
+    b->used += bytes;
+    return p;
 }
 
 static inline void *g_alloc(size_t n) {
@@ -217,7 +295,7 @@ static inline void *g_alloc(size_t n) {
 
 static inline G g_record(G slots) {
     if (slots > g_max_alloc / sizeof(G)) g_fail("invalid allocation size");
-    return (G)(uintptr_t)g_alloc((size_t)slots * sizeof(G));
+    return (G)(uintptr_t)g_alloc_raw((size_t)slots * sizeof(G));
 }
 
 static inline G *g_fields(G record) {
@@ -265,6 +343,12 @@ static inline G g_grow_input(G input, size_t n) {
     if (g_block->size > PTRDIFF_MAX / 2) g_fail("invalid allocation size");
     size_t size = g_block->size * 2;
     GBlock *next = g_resize_block(g_block, size);
+#ifdef G_HAS_SPARE
+    if (!next && g_spare) {
+        g_drain_spare();
+        next = g_resize_block(g_block, size);
+    }
+#endif
     if (!next) g_fail("out of memory");
     g_block = next;
     next->size = size;

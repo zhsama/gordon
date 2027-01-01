@@ -125,8 +125,23 @@ fn construct(n: i64, d: i64, output_slot: i64) {
         pair(0x85, AX, AX);
         ready = branch(CC_NE, 0);
     }
-    imm(DI, size);
-    runtime_call(RT_ALLOC);
+    let aligned = if size == 0 { 16 } else { (size + 15) & -16 };
+    if !scalar_only && aligned <= 128 {
+        // Inline arena bump-pointer fast path; cold path falls back to rt_alloc.
+        load(AX, STATE, 16);
+        memory(0x8d, CX, AX, aligned);
+        memory(0x3b, CX, STATE, 24);
+        let slow = branch(7, 0);
+        store(CX, STATE, 16);
+        let fast_done = branch(ALWAYS, 0);
+        resolve(slow, offset);
+        imm(DI, size);
+        runtime_call(RT_ALLOC);
+        resolve(fast_done, offset);
+    } else {
+        imm(DI, size);
+        runtime_call(RT_ALLOC);
+    }
     resolve(ready, offset);
     if header != 0 {
         imm(CX, slot[d]);
@@ -140,6 +155,30 @@ fn construct(n: i64, d: i64, output_slot: i64) {
 }
 
 fn tail_call(n: i64) {
+    // Fast path when no arena rewind is needed and at most one parameter changes.
+    if !scalar_only && tail_mark == 0 {
+        var p = left[current_fn];
+        var a = left[n];
+        var changed_p = 0;
+        var changed_a = 0;
+        var changes = 0;
+        while p != 0 {
+            if !refers(a, p) {
+                changed_p = p;
+                changed_a = a;
+                changes = changes + 1;
+            }
+            p = link[p];
+            a = link[a];
+        }
+        if changes <= 1 {
+            if changes == 1 {
+                assign_value(changed_p, changed_a);
+            }
+            resolve(branch(ALWAYS, 0), tail_entry);
+            return;
+        }
+    }
     // Evaluate against the old frame before rebinding any parameters.
     let size = push_args(left[n]) * 8;
     if tail_mark != 0 {
