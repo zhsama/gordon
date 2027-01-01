@@ -253,6 +253,66 @@ class LocalValues(unittest.TestCase):
         self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
                          b"row4096live\ninlive\n")
 
+    def test_rebound_choices_use_the_lifetime_of_the_matching_subject(self):
+        binary, _ = self.build("""
+            enum Item { Some(str), None }
+            fn identity[T](x:T) -> T { return x; }
+            fn pick(q:bool, x:str, y:str) -> str {
+                if q { return x; }
+                return y;
+            }
+            fn choose(n:i64, a:Item, b:Item) -> str {
+                var saved = "";
+                for i in 0..n {
+                    let scratch = buf(4096+i%2);
+                    scratch[4095] = i;
+                    var value = "empty";
+                    value = match a {
+                        Some(x) => { match b {
+                            Some(y) => {pick(scratch[4095]%2==0,identity(x),y)},
+                            None => {x}
+                        } },
+                        None => {value}
+                    };
+                    var alias = "";
+                    alias = if len(value)>0 { identity(value) } else { alias };
+                    saved = alias;
+                }
+                return saved;
+            }
+            fn main() {
+                let a = Some("first");
+                let b = Some("second");
+                println(choose(4096,a,b));
+                println(choose(4097,a,b));
+                println(choose(4096,None(),b));
+            }
+        """)
+        self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
+                         b"second\nfirst\nempty\n")
+
+    def test_rebinding_from_an_enclosing_pattern_preserves_its_payload(self):
+        self.check_both("""
+            enum Item { Some(str), None }
+            fn carry(n:i64, input:Item, seed:str) -> str {
+                var saved = seed;
+                match Some(concat("item",str_int(n))) {
+                    Some(outer) => {
+                        if n == 3 {
+                            saved = match input {
+                                Some(inner) => { if n>0 { outer } else { inner } },
+                                None => {saved}
+                            };
+                        }
+                    }
+                    None => {}
+                }
+                if n == 0 { return saved; }
+                return carry(n-1,input,saved);
+            }
+            fn main() { println(carry(6,Some("initial"),"seed")); }
+        """, b"item3\n")
+
     def test_loop_results_and_pattern_payloads_survive_later_allocations(self):
         self.check_both("""
             enum Item { Some(str), None }

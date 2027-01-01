@@ -76,24 +76,59 @@ fn branch_owner(f: i64, loop: i64, a: i64, b: i64) -> i64 {
     return cursor;
 }
 
+// Rebindings are inspected before their expressions have owners. Follow only
+// borrowed results and already classified declarations, even across backedges.
+fn update_owner(f: i64, loop: i64, d: i64, n: i64, fields: i64) -> i64 {
+    let base = reference_base(n);
+    let k = tag[base];
+    if k == E_STR {
+        return f;
+    }
+    if k == E_NAME {
+        let src = binding[base];
+        if src == d || tag[src] == D_GLOBAL || tag[src] == D_CONST {
+            return f;
+        }
+        if binding[src] < binding[d] {
+            return reference_owner(f, base, loop);
+        }
+        // Arm bindings follow all enclosing locals. A visible field from
+        // this match or a nested arm is covered by its subject's owner.
+        if fields != 0 && tag[src] == D_PARAM && binding[src] >= binding[fields] {
+            return f;
+        }
+        return loop;
+    }
+    var result = f;
+    if k == E_CALL && borrows_result(base) {
+        var arg = left[base];
+        while arg != 0 && result != loop {
+            if ty[arg] >= STR {
+                result = branch_owner(f, loop, result, update_owner(f, loop, d, arg, fields));
+            }
+            arg = link[arg];
+        }
+    } else if k == E_MATCH {
+        result = update_owner(f, loop, d, left[base], fields);
+        var arm = right[base];
+        while arm != 0 && result != loop {
+            let first = if fields == 0 { left[arm] } else { fields };
+            let body = update_owner(f, loop, d, right[arm], first);
+            result = branch_owner(f, loop, result, body);
+            arm = link[arm];
+        }
+    } else {
+        return loop;
+    }
+    return result;
+}
+
 fn variable_owner(f: i64, d: i64, loop: i64) -> i64 {
     var owner = reference_owner(f, left[d], loop);
     var update = extra[d];
     while update != 0 && owner != loop {
-        let base = reference_base(right[update]);
-        if tag[base] == E_NAME {
-            let src = binding[base];
-            if src != d && tag[src] != D_GLOBAL && tag[src] != D_CONST {
-                // Local IDs follow declaration order. A later binding may
-                // borrow from a nested iteration we have not visited yet.
-                if binding[src] >= binding[d] {
-                    return loop;
-                }
-                owner = branch_owner(f, loop, owner, reference_owner(f, base, loop));
-            }
-        } else if tag[base] != E_STR {
-            return loop;
-        }
+        let source = update_owner(f, loop, d, right[update], 0);
+        owner = branch_owner(f, loop, owner, source);
         update = binding[update];
     }
     return owner;
