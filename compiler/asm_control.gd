@@ -333,7 +333,7 @@ fn asm_assignment(n: i64) {
 }
 
 fn asm_return(a: i64) {
-    if asm_again != 0 && arena_top == 0 && tag[a] == E_CALL && binding[a] == current_fn {
+    if asm_again != 0 && direct_tail_call(current_fn, a) {
         let size = asm_aligned(8 * list_size(left[a]));
         asm_stage(left[a], size, 0);
         var p = left[current_fn];
@@ -345,6 +345,7 @@ fn asm_return(a: i64) {
             p = link[p];
         }
         asm_stack(size);
+        asm_unwind(0, false);
         if tail_mark != 0 {
             asm_reset();
         }

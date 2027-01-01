@@ -237,7 +237,7 @@ fn wm_match(n: i64, stop: i64, back: i64) {
 }
 
 fn wm_return(a: i64) {
-    if wm_tail_label != 0 && arena_top == 0 && tag[a] == E_CALL && binding[a] == current_fn {
+    if wm_tail_label != 0 && direct_tail_call(current_fn, a) {
         wm_arguments(left[a]);
         if tail_mark != 0 {
             wm_reset(current_fn);

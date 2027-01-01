@@ -441,12 +441,12 @@ fn generate_block(first: i64) {
             continue_jumps = branch(ALWAYS, continue_jumps);
             break;
         } else if k == S_RETURN {
-            if arena_top == 0 && tail_entry != 0 {
-                if tag[a] == E_CALL && binding[a] == current_fn {
+            if tail_entry != 0 {
+                if direct_tail_call(current_fn, a) {
                     tail_call(a);
                     break;
                 }
-                if trma_reg != 0 && match_trma_return(a, current_fn) {
+                if arena_top == 0 && trma_reg != 0 && match_trma_return(a, current_fn) {
                     let tail_node = trma_call;
                     generate(trma_prefix);
                     pair(0x01, trma_reg, AX);

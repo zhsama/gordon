@@ -223,7 +223,7 @@ fn c_assignment(n: i64) {
 }
 
 fn c_return(a: i64) {
-    if allow_tail_calls && arena_top == 0 && tag[a] == E_CALL && binding[a] == current_fn {
+    if allow_tail_calls && direct_tail_call(current_fn, a) {
         var arg_node = left[a];
         while arg_node != 0 {
             c_eval(arg_node);

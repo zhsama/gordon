@@ -343,6 +343,15 @@ var allow_tail_calls: bool = false;
 const SCOPE_ALLOC: i64 = 1;
 const TAIL_BORROWS: i64 = 2;
 const TAIL_CARRIES: i64 = 4;
+const TAIL_ALLOC: i64 = 8;
+
+// Only explicit arenas require a normal call and a reset after it returns.
+// Inferred loop marks can be left behind when the frame is reused.
+fn direct_tail_call(f: i64, call: i64) -> bool {
+    return tag[call] == E_CALL && binding[call] == f && (
+        len(region_of) == 0 || region_of[call] == 0
+    );
+}
 
 // All tail jumps reuse the same mark. A parameter forwarded at one site
 // may still carry an allocation made at another site.
@@ -371,6 +380,11 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
             let body = scope_effects(f, a, n) | scope_effects(f, right[n], n);
             if (body & SCOPE_ALLOC) != 0 && slot[n] == 0 {
                 slot[n] = mark_slot(f);
+                if (body & (TAIL_BORROWS | TAIL_CARRIES)) != 0 {
+                    // The backedge reclaims a completed iteration. A tail
+                    // jump skips that reset and uses the frame mark instead.
+                    effects = effects | (body & ~SCOPE_ALLOC) | TAIL_ALLOC;
+                }
             } else {
                 slot[n] = 0;
                 effects = effects | body;
@@ -401,13 +415,8 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
                 region_of[n] = reference_owner(f, a, loop);
             } else if k == S_SET && loop != 0 && tag[a] == E_NAME && ty[a] >= STR {
                 retain_assignment(f, n, loop);
-            } else if k == S_RETURN {
-                if allow_tail_calls && tag[a] == E_CALL && binding[a] == f && region_of[a] == 0 {
-                    // A loop mark would block the jump. Ordinary recursive
-                    // calls have their own frame and do not rebind parameters.
-                    retain_through(loop, 0);
-                    effects = effects | tail_effect(f, a);
-                }
+            } else if k == S_RETURN && allow_tail_calls && direct_tail_call(f, a) {
+                effects = effects | tail_effect(f, a);
             } else if k == E_CALL && val[n] == K_IF && ty[n] >= STR {
                 let yes = link[a];
                 let yes_owner = reference_owner(f, yes, loop);
@@ -452,7 +461,7 @@ fn plan_scopes(f: i64, effect: i64) -> i64 {
         first = link[stream];
     }
     let effects = scope_effects(f, first, 0);
-    if (effects & SCOPE_ALLOC) == 0 || incoming[val[f]] == 0 || function_publishes(f) {
+    if (effects & (SCOPE_ALLOC | TAIL_ALLOC)) == 0 || incoming[val[f]] == 0 || function_publishes(f) {
         return 0;
     }
     rewind_on_return = ty[f] < STR;

@@ -419,6 +419,44 @@ class LocalValues(unittest.TestCase):
         binary, _ = self.build(source)
         self.assertEqual(subprocess.check_output([binary], timeout=5), b"1\n")
 
+    def test_loops_reclaim_scratch_before_borrowing_or_carrying_tail_jumps(self):
+        binary, _ = self.build("""
+            fn find(n:i64, target:i64, label:str, acc:i64) -> str decreases n; {
+                if n == 0 { return concat(label,str_int(acc)); }
+                for i in 0..4096 {
+                    let row = vec32(1024+i%2);
+                    row[0] = i;
+                    for j in 0..2 {
+                        let data = vec32(2+n%2);
+                        data[0] = row[0]+j;
+                        if data[0] == target { return find(n-1,target,label,acc+data[0]); }
+                    }
+                }
+                return "miss";
+            }
+            fn carry(n:i64, prev:str) -> str {
+                if n == 0 { return prev; }
+                for i in 0..4096 {
+                    let row = vec32(1024+i%2);
+                    row[0] = i;
+                    if row[0] == 4095 {
+                        if n == 2 { return carry(n-1,concat("id", str_int(row[0]))); }
+                        return carry(n-1,prev);
+                    }
+                }
+                return "";
+            }
+            fn main() {
+                let a = carry(3,"old");
+                let b = find(3,4096,"hit",0);
+                println(find(1,-1,"",0));
+                println(a);
+                println(b);
+            }
+        """)
+        self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
+                         b"miss\nid4095\nhit12288\n")
+
     def test_tail_calls_release_only_when_all_sites_forward_outer_references(self):
         binary, _ = self.build("""
             fn sum(n:i64, s:str, acc:i64)->i64 requires 0<=n; decreases n; {
