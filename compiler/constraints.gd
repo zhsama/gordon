@@ -85,14 +85,9 @@ fn unify(a: i64, b: i64, site: i64, depth: i64) {
 // Each mention of a formal in this signature shares one variable. Different
 // calls of the same generic declaration have independent variables.
 fn shape_term(id: i64, params: i64, vars: i64) -> i64 {
-    var p = params;
-    var v = vars;
-    while p != 0 {
-        if val[p] == id {
-            return v;
-        }
-        v = v + TERM_SIZE;
-        p = link[p];
+    let formal = type_parameter(params, id);
+    if formal != 0 {
+        return vars + (formal - params) * TERM_SIZE;
     }
     let t = new_terms(1);
     terms[t] = id;

@@ -1,8 +1,8 @@
 // Wide lists share a scratch table for duplicate checks. Retain the tables
-// for struct fields so projections need only one lookup. Relative node IDs
+// for struct fields and type parameters used after parsing. Relative node IDs
 // let every copy of a template share the same index.
 var parameter_index: vec32 = vec32(0);
-var field_index_end: i64 = 0;
+var parameter_index_end: i64 = 0;
 
 fn parameter_bucket(base: i64, first: i64, id: i64) -> i64 {
     let mask = parameter_index[base - 1];
@@ -40,10 +40,10 @@ fn index_parameters(d: i64, first: i64) {
         while size < count * 2 {
             size = size * 2;
         }
-        base = field_index_end + 1;
+        base = parameter_index_end + 1;
         let end = base + size;
         if end > len(parameter_index) {
-            parameter_index = resize_ids(parameter_index, field_index_end, end * 2);
+            parameter_index = resize_ids(parameter_index, parameter_index_end, end * 2);
         } else {
             var i = base;
             while i < end {
@@ -52,9 +52,9 @@ fn index_parameters(d: i64, first: i64) {
             }
         }
         parameter_index[base - 1] = size - 1;
-        if tag[d] == D_STRUCT {
+        if tag[d] == D_STRUCT || tag[d] == TYPE_ITEM {
             slot[d] = base;
-            field_index_end = end;
+            parameter_index_end = end;
         }
     }
     var p = first;
@@ -77,20 +77,24 @@ fn index_parameters(d: i64, first: i64) {
     }
 }
 
-fn struct_field(d: i64, n: i64) -> i64 {
-    let first = left[d];
-    let base = slot[d];
+fn lookup_parameter(base: i64, first: i64, id: i64) -> i64 {
     if base == 0 {
-        let field = find_parameter(first, 0, val[n]);
-        if field != 0 {
-            return field;
-        }
-    } else {
-        let offset = parameter_index[parameter_bucket(base, first, val[n])];
-        if offset != 0 {
-            return first + offset - 1;
-        }
+        return find_parameter(first, 0, id);
     }
-    named_error(n, "unknown field: ", val[n]);
-    return 0;
+    let offset = parameter_index[parameter_bucket(base, first, id)];
+    return if offset == 0 { 0 } else { first + offset - 1 };
+}
+
+// Formal type names are consecutive TYPE_ITEM nodes, so subtracting the
+// first node gives the ordinal even when the actual arguments are nested.
+fn type_parameter(params: i64, id: i64) -> i64 {
+    return lookup_parameter(slot[params], params, id);
+}
+
+fn struct_field(d: i64, n: i64) -> i64 {
+    let field = lookup_parameter(slot[d], left[d], val[n]);
+    if field == 0 {
+        named_error(n, "unknown field: ", val[n]);
+    }
+    return field;
 }

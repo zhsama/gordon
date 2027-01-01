@@ -74,14 +74,9 @@ fn specialize_type(id: i64, params: i64, args: i64, at: i64) -> i64 {
     if id < USER_NAME {
         return id;
     }
-    var p = params;
-    var a = args;
-    while p != 0 {
-        if id == val[p] {
-            return val[a];
-        }
-        p = link[p];
-        a = link[a];
+    let formal = type_parameter(params, id);
+    if formal != 0 {
+        return arg_scratch[args + (formal - params)];
     }
     let base = base_name(id);
     if base == 0 {
@@ -149,8 +144,14 @@ fn instantiate(id: i64, at: i64) {
     // Retain the depth for calls inferred later while checking this body.
     instantiated[owner] = instance_depth;
     slot[t] = slot[t] + 1;
+    // Parsed arguments may contain intervening nodes for nested types.
+    // Stage their ids once so every use can index them by formal position.
+    let start = push_arg_slots(list_size(args));
+    var idx = start;
     var arg_node = args;
     while arg_node != 0 {
+        arg_scratch[idx] = val[arg_node];
+        idx = idx + 1;
         if base_name(val[arg_node]) != 0 {
             instantiate(val[arg_node], at);
         }
@@ -171,18 +172,19 @@ fn instantiate(id: i64, at: i64) {
             val[n] = variant;
             ty[n] = owner;
         } else if ty[n] >= USER_NAME {
-            let concrete = specialize_type(ty[n], left[t], args, location(n));
+            let concrete = specialize_type(ty[n], left[t], start, location(n));
             ty[n] = concrete;
             if base_name(concrete) != 0 {
                 instantiate(concrete, location(n));
             }
         } else if tag[n] == E_CALL && base_name(val[n]) != 0 {
-            let call = specialize_type(val[n], left[t], args, location(n));
+            let call = specialize_type(val[n], left[t], start, location(n));
             val[n] = call;
             instantiate(call, location(n));
         }
         n = n + 1;
     }
+    arg_scratch_top = start;
     instance_depth = instance_depth - 1;
 }
 

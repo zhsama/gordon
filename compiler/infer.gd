@@ -4,21 +4,17 @@ fn infer_type(shape: i64, actual: i64, params: i64, start: i64, site: i64) -> bo
     if shape < USER_NAME {
         return shape == actual;
     }
-    var p = params;
-    var idx = start;
-    while p != 0 {
-        if val[p] == shape {
-            let prev = arg_scratch[idx];
-            if prev != 0 && prev != actual {
-                let head = concat("conflicting types for ", spelling(shape));
-                let pair = concat(spelling(prev), concat(" and ", spelling(actual)));
-                bad(site, concat(head, concat(": ", pair)));
-            }
-            arg_scratch[idx] = actual;
-            return true;
+    let formal = type_parameter(params, shape);
+    if formal != 0 {
+        let idx = start + (formal - params);
+        let prev = arg_scratch[idx];
+        if prev != 0 && prev != actual {
+            let head = concat("conflicting types for ", spelling(shape));
+            let pair = concat(spelling(prev), concat(" and ", spelling(actual)));
+            bad(site, concat(head, concat(": ", pair)));
         }
-        p = link[p];
-        idx = idx + 1;
+        arg_scratch[idx] = actual;
+        return true;
     }
     let base = base_name(shape);
     if base == 0 {
@@ -27,7 +23,7 @@ fn infer_type(shape: i64, actual: i64, params: i64, start: i64, site: i64) -> bo
     if base != base_name(actual) {
         return false;
     }
-    p = supplied[shape];
+    var p = supplied[shape];
     var a = supplied[actual];
     while p != 0 {
         if !infer_type(val[p], val[a], params, start, site) {
@@ -140,20 +136,25 @@ fn needs_peers(n: i64) -> bool {
     }
     let t = template_of[val[n]];
     let decl = template_declaration(n, t);
-    var p = left[t];
-    while p != 0 {
-        var f = left[decl];
-        var a = left[n];
-        while f != 0 && a != 0 && (ty[f] != val[p] || accepts_context(a)) {
-            f = link[f];
-            a = link[a];
+    let params = left[t];
+    var missing = list_size(params);
+    let start = push_arg_slots(missing);
+    var f = left[decl];
+    var a = left[n];
+    while missing != 0 && f != 0 && a != 0 {
+        let formal = type_parameter(params, ty[f]);
+        if formal != 0 {
+            let idx = start + (formal - params);
+            if arg_scratch[idx] == 0 && !accepts_context(a) {
+                arg_scratch[idx] = 1;
+                missing = missing - 1;
+            }
         }
-        if f == 0 || a == 0 {
-            return true;
-        }
-        p = link[p];
+        f = link[f];
+        a = link[a];
     }
-    return false;
+    arg_scratch_top = start;
+    return missing != 0;
 }
 
 fn infer_arguments(n: i64, t: i64, concrete: bool, expected: i64) -> i64 {

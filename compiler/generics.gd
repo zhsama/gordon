@@ -201,7 +201,7 @@ fn parse_type_list(formals: bool) -> i64 {
 fn parse_formals() {
     if token == '[' {
         type_params = parse_type_list(true);
-        index_parameters(0, type_params);
+        index_parameters(type_params, type_params);
     }
 }
 
@@ -253,15 +253,8 @@ fn template_for(id: i64, at: i64) -> i64 {
 }
 
 fn check_type_arg(id: i64, params: i64, at: i64) {
-    if id < USER_NAME {
+    if id < USER_NAME || type_parameter(params, id) != 0 {
         return;
-    }
-    var param = params;
-    while param != 0 {
-        if val[param] == id {
-            return;
-        }
-        param = link[param];
     }
     let base = base_name(id);
     if base != 0 {

@@ -410,6 +410,28 @@ class Generics(unittest.TestCase):
             self.source.write_text(program)
             self.assertEqual(self.invoke(CLI, "run", self.source), f"{sum(range(len(names)))}\n")
 
+    def test_wide_formals_resolve_by_position_across_nested_arguments_and_projections(self):
+        names = [f"T{i}" for i in range(17)]
+        fields = ",".join(f"f{i}:{name}" for i, name in enumerate(names))
+        types = ",".join(["bool"] + ["i64"] * 14 + ["Maybe[str]", "str"])
+        values = ",".join(["true"] + ["1"] * 14 + ['Some("middle")', '"last"'])
+        self.source.write_text(f"""
+            enum Maybe[T] {{ Some(T), None }}
+            struct Wide[{",".join(names)}] {{ {fields} }}
+            fn last[{",".join(reversed(names))}](x:Wide[{",".join(names)}])->T16 {{
+                return x.f16;
+            }}
+            fn main() {{
+                let a = Wide[{types}]({values});
+                let m:Maybe[str] = Wide({values.replace('Some("middle")', 'None()')}).f15;
+                assert(a.f0 && a.f15 == Some("middle") && m == None[str]());
+                println(last(a));
+                println(last(Wide({values})));
+            }}
+        """)
+        self.invoke(COMPILER, self.source, "-o", self.binary)
+        self.assertEqual(self.invoke(self.binary), "last\nlast\n")
+
     def test_type_identity_arity_scopes_and_unbounded_specialization_diagnostics(self):
         for source, message in (
             ("fn f[T,T](){}", "duplicate type parameter"),
