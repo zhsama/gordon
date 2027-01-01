@@ -211,6 +211,9 @@ fn check_statement(n: i64) -> i64 {
         }
         let yes = check_block(right[n]);
         let no = check_block(extra[n]);
+        if tag[a] == E_BOOL {
+            return if val[a] != 0 { yes } else { no };
+        }
         return yes | no;
     } else if k == S_MATCH {
         return check_match(n, 0);

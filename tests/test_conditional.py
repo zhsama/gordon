@@ -256,6 +256,30 @@ class Conditional(unittest.TestCase):
             fn main() { println(step(parse_int(arg(1)),2,3,4,5,6,7,8)); }
         """, [(["0"], b"95\n"), (["-1"], b"-33\n")])
 
+    def test_boolean_literal_selects_flow_but_both_blocks_are_checked(self):
+        self.check_program("""
+            enum Option { Some(i64), None }
+            fn value(x:Option)->i64 {
+                let Some(n) = x else { if true { return 0; } };
+                while true {
+                    if false { break; }
+                    if true { return n; }
+                }
+            }
+            fn other()->i64 { if false {} else { return 9; } }
+            fn main() { println(value(Some(7))); println(value(None())); println(other()); }
+        """, [([], b"7\n0\n9\n")])
+        for body, message in [
+            ("if false { return 3; }", "not all paths"),
+            ("while true { if true { break; } }", "not all paths"),
+            ("if true { return 1; } else { return false; }", "expected i64"),
+        ]:
+            with self.subTest(body=body):
+                self.path.write_text("fn f()->i64 {" + body + "} fn main(){}")
+                run = subprocess.run([CC, "--check", self.path], capture_output=True, text=True, timeout=5)
+                self.assertEqual(run.returncode, 1, run.stderr)
+                self.assertIn(message, run.stderr)
+
     def test_diagnostics_include_the_unselected_arm_and_limit_nesting(self):
         for expr, message in [
             ("if true { 1 }", "requires an else branch"),
