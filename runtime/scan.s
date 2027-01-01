@@ -74,7 +74,31 @@ part \name
     ja 3f
     call rt_avx2
     jne 3f
-    vpxor ymm0, ymm0, ymm0
+    # A nonzero ECX caps this reduction at AVX2. Both vector loops
+    # process exactly 16 elements and share the final horizontal sum.
+    test ecx, ecx
+    jnz 2f
+    cmp byte ptr [r15 + 49], 1
+    jne 2f
+    vpxord zmm0, zmm0, zmm0
+    vpxord zmm1, zmm1, zmm1
+6:
+    .if \width == 8
+    vpaddq zmm0, zmm0, [rdi + rsi * 8 + 8]
+    vpaddq zmm1, zmm1, [rdi + rsi * 8 + 72]
+    .else
+    vpmovzxdq zmm2, ymmword ptr [rdi + rsi * 4 + 8]
+    vpmovzxdq zmm3, ymmword ptr [rdi + rsi * 4 + 40]
+    vpaddq zmm0, zmm0, zmm2
+    vpaddq zmm1, zmm1, zmm3
+    .endif
+    add rsi, 16
+    cmp rsi, r9
+    jb 6b
+    vpaddq zmm0, zmm0, zmm1
+    vextracti64x4 ymm1, zmm0, 1
+    jmp 7f
+2:  vpxor ymm0, ymm0, ymm0
     vpxor ymm1, ymm1, ymm1
 1:
     .irp offset, 0, 8
@@ -91,7 +115,7 @@ part \name
     add rsi, 16
     cmp rsi, r9
     jb 1b
-    vpaddq ymm0, ymm0, ymm1
+7:  vpaddq ymm0, ymm0, ymm1
     vextracti128 xmm1, ymm0, 1
     vpaddq xmm0, xmm0, xmm1
     vzeroupper

@@ -229,7 +229,7 @@ fn repeated_sum(loop: i64) -> bool {
     imm(SI, 0);
     load(DX, DI, 0);
     let width = storage_width(ty[data]);
-    runtime_call(if width == 8 { RT_WORD_SUM } else { RT_DWORD_SUM });
+    runtime_call(integer_sum_handler(width));
     // The SIMD prefix returns the first unconsumed index in RSI.
     let check = branch(ALWAYS, 0);
     let body = offset;
