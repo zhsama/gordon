@@ -152,11 +152,11 @@ class BenchmarkReportTests(unittest.TestCase):
                 rust_cmd[1:1] = ["-C", "overflow-checks=yes"]
         md = report.render_markdown(restricted)
         html = report.render_html(restricted)
-        self.assertIn("1/4 个逻辑 CPU", md)
-        self.assertIn("亲和集合 `[2]`", md)
-        self.assertIn("相对直接系统调用的 Rust `no_std` 为", md)
-        self.assertIn("`rust（矩阵/编辑距离）`", md)
-        self.assertIn("显式启用了 `-C overflow-checks=yes`", md)
+        self.assertIn("1/4 logical CPUs", md)
+        self.assertIn("affinity set `[2]`", md)
+        self.assertIn("met 1/10 of direct-syscall Rust `no_std` on", md)
+        self.assertIn("`rust (matmul/edit-distance)`", md)
+        self.assertIn("explicitly enabled `-C overflow-checks=yes`", md)
         self.assertNotIn("/* BENCHMARKS */", html)
         self.assertNotIn("/* META */", html)
         self.assertIn('"logical_cpus":4,"affinity":[2]', html)
@@ -172,11 +172,11 @@ class BenchmarkReportTests(unittest.TestCase):
                 del rust_cmd[i - 1:i + 1]
         md_full = report.render_markdown(full_core)
         html_full = report.render_html(full_core)
-        self.assertIn("全核可用", md_full)
-        self.assertNotIn("本次 7 套采样运行在", md_full)
-        self.assertIn("可用 CPU 不代表所有工具均使用满额线程", md_full)
-        self.assertIn("并非所有工具均使用满额线程", html_full)
-        self.assertIn("沿用默认溢出设置", md_full)
+        self.assertIn("full-core availability", md_full)
+        self.assertNotIn("affinity restricted to", md_full)
+        self.assertIn("available CPUs do not imply every tool uses all threads", md_full)
+        self.assertIn("not every tool uses all threads", html_full)
+        self.assertIn("used default overflow settings", md_full)
         self.assertIn('"matmul_overflow_checks":false', html_full)
         self.assertIn('"edit_overflow_checks":false', html_full)
 
@@ -204,29 +204,29 @@ class BenchmarkReportTests(unittest.TestCase):
         hist[5][0]["sha256"]["std/src/strings.gd"] = "0" * 64
         md = report.render_markdown(hist)
         html = report.render_html(hist)
-        self.assertNotIn("条带展开", md)
+        self.assertNotIn("3-strip", md)
         self.assertIn('"edit_strip3":false', html)
-        self.assertNotIn("失配前缀跳过", md)
+        self.assertNotIn("mismatch-prefix skipping", md)
         self.assertIn('"find_adaptive":false', html)
         # Explicit legacy heavy-opt, legacy dev, --scalar ablation, new-output, and cross-target boundaries.
-        self.assertIn("旧重优化发布配置对照", md)
-        self.assertIn("旧开发配置对照（Gordon 默认无 DWARF 对比对方开发构建）", md)
-        self.assertIn("全新输出文件", md)
-        self.assertIn("不是增量重建，也不是覆盖已有输出文件的热重建", md)
-        self.assertIn("`gordon-scalar` 仅作为关闭可选优化（含 `reroll`）的消融参照", md)
-        self.assertIn("Linux x86-64 本机", md)
-        self.assertIn("跨目标真实执行与模拟边界见[平台表](targets.md)", md)
+        self.assertIn("Legacy Heavy-Optimization Release Comparison", md)
+        self.assertIn("Legacy Dev Comparison (Default Non-DWARF Gordon vs. Comparator Dev Builds)", md)
+        self.assertIn("fresh output file", md)
+        self.assertIn("not an incremental rebuild and not a warm overwrite of an existing binary", md)
+        self.assertIn("`gordon-scalar` serves solely as an ablation reference with optional passes (including `reroll`) disabled", md)
+        self.assertIn("natively on Linux x86-64", md)
+        self.assertIn("see the [platform matrix](targets.md) for cross-target native execution vs. emulation boundaries", md)
         self.assertNotIn("/* SUPPLEMENTAL */", html)
-        self.assertIn("旧重优化：Blood(full LTO)/Rattle(WP) 较快者", html)
+        self.assertIn("Legacy heavy-opt: faster of Blood (full LTO) / Rattle (WP)", html)
 
         # Formal edit-distance / find data measured with updated sources dynamically enables updated disclosures.
         with patch.object(report, "detect_edit_strip3", return_value=True), \
                 patch.object(report, "detect_find_adaptive", return_value=True):
             md_next = report.render_markdown(base)
             html_next = report.render_html(base)
-        self.assertIn("3 块（3×64 行）条带展开", md_next)
+        self.assertIn("3-strip (3×64-row) unrolled", md_next)
         self.assertIn('"edit_strip3":true', html_next)
-        self.assertIn("自适应探针重选与失配前缀跳过", md_next)
+        self.assertIn("adaptive probe re-selection and mismatch-prefix skipping", md_next)
         self.assertIn('"find_adaptive":true', html_next)
 
     @unittest.skipUnless(LINUX_X64_BUILT, "requires built Linux x86-64 toolchain")
@@ -324,7 +324,7 @@ class BenchmarkReportTests(unittest.TestCase):
             html_supp = report.render_html(base, loaded)
             # Top 7-suite counts must remain untouched (no mixing).
             self.assertEqual(md_base.splitlines()[2], md_supp.splitlines()[2])
-            self.assertIn("SMOKE 试通样例，严禁用于正式结论", md_supp)
+            self.assertIn("SMOKE PREVIEW ONLY — NOT FOR OFFICIAL CONCLUSIONS", md_supp)
             self.assertIn("rattle-debug", md_supp)
             self.assertIn('"fair-scaling-1cpu":', html_supp)
 
@@ -408,12 +408,12 @@ class BenchmarkReportTests(unittest.TestCase):
             md_ow = report.render_markdown(base, loaded_ow)
             html_ow = report.render_html(base, loaded_ow)
             self.assertIn("overwrite", md_ow)
-            self.assertIn("合并输入", md_ow)
+            self.assertIn("combined input", md_ow)
             self.assertIn("512", md_ow)
-            self.assertIn("暂存快照快路径", md_ow)
-            self.assertIn("全量新测、零复用", md_ow)
-            self.assertNotIn("两项输入合计", md_ow)
-            self.assertNotIn("多文件/项目构建", md_ow)
+            self.assertIn("staged-snapshot fast paths", md_ow)
+            self.assertIn("newly measured with zero reuse", md_ow)
+            self.assertNotIn("sum of two inputs", md_ow)
+            self.assertNotIn("multi-file/project builds", md_ow)
             self.assertIn("16 MiB", md_ow)
             ref_max_bytes = base[2][0]["workloads"]["10000"]["files"]["main.gd"]["bytes"]
             self.assertIn(f"{ref_max_bytes:,} B", md_ow)
@@ -482,7 +482,7 @@ class BenchmarkReportTests(unittest.TestCase):
             self.assertIn("HTML chart match", run_main("--check", "--require-html"))
 
             # 4. Intentional HTML drift MUST fail default --check and explicit --html-out --check.
-            html_path.write_text(expected_html.replace("Gordon 0.1 性能对照", "DRIFTED"), encoding="utf-8")
+            html_path.write_text(expected_html.replace("Gordon 0.1 Benchmark Comparison", "DRIFTED"), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "out of date"):
                 run_main("--check")
             with self.assertRaisesRegex(ValueError, "out of date"):
@@ -574,9 +574,9 @@ class BenchmarkReportTests(unittest.TestCase):
         # 1. Without supplemental files: clean 7-suite report; ratios computed from raw JSON.
         md_only7 = report.render_markdown(base, {})
         html_only7 = report.render_html(base, {})
-        self.assertNotIn("独立归档的同版本补充编译摘要", md_only7)
-        self.assertNotIn("## 补充编译对照", md_only7)
-        self.assertNotIn("*(补充)*", md_only7)
+        self.assertNotIn("Standalone summary of archived same-version supplemental build tracks", md_only7)
+        self.assertNotIn("## Supplemental Build Comparisons", md_only7)
+        self.assertNotIn("*(supplemental)*", md_only7)
         fixed_data, streams_data = base[0][1], base[1][1]
         all_progs = fixed_data | streams_data
         min_all_r, min_all_name = min(
@@ -587,13 +587,13 @@ class BenchmarkReportTests(unittest.TestCase):
             (r["rust"]["stripped_bytes"] / r["gordon"]["stripped_bytes"], report.NAMES[k])
             for k, r in fixed_data.items()
         )
-        self.assertIn(f"最低项为{min_all_name} {min_all_r:.2f}×", md_only7)
+        self.assertIn(f"lowest: {min_all_name} at {min_all_r:.2f}×", md_only7)
         if min_all_name != min_fix_name:
-            self.assertIn(f"最低项显示为{min_fix_name} {min_fix_r:.2f}×", md_only7)
+            self.assertIn(f"lowest standard Rust ratio shown in this table is {min_fix_name} at {min_fix_r:.2f}×", md_only7)
         self.assertIn("meta.find_adaptive", html_only7)
-        self.assertNotIn("动态二字节探测", html_only7)
-        self.assertNotIn("KVM 共享宿主偶发停顿", md_only7)
-        self.assertNotIn("KVM 共享宿主偶发停顿", html_only7)
+        self.assertNotIn("dynamic two-byte probe", html_only7)
+        self.assertNotIn("shared KVM host pause", md_only7)
+        self.assertNotIn("shared KVM host pause", html_only7)
 
         # 2. Spike-free & opposite-outcome synthetic dataset + v3 meta.sdk.gordonc_bytes:
         #    proves zero hardcoded v2 timings, ratios, pass counts, spikes, or commits.
@@ -634,18 +634,18 @@ class BenchmarkReportTests(unittest.TestCase):
         self.assertIn("custom no-dwarf reason", md_clean)
         if abs(live_wc_ratio - min_fix_r) > 0.01:
             self.assertNotIn(f"{live_wc_ratio:.2f}×", md_clean)
-        self.assertIn("相对直接系统调用的 Rust `no_std` 为 **1/5** 项", md_clean)
-        self.assertNotIn("其中 Gordon 慢于对照的档位", md_clean)
-        self.assertIn("为 **1/2**（未达标：1 CPU 新建（1,000 函数））", md_clean)
-        self.assertIn("1 CPU 新建 **1/2**（未达标：1,000 函数）", md_clean)
-        self.assertIn("8 CPU 新建 **2/2**", md_clean)
-        self.assertNotIn("8 CPU 新建 **2/2**（未达标", md_clean)
+        self.assertIn("met 1/10 of direct-syscall Rust `no_std` on **1/5**", md_clean)
+        self.assertNotIn("Variants where Gordon was slower than comparators", md_clean)
+        self.assertIn("at **1/2** (missed: 1-CPU new-output (1,000 functions))", md_clean)
+        self.assertIn("1-CPU new-output **1/2** (missed: 1,000 functions)", md_clean)
+        self.assertIn("8-CPU new-output **2/2**", md_clean)
+        self.assertNotIn("8-CPU new-output **2/2** (missed", md_clean)
         # v3 meta.sdk.gordonc_bytes picked up when SHA matches (1,000,000 + 750,000), ignored when SHA mismatches.
-        self.assertIn("合计 1,750,000 B", md_clean)
-        self.assertIn("合计 1,750,000 B", html_clean)
+        self.assertIn("= 1,750,000 B", md_clean)
+        self.assertIn("combined total 1,750,000 B", html_clean)
         self.assertNotIn("999,999 B", md_clean)
         # Zero single-round spikes anywhere.
-        self.assertNotIn("单轮显著尖峰", md_clean)
+        self.assertNotIn("notable single-run spikes", md_clean)
         self.assertIn('"outliers":[]', html_clean)
 
         # 3. Real 17-file formal dataset checks: every expectation independently computed from raw JSONs.
@@ -654,7 +654,7 @@ class BenchmarkReportTests(unittest.TestCase):
             md_full = report.render_markdown(base, formal_supp)
             html_full = report.render_html(base, formal_supp)
             self.assertNotIn("1.88 MiB", md_full)
-            self.assertIn("共 17 份记录", md_full)
+            self.assertIn("17 records total", md_full)
 
             # Budget note derived strictly from JSON/meta (must never read local bin/gordonc from disk).
             f1_doc, f1_meta = formal_supp["fair-scaling-1cpu"]["report"], formal_supp["fair-scaling-1cpu"]["meta"]
@@ -671,8 +671,8 @@ class BenchmarkReportTests(unittest.TestCase):
 
             # Independent Group A & Group B pass counts from raw median_build_ns.
             ga_pass = ga_tot = 0
-            for k, lbl in (("fair-scaling-1cpu", "1 CPU 新建"), ("fair-scaling-1cpu-overwrite", "1 CPU 覆盖"),
-                           ("fair-scaling-8cpu", "8 CPU 新建"), ("fair-scaling-8cpu-overwrite", "8 CPU 覆盖")):
+            for k, lbl in (("fair-scaling-1cpu", "1-CPU new-output"), ("fair-scaling-1cpu-overwrite", "1-CPU overwrite"),
+                           ("fair-scaling-8cpu", "8-CPU new-output"), ("fair-scaling-8cpu-overwrite", "8-CPU overwrite")):
                 doc = formal_supp[k]["report"]
                 sizes = [str(s) for s in doc["protocol"]["workload_order"]]
                 gb_ok = 0
@@ -686,12 +686,12 @@ class BenchmarkReportTests(unittest.TestCase):
                     if sm["blood-dev"]["median_build_ns"] >= 10 * g_ns and sm["rattle-dev"]["median_build_ns"] >= 10 * g_ns:
                         gb_ok += 1
                     else:
-                        gb_miss.append(f"{int(s):,} 函数")
+                        gb_miss.append(f"{int(s):,} functions")
                 if gb_miss:
-                    self.assertIn(f"{lbl} **{gb_ok}/{len(sizes)}**（未达标：{'、'.join(gb_miss)}", md_full)
+                    self.assertIn(f"{lbl} **{gb_ok}/{len(sizes)}** (missed: {', '.join(gb_miss)}", md_full)
                 else:
                     self.assertIn(f"{lbl} **{gb_ok}/{len(sizes)}**", md_full)
-            self.assertIn(f"为 **{ga_pass}/{ga_tot}**", md_full)
+            self.assertIn(f"at **{ga_pass}/{ga_tot}**", md_full)
 
             # Independent single-round outlier scan across raw JSONs (no private report helper).
             raw_spikes = []
@@ -717,13 +717,13 @@ class BenchmarkReportTests(unittest.TestCase):
                     if rv and max(rv) / min(rv) >= 10.0:
                         raw_spikes.append(("find", wname, tname, round(max(rv) / 1e6, 1)))
             if raw_spikes:
-                spike_sec = md_full.split("原始记录中观测到以下单轮显著尖峰", 1)[1].split("\n", 1)[0]
+                spike_sec = md_full.split("The following notable single-run spikes were observed in the raw records", 1)[1].split("\n", 1)[0]
                 for sname, wname, tname, max_ms in raw_spikes:
                     self.assertIn(f"`{sname}/{wname}/{tname}`", spike_sec)
                     self.assertIn(f"{max_ms:,.1f} ms", spike_sec)
-                self.assertIn("极值比 (max/min) ", spike_sec)
+                self.assertIn("max/min ratio ", spike_sec)
             else:
-                self.assertNotIn("单轮显著尖峰", md_full)
+                self.assertNotIn("notable single-run spikes", md_full)
                 self.assertIn('"outliers":[]', html_full)
 
             # Independent streams rotation split directly from raw streams.json.
@@ -735,15 +735,15 @@ class BenchmarkReportTests(unittest.TestCase):
             g_vals = s_doc["workloads"]["wc"]["samples"]["gordon"]["run_ns"]
             g_first = [v for i, v in enumerate(g_vals) if i % len(s_order) == g_idx]
             g_after = [v for i, v in enumerate(g_vals) if i % len(s_order) != g_idx]
-            self.assertIn("轮转顺序披露", md_full)
-            self.assertIn("不对底层成因作因果定论", md_full)
-            self.assertIn(f"全部 {s_runs} 轮样本均原样保留", md_full)
+            self.assertIn("Rotation-order disclosure", md_full)
+            self.assertIn("without asserting an underlying causal mechanism", md_full)
+            self.assertIn(f"All {s_runs} raw runs are retained as measured", md_full)
             self.assertIn(
-                f"排在当轮首位（{len(g_first)}/{s_runs} 轮）中位数 {median(g_first) / 1e6:,.3f} ms",
+                f"first in round ({len(g_first)}/{s_runs} runs): median {median(g_first) / 1e6:,.3f} ms",
                 md_full,
             )
             self.assertIn(
-                f"紧随 `{g_pred}`（{len(g_after)}/{s_runs} 轮）中位数 {median(g_after) / 1e6:,.3f} ms",
+                f"immediately after `{g_pred}` ({len(g_after)}/{s_runs} runs): median {median(g_after) / 1e6:,.3f} ms",
                 md_full,
             )
 
@@ -757,34 +757,34 @@ class BenchmarkReportTests(unittest.TestCase):
                     if row.get("origin") == "reused" and row.get("reused_from")
                 }
                 for src_name in srcs:
-                    self.assertIn(f"复用自 `{src_name}`", md_full)
+                    self.assertIn(f"reused from `{src_name}`", md_full)
                 if srcs:
-                    self.assertIn("分属不同计时窗口、未同轮交错", md_full)
-            self.assertIn("不沿用 `new-output` 轨旧计时", md_full)
-            ow_sec = md_full.split("### 公平补充比较：1 CPU 可用 · `overwrite`", 1)[1].split("## 复核数据", 1)[0]
-            self.assertIn("全量新测、零复用", ow_sec)
-            self.assertNotIn("*(复用)*", ow_sec)
-            self.assertNotIn("本组复用与窗口说明", ow_sec)
+                    self.assertIn("belong to separate timing windows and were not interleaved in the same rounds", md_full)
+            self.assertIn("without reusing prior timings from the `new-output` track", md_full)
+            ow_sec = md_full.split("### Fair Supplemental Comparison: 1 CPU Available · `overwrite`", 1)[1].split("## Verification and Provenance", 1)[0]
+            self.assertIn("newly measured with zero reuse", ow_sec)
+            self.assertNotIn("*(reused)*", ow_sec)
+            self.assertNotIn("Group reuse and timing-window note", ow_sec)
 
             # Structural disclosures & v3 P1 launcher boundaries.
-            self.assertIn("`rust` (ms, 参考)", md_full)
-            self.assertIn("仅预编译标准库调试节", md_full)
-            self.assertIn("`rattle-debug` *(补充)*", md_full)
-            self.assertIn("无法计算同时领先 Blood 与 Rattle 的 10× 达标率", md_full)
+            self.assertIn("`rust` (ms, ref)", md_full)
+            self.assertIn("prebuilt stdlib debug sections only", md_full)
+            self.assertIn("`rattle-debug` *(supplemental)*", md_full)
+            self.assertIn("cannot compute a dual-target 10× pass rate against both Blood and Rattle", md_full)
             self.assertIn("build/benchmarks.html", md_full)
             self.assertIn("`--require-html`", md_full)
             for txt in (md_full, html_full):
                 self.assertIn("gordon build --locked", txt)
-                self.assertIn("整组消融", txt)
+                self.assertIn("whole-group ablation", txt)
                 self.assertIn("512", txt)
-                self.assertIn("暂存快照快路径", txt)
-                self.assertIn("先 -o 后接连续" if txt is html_full else "先 `-o` 后接连续", txt)
-                self.assertIn("源文件前置", txt)
-                self.assertNotIn("无 `reroll` 消融", txt)
-                self.assertNotIn("无 reroll 消融", txt)
-                self.assertNotIn("多文件/项目构建", txt)
-                self.assertNotIn("项目构建、多文件", txt)
-                self.assertNotIn("两项输入合计", txt)
+                self.assertIn("staged-snapshot fast paths", txt)
+                self.assertIn("-o-first followed by contiguous" if txt is html_full else "`-o`-first followed by contiguous", txt)
+                self.assertIn("source-first", txt)
+                self.assertNotIn("without `reroll` ablation", txt)
+                self.assertNotIn("no-reroll ablation", txt)
+                self.assertNotIn("multi-file/project builds", txt)
+                self.assertNotIn("project/multi-file builds", txt)
+                self.assertNotIn("sum of two inputs", txt)
 
     def test_origin_reuse_branches_streams_rotation_dynamic_no_hardcoding(self):
         base = self._fast_datasets()
@@ -819,43 +819,43 @@ class BenchmarkReportTests(unittest.TestCase):
         # Zero-reuse new-output.
         md_zero = report.render_markdown(syn, make_fair({}))
         html_zero = report.render_html(syn, make_fair({}))
-        self.assertIn("排在当轮首位（1/7 轮）中位数 5.000 ms", md_zero)
-        self.assertIn("紧随 `rust`（6/7 轮）中位数 4.000 ms", md_zero)
-        self.assertIn("全部 7 轮样本均原样保留", md_zero)
+        self.assertIn("first in round (1/7 runs): median 5.000 ms", md_zero)
+        self.assertIn("immediately after `rust` (6/7 runs): median 4.000 ms", md_zero)
+        self.assertIn("All 7 raw runs are retained as measured", md_zero)
         if live_first_ms not in ("5.000", "4.000"):
             self.assertNotIn(live_first_ms, md_zero)
         if live_after_ms not in ("5.000", "4.000"):
             self.assertNotIn(live_after_ms, md_zero)
         if live_runs != 7:
-            self.assertNotIn(f"全部 {live_runs} 轮样本", md_zero)
-        self.assertIn("全量新测、零复用", md_zero)
-        self.assertNotIn("*(复用)*", md_zero)
-        self.assertNotIn("本组复用与窗口说明", md_zero)
+            self.assertNotIn(f"All {live_runs} raw runs", md_zero)
+        self.assertIn("newly measured with zero reuse", md_zero)
+        self.assertNotIn("*(reused)*", md_zero)
+        self.assertNotIn("Group reuse and timing-window note", md_zero)
         self.assertIn('"first_ms":5.0,"after_pred_n":6,"after_pred_ms":4.0', html_zero)
 
         # Partial per-row reuse within one tool (Windows path basename + non-contradictory group wording).
         part_supp = make_fair({("100", "rust"): "reused"}, {("100", "rust"): r"C:\bench\prev\custom-src.json"})
         md_part = report.render_markdown(syn, part_supp)
         html_part = report.render_html(syn, part_supp)
-        self.assertIn("共 1/6 行（涉及 1 项配置，表中标有 `*(复用)*`）复用自 `custom-src.json`", md_part)
-        self.assertIn("`rust`（部分规模）", md_part)
-        self.assertIn("`rust`（其余规模）", md_part)
-        self.assertIn("15.000 *(复用)*", md_part)
-        self.assertNotIn("30.000 *(复用)*", md_part)
+        self.assertIn("1/6 rows (spanning 1 configuration, marked `*(reused)*` in the tables) are reused from `custom-src.json`", md_part)
+        self.assertIn("`rust` (subset of scales)", md_part)
+        self.assertIn("`rust` (remaining scales)", md_part)
+        self.assertIn("15.000 *(reused)*", md_part)
+        self.assertNotIn("30.000 *(reused)*", md_part)
         self.assertNotIn(r"C:\bench", md_part)
         self.assertNotIn("C:\\\\bench", html_part)
         self.assertIn('"reused_from":"custom-src.json"', html_part)
 
-        # All-reused single-source & multi-source (cross-window disclosed across distinct sources, no "其余 0/").
+        # All-reused single-source & multi-source (cross-window disclosed across distinct sources, no "remaining 0/").
         all_origins = {(sz, t): "reused" for sz in ("100", "1000") for t in ("gordon", "blood-release-default", "rust")}
         md_all_one = report.render_markdown(syn, make_fair(all_origins, {k: "/tmp/archive/base.json" for k in all_origins}))
-        self.assertIn("全部 6/6 行（表中均标有 `*(复用)*`）均复用自 `base.json`（未在本轨重复采集）", md_all_one)
-        self.assertNotIn("其余 0/", md_all_one)
+        self.assertIn("all 6/6 rows (marked `*(reused)*` in the tables) are reused from `base.json` (not re-collected in this track)", md_all_one)
+        self.assertNotIn("remaining 0/", md_all_one)
         multi_srcs = {k: ("/tmp/a/srcA.json" if k[1] == "gordon" else "/tmp/b/srcB.json") for k in all_origins}
         md_all_multi = report.render_markdown(syn, make_fair(all_origins, multi_srcs))
-        self.assertIn("`srcA.json`、`srcB.json`", md_all_multi)
-        self.assertIn("来自不同来源的复用记录分属不同计时窗口、未同轮交错", md_all_multi)
-        self.assertNotIn("其余 0/", md_all_multi)
+        self.assertIn("`srcA.json`, `srcB.json`", md_all_multi)
+        self.assertIn("reused rows from distinct sources come from separate timing windows and were not interleaved in the same rounds", md_all_multi)
+        self.assertNotIn("remaining 0/", md_all_multi)
 
     @unittest.skipUnless(shutil.which("node"), "requires node for HTML DOM interaction tests")
     def test_html_real_node_interactions_reuse_outliers_streams_and_grey_ref(self):
@@ -936,8 +936,8 @@ for (const b of buttons) {
           tab + '/' + opt.value + ' must render grey .ref only');
       }
       if (opt.value === 'gordon-scalar' || tab === 'backend') {
-        assert(byId.legend.textContent.includes('不计入跨语言 10 倍主目标'), tab + '/' + opt.value + ' legend');
-        if (opt.value === 'gordon-scalar') assert(byId.score.textContent.includes('整组消融'), tab + ' scalar score');
+        assert(byId.legend.textContent.includes('excluded from the cross-language 10× primary target'), tab + '/' + opt.value + ' legend');
+        if (opt.value === 'gordon-scalar') assert(byId.score.textContent.includes('whole-group ablation'), tab + ' scalar score');
       }
     } else {
       const sp = suppSpecs[opt.value];
@@ -955,9 +955,9 @@ for (const b of buttons) {
             const r = rows[idx++];
             const bR = w[sp.base].origin === 'reused', tR = w[t].origin === 'reused';
             if (bR || tR) anyViewReuse = true;
-            assert(r.children[0].children[0].textContent.includes('（复用）') === bR, opt.value + ' left reuse');
-            assert(r.children[2].children[0].textContent.includes('（复用）') === tR, opt.value + ' right reuse');
-            assert(r.title.includes('跨窗口非同轮交错') === (bR !== tR || (bR && tR && w[sp.base].reused_from && w[t].reused_from && w[sp.base].reused_from !== w[t].reused_from)),
+            assert(r.children[0].children[0].textContent.includes(' (reused)') === bR, opt.value + ' left reuse');
+            assert(r.children[2].children[0].textContent.includes(' (reused)') === tR, opt.value + ' right reuse');
+            assert(r.title.includes('(cross-window, not interleaved)') === (bR !== tR || (bR && tR && w[sp.base].reused_from && w[t].reused_from && w[sp.base].reused_from !== w[t].reused_from)),
               opt.value + ' tooltip cross-window');
           }
         }
@@ -966,21 +966,21 @@ for (const b of buttons) {
       assert(infoEls().length === (anyViewReuse ? 1 : 0), opt.value + ' reuse banner count');
       assert(noticeEls().length === (sp.unsupportedKey && active.unsupported?.[sp.unsupportedKey] ? 1 : 0), opt.value + ' notice count');
       if (!anyTrackReuse) {
-        assert(byId.method.textContent.includes('全量新测') && byId.method.textContent.includes('零复用'), opt.value + ' zero-reuse method');
+        assert(byId.method.textContent.includes('all newly measured') && byId.method.textContent.includes('zero reuse'), opt.value + ' zero-reuse method');
       }
       const hasTrackOutlier = (meta.outliers || []).some(o => o.suite === sp.key || (o.reused_in && o.reused_in.includes(sp.key)));
-      assert(byId.method.textContent.includes('极值比 (max/min)') === hasTrackOutlier, opt.value + ' outlier ratio');
+      assert(byId.method.textContent.includes('max/min ratio') === hasTrackOutlier, opt.value + ' outlier ratio');
     }
   }
 }
 btn('run_ns').click();
-assert(byId.method.textContent.includes('循环左移轮转') && byId.method.textContent.includes('不作因果定论')
-  && byId.method.textContent.includes('保留全部 ' + meta.streams_rotation.runs + ' 轮'), 'run_ns streams rotation');
-assert(byId.method.textContent.includes('极值比 (max/min)') === (meta.outliers || []).some(o => o.metric === 'run' && (o.suite === 'linux-x86_64' || o.suite === 'streams')),
+assert(byId.method.textContent.includes('left-shift rotation') && byId.method.textContent.includes('without causal attribution')
+  && byId.method.textContent.includes('all ' + meta.streams_rotation.runs + ' runs are retained'), 'run_ns streams rotation');
+assert(byId.method.textContent.includes('max/min ratio') === (meta.outliers || []).some(o => o.metric === 'run' && (o.suite === 'linux-x86_64' || o.suite === 'streams')),
   'run_ns outlier consistency');
 btn('build_ns').click();
-assert(byId.method.textContent.includes('先 -o 后接连续') && byId.method.textContent.includes('暂存快照快路径'), 'build_ns v3 launcher');
-assert(byId.method.textContent.includes('极值比 (max/min)') === (meta.outliers || []).some(o => o.metric === 'build' && ['linux-x86_64','streams','scaling'].includes(o.suite)),
+assert(byId.method.textContent.includes('-o-first followed by contiguous') && byId.method.textContent.includes('staged-snapshot fast paths'), 'build_ns v3 launcher');
+assert(byId.method.textContent.includes('max/min ratio') === (meta.outliers || []).some(o => o.metric === 'build' && ['linux-x86_64','streams','scaling'].includes(o.suite)),
   'build_ns outlier consistency');
 assert(views >= 38, 'expected >= 38 views, got ' + views);
 console.log('NODE_FORMAL_OK:' + views);
@@ -995,11 +995,11 @@ console.log('NODE_FORMAL_OK:' + views);
 assert((meta.outliers || []).length === 0, 'clean fixture must have 0 outliers');
 for (const k of ['run_ns','build_ns','find_ns','backend','supplemental']) {
   btn(k).click();
-  assert(!byId.method.textContent.includes('极值比 (max/min)') && !byId.method.textContent.includes('原始样本保留全部单轮尖峰'),
+  assert(!byId.method.textContent.includes('max/min ratio') && !byId.method.textContent.includes('Raw samples retain all single-run spikes'),
     k + ' must NOT show outlier prose when spike-free');
 }
 btn('build_ns').click();
-assert(!byId.method.textContent.includes('8 CPU 开发档回落至'), '8 CPU dev 2/2 must NOT claim drop');
+assert(!byId.method.textContent.includes('8-CPU dev drops to'), '8 CPU dev 2/2 must NOT claim drop');
 console.log('NODE_CLEAN_OK');
 """
         # 3. Synthetic spikes (scaling + find + backends) + partial per-row reuse + reused --scalar ablation.
@@ -1029,16 +1029,16 @@ console.log('NODE_CLEAN_OK');
         syn_checks = r"""
 for (const k of ['build_ns', 'find_ns', 'backend']) {
   btn(k).click();
-  assert(byId.method.textContent.includes('极值比 (max/min) 10.0×'), k + ' missing synthetic 10.0x outlier');
+  assert(byId.method.textContent.includes('max/min ratio 10.0×'), k + ' missing synthetic 10.0x outlier');
 }
 btn('supplemental').click();
 byId.against.changeTo('fair-scaling-1cpu:ga');
 assert(infoEls().length === 0, 'ga with all-measured main table must NOT show reuse banner');
-assert(byId.method.textContent.includes('下方 --scalar 整组消融含复用行') && byId.method.textContent.includes('prev.json'),
+assert(byId.method.textContent.includes('the --scalar whole-group ablation below includes reused rows') && byId.method.textContent.includes('prev.json'),
   'ga must disclose reused --scalar ablation and track reuse');
 byId.against.changeTo('fair-scaling-1cpu:gc');
-assert(infoEls().length === 1 && infoEls()[0].textContent.includes('rust-debug（部分规模）')
-  && infoEls()[0].textContent.includes('rust-debug（其余规模）'), 'gc partial per-row reuse banner');
+assert(infoEls().length === 1 && infoEls()[0].textContent.includes('rust-debug (subset of scales)')
+  && infoEls()[0].textContent.includes('rust-debug (remaining scales)'), 'gc partial per-row reuse banner');
 console.log('NODE_SYN_OK');
 """
         with tempfile.TemporaryDirectory() as d:
@@ -1121,4 +1121,4 @@ console.log('NODE_SYN_OK');
         supp = report.load_supplemental(base[0][0], local=False)
         html_full = report.render_html(base, supp)
         self.assertIn('return value === "rust" || value === "rust-debug" || value === "blood" || value === "rattle";', html_full)
-        self.assertIn("不计入跨语言 10 倍主目标", html_full)
+        self.assertIn("excluded from the cross-language 10× primary target", html_full)
