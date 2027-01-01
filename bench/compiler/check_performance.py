@@ -62,25 +62,32 @@ def pure(distinct):
     return "".join(parts) + "fn main() {}"
 
 
-def rebindings(late):
+def rebindings(late, local):
     n = 2048
+    seed = 'concat(input,"!")' if local else 'input'
+    expected = "ok!" if local else "ok"
     targets = "".join(f"var x{i}=seed;\n" for i in range(n))
     source = "var shared=seed;\n"
     declarations = targets + source if late else source + targets
     writes = "shared=seed;\n" * n + "".join(f"x{i}=shared;\n" for i in range(n))
     return f"""
-        fn last(n:i64,seed:str)->str {{
+        fn last(n:i64,input:str)->str {{
+            let seed={seed};
             var saved=seed;
             for i in 0..n {{
                 let tmp=buf(4096+i);
                 {declarations}
                 {writes}
-                saved=x0;
+                saved=x{n - 1};
             }}
             return saved;
         }}
-        fn main() {{ assert(last(2,"ok")=="ok"); }}
+        fn main() {{ assert(last(2048,"ok")=="{expected}"); }}
     """
+
+
+def limit_memory():
+    resource.setrlimit(resource.RLIMIT_AS, (8 << 20, 8 << 20))
 
 
 def commands(directory):
@@ -92,11 +99,14 @@ def commands(directory):
 
     # Lifetime planning runs during code generation. Moving the shared
     # source after the targets must not rescan every write for each target.
-    for path, late in zip(paths, (False, True)):
-        path.write_text(rebindings(late))
-    yield "shared reference writes", [[COMPILER, path, "-o", path.with_suffix("")] for path in paths]
-    for path in paths:
-        subprocess.run([path.with_suffix("")], check=True, timeout=5)
+    # Read the final target so a depleted lookahead budget cannot silently
+    # retain every iteration's scratch buffer.
+    for name, local in (("shared reference writes", False), ("shared local reference writes", True)):
+        for path, late in zip(paths, (False, True)):
+            path.write_text(rebindings(late, local))
+        yield name, [[COMPILER, path, "-o", path.with_suffix("")] for path in paths]
+        for path in paths:
+            subprocess.run([path.with_suffix("")], preexec_fn=limit_memory, check=True, timeout=5)
 
     # Build once. Both runs compare two references to the same string.
     source = directory / "strings.gd"

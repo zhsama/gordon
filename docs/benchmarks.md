@@ -40,6 +40,8 @@ The first six groups check type inference. Each runs the same `gordonc --check` 
 
 The seventh group runs `gordonc --check` on nested field access. Both sources read through 704 nested struct layers 64 times: the control reads from a parameter of known type, while the stress case reads from the result of a `match`, catching repeated re-scans of remaining fields at every layer.
 
+Two groups measure compilation when 2,048 variables read a shared reference that is itself reassigned 2,048 times. Each pair moves the shared declaration from before the readers to after them. One group borrows a parameter, and the other uses a string allocated before the loop. Each executable must return the correct final value after 2,048 iterations under an 8 MiB address space limit. Retaining every iteration’s temporary buffer exceeds this limit.
+
 The final group compiles once and runs the same executable on a 16-byte string and a 32 KiB string. Each run compares two references to the same string 32,768 times and verifies that every comparison evaluates equal. When both operands refer to the same immutable string, comparison cost must not scale with string length.
 
 The script pins a single CPU, warms up one pair per group, and then measures five alternating pairs of combined user and kernel CPU time. Each pair divides the stress time by the control time; CI fails if the median of the five ratios exceeds 4x. This threshold catches repeated traversals of type tables, full type-argument lists, or string bytes. London routing correctness and performance are checked separately by the Dijkstra benchmark.
