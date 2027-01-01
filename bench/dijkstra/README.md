@@ -59,51 +59,51 @@ python3 bench/dijkstra/render_video.py --left grace  --right ichor
 
 | Language | Median Build (ms) | Stripped Size (B) | Dynamic Libs |
 | --- | ---: | ---: | --- |
-| **Gordon** | **1.45** | **9,419** | none |
-| **Ichor** | 47.86 | 41,432 | `libc.so.6` |
-| **Grace** | 119.58 | 37,784 | none |
-| **C (Clang 19)** | 179.86 | 18,752 | `libc.so.6` |
-| **Rattle** | 261.30 | 216,216 | none |
-| **Blood** | 6,668.23 | 215,664 | `libc.so.6` |
-| **Rust (Fat LTO)** | 6,730.65 | 371,120 | `libgcc_s.so.1`, `libc.so.6` |
+| **Gordon** | **1.43** | **9,510** | none |
+| **Ichor** | 53.48 | 41,432 | `libc.so.6` |
+| **Grace** | 121.58 | 37,784 | none |
+| **C (Clang 19)** | 211.55 | 18,752 | `libc.so.6` |
+| **Rattle** | 300.98 | 216,216 | none |
+| **Blood** | 6,783.74 | 215,664 | `libc.so.6` |
+| **Rust (Fat LTO)** | 7,023.15 | 371,120 | `libgcc_s.so.1`, `libc.so.6` |
 
 ### 1. Whole-Process End-to-End (`spawn`, `cp=0`, 44.4k Graph, ms)
 
-| Language | Startup | Load CSR | Route 1 Found | Route 2 Found | Route 3 Found | Peak RSS |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Rattle** | 0.150 | 0.361 | **1.345** | **1.241** | **1.795** | 1,592 KiB |
-| **C (Clang)** | 0.295 | 0.348 | 1.481 | 1.343 | 2.024 | 2,956 KiB |
-| **Rust (LTO)** | 0.444 | 0.294 | 1.563 | 1.457 | 2.001 | 3,348 KiB |
-| **Blood** | 0.316 | 0.462 | 1.584 | 1.461 | 1.993 | 3,700 KiB |
-| **Grace** | **0.090** | 0.363 | 1.777 | 1.560 | 2.429 | **1,476 KiB** |
-| **Gordon** | **0.091** | 0.802 | 1.770 | 1.662 | 2.285 | 2,304 KiB |
-| **Ichor** | 0.290 | 0.352 | 2.064 | 1.817 | 2.870 | 3,132 KiB |
+| Language | Startup | Load CSR | Route 1 Found | Route 2 Found | Route 3 Found | Peak RSS | `minflt` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Gordon** | 0.093 | 0.329 | **1.304** | **1.149** | 1.768 | 1,500 KiB | **384** |
+| **Rattle** | 0.150 | 0.341 | 1.327 | 1.192 | **1.741** | 1,592 KiB | 422 |
+| **C (Clang)** | 0.295 | 0.334 | 1.476 | 1.293 | 1.928 | 2,956 KiB | 442 |
+| **Blood** | 0.314 | 0.450 | 1.551 | 1.415 | 1.930 | 3,744 KiB | 455 |
+| **Rust (LTO)** | 0.454 | **0.280** | 1.557 | 1.413 | 1.971 | 3,352 KiB | 457 |
+| **Grace** | **0.090** | 0.347 | 1.753 | 1.503 | 2.211 | **1,472 KiB** | 395 |
+| **Ichor** | 0.301 | 0.333 | 2.033 | 1.784 | 2.794 | 3,132 KiB | 448 |
 
 ### 2. Pure Dijkstra Kernel (`warm`, reusable buffers, ms)
 
 | Language | 44.4k R1 / R2 / R3 | 261k Full R1 / R2 / R3 |
 | --- | --- | --- |
-| **Blood** | 0.542 / 0.421 / 0.911 | **3.227 / 2.601 / 5.977** |
-| **C (Clang)** | 0.631 / **0.417** / **0.909** | 3.324 / **2.564** / 6.172 |
-| **Rattle** | 0.566 / 0.434 / 0.960 | 3.352 / 2.701 / 6.159 |
-| **Rust (LTO)** | 0.577 / 0.451 / 0.978 | 3.476 / 2.792 / 6.403 |
-| **Gordon** | **0.610 / 0.473 / 1.058** | **3.563 / 2.850 / 6.657** |
-| **Grace** | 0.712 / 0.545 / 1.208 | 4.157 / 3.354 / 7.938 |
-| **Ichor** | 1.068 / 0.805 / 1.819 | 6.161 / 4.900 / 11.297 |
+| **Blood** | 0.569 / **0.413** / 0.919 | **3.175 / 2.556 / 5.912** |
+| **C (Clang)** | **0.533** / 0.445 / **0.914** | 3.224 / 2.621 / 6.013 |
+| **Rattle** | 0.559 / 0.431 / 0.952 | 3.297 / 2.692 / 6.046 |
+| **Rust (LTO)** | 0.574 / 0.447 / 0.977 | 3.411 / 3.042 / 6.300 |
+| **Gordon** | **0.625 / 0.486 / 1.073** | **3.606 / 3.199 / 6.638** |
+| **Grace** | 0.707 / 0.542 / 1.195 | 4.069 / 3.404 / 7.512 |
+| **Ichor** | 1.043 / 0.801 / 1.824 | 6.468 / 4.866 / 11.097 |
 
 ### 3. Fresh-Allocation Churn per Query (`alloc`, 21 runs, ms & minor page faults)
 
-| Language | 44.4k R1 / R2 / R3 (`minflt`) | 261k Full R1 / R2 / R3 (`minflt`) |
+| Language | 44.4k R1 / R2 / R3 (`minflt`) | 261k Full R1 / R2 / R3 (`minflt`, RSS) |
 | --- | --- | --- |
-| **Blood** | **0.550 / 0.416 / 0.926** (456) | **3.412 / 2.671 / 5.989** (2,100) |
-| **Rattle** | 0.562 / 0.467 / 0.967 (422) | 3.501 / 2.835 / 6.157 (2,005) |
-| **Gordon** | **0.624 / 0.486 / 1.063** (635) | **3.586 / 2.974 / 6.658** (3,171) |
-| **Grace** | 0.721 / 0.565 / 1.213 (410) | 4.290 / 3.457 / 7.790 (2,248) |
-| **C (Clang)** | 0.614 / 0.501 / 1.092 (1,965) | 4.511 / 3.760 / 7.325 (18,178) |
-| **Rust (LTO)** | 0.677 / 0.531 / 1.080 (2,044) | 4.659 / 3.891 / 7.656 (18,188) |
-| **Ichor** | 1.077 / 0.861 / 1.875 (490) | 6.361 / 5.169 / 11.748 (2,287) |
+| **Blood** | **0.536 / 0.427 / 0.910** (456) | **3.452 / 2.636 / 5.925** (2,100, 11,256 KiB) |
+| **Rattle** | 0.564 / 0.433 / 0.963 (422) | 3.404 / 2.779 / 6.225 (2,006, 7,096 KiB) |
+| **Gordon** | **0.636 / 0.481 / 1.088** (**391**) | **3.742 / 2.938 / 6.759** (**1,977**, **6,784 KiB**) |
+| **Grace** | 0.721 / 0.552 / 1.215 (410) | 4.224 / 3.396 / 7.667 (2,248, 7,936 KiB) |
+| **C (Clang)** | 0.617 / 0.502 / 1.007 (1,966) | 4.504 / 3.746 / 7.164 (18,176, 8,300 KiB) |
+| **Rust (LTO)** | 0.671 / 0.537 / 1.075 (2,043) | 4.871 / 3.930 / 7.497 (18,143, 8,908 KiB) |
+| **Ichor** | 1.078 / 0.836 / 1.875 (490) | 6.443 / 5.140 / 11.383 (2,286, 9,576 KiB) |
 
-Under fresh-allocation churn on the 261k full graph, glibc's `malloc`/`free` returns >128 KiB `mmap` chunks on every query (~18,180 minor page faults), causing **Gordon's bounded `arena` slab reuse** to beat both **Rust `-O3 LTO`** (by 1.15×–1.31×) and **Clang C `-O3`** (by 1.10×–1.26×).
+Under fresh-allocation churn on the 261k full graph, glibc's `malloc`/`free` returns >128 KiB `mmap` chunks on every query (~18,150 minor page faults), causing **Gordon's zero-copy CSR + bounded `arena` slab reuse** to achieve the lowest peak RSS (`6,784 KiB`) and lowest minor page faults (`1,977`) of all 7 languages while beating both **Rust `-O3 LTO`** (by 1.11×–1.34×) and **Clang C `-O3`** (by 1.06×–1.27×).
 
 ## Adding a New Language Plugin
 
