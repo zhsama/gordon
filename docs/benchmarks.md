@@ -83,6 +83,16 @@ python3 bench/run.py --comparators /tmp/gordan-comparators \
 
 JSON 中 `machine`、`tools`、`protocol` 记录平台、时间、版本、命令模板、文件摘要和轮次。选择 `rust-nostd` 时，`workloads.<任务>.sha256` 还包含共享目录 `../nostd/` 的源文件摘要。Rattle 的包装脚本记录摘要和预期标志，复核时应确认脚本内容。`workloads.<任务>.samples.<配置>` 中的 `builds` 保存每轮 `build_ns`、`raw_bytes`、`stripped_bytes`、`stripped_sha256` 和 `needed`，`run_ns` 与 `zero_ns` 保存运行样本，`median_*` 为中位数。
 
+### 复核历史样本
+
+`bench/results/` 中的发布样本与提交 `ab93eb575c17ef71e49ec61e574446e1b004803d` 的源码匹配。子串查找基准使用编译器源码生成输入，修改编译器后直接核对旧样本会报告 `find sources or scripts changed`。在有完整 Git 历史的仓库中，可导出当时的源码并独立核对，当前工作区保持不变。
+
+```sh
+snapshot=$(mktemp -d)
+git archive ab93eb575c17ef71e49ec61e574446e1b004803d | tar -x -C "$snapshot"
+(cd "$snapshot" && python3 -B tools/bench_report.py --check)
+```
+
 从根目录运行 `python3 tools/bench_report.py --check` 可重算七组发布样本（以及 `bench/results/` 中已收录的补充编译对照）的中位数，涵盖固定任务、[编译规模](scaling.md)、[外部文件计数](streams.md)、[单线程矩阵乘法](matmul.md)、[文本编辑距离](edit-distance.md)、[子串查找](find.md)和[后端对照](backend-bench.md)。命令会重新生成输入和参考答案，检查源文件及脚本清单是否完整，并核对 `docs/results.md` 以及 HTML 模板渲染；若本地已存在派生文件 `build/benchmarks.html`（或显式传入 `--html-out` / `--require-html`），也会同步校验 HTML 与当前渲染完全一致（SDK 发行包默认不含本地派生的 `build/benchmarks.html`，全新解包或只读 SDK 中缺省时不会因该派生文件不存在而失败）。加上 `--require-local` 会对照本地的启动器、编译器和 Zig 摘要，重新从源码编译各配置的 Gordon 程序（含补充轨中的真实 `gordon build -g` DWARF 核验），再核对每次记录的 ELF 大小和摘要。该命令仅运行本地工具链，不执行报告内的命令或程序。不同的 C 编译器版本可能生成不同的启动器。摘要用于发现不一致，无法证明测量来源或重现当时的机器负载。
 
 同一工作负载、同一指标用对照中位数除以 Gordon 中位数。运行时间分别与 Blood 和 Rattle 发布配置比较；编译时间须明确区分旧重优化发布（Blood `--lto full` / Rattle `--whole-program` / Rust `-O3` 无 LTO）、旧开发对照（Gordon 默认无 DWARF vs 对方开发构建），以及单独归档的常用默认发布与真实 `gordon build -g`（含 DWARF 核验）公平补充比较，不可笼统合并为同一“dev/release 达标率”。五项固定任务的体积都要分别报告 Rust 普通发布、`rust-s` 和 `rust-z` 中较小者、以及直接系统调用的 `rust-nostd`；非周期外部[文件计数](streams.md)（`wc`）未纳入 `*-dev` 开发构建（故旧开发分母为 8/8 而非 9/9）及 `rust-s`/`rust-z`/`rust-nostd` 体积项（故分母为 5/5 与 0/5 而非 6/6）。只有相应比值达到 10，才能说该任务的 Gordon 文件至多为该配置的十分之一。不能将标准库版本的倍数套用到 `no_std`，不能跨编译器版本套用补充样本，也不能将单项结果外推为语言整体的优势。
