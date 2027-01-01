@@ -131,3 +131,137 @@ class ReferenceUpdates(ValueCases):
             }
             fn main() { println(carry(6,Some("initial"),"seed")); }
         """, b"item3\n")
+
+    def test_shared_chain_preserves_independent_initial_lifetimes(self):
+        consumers = "".join(f"var v{i}=outer;" for i in range(32))
+        writes = "".join(f"v{i}=shared;" for i in range(32))
+        chain = "".join(f"let x{i+1}=pick(x{i}, input, k>=0);" for i in range(12))
+        # Both the shared expression and its individual inputs are used.
+        # Their lifetimes must not depend on the order of the arguments.
+        shared = "x12"
+        for i in reversed(range(12)):
+            shared = f"pick(x{i}, {shared}, k%2==0)"
+        binary, _ = self.build(f"""
+            fn pick(a:str, b:str, c:bool) -> str {{ if c {{ return a; }} return b; }}
+            fn run(input:str) -> str {{
+                let local = concat("frame-", input);
+                var result = input;
+                for j in 0..2 {{
+                    let outer = concat("epoch-", str_int(j));
+                    var kept = outer;
+                    for k in 0..2048 {{
+                        let scratch = buf(4096+k%2);
+                        scratch[0] = k;
+                        {consumers}
+                        var selected = input;
+                        let x0 = local;
+                        {chain}
+                        let shared = {shared};
+                        {writes}
+                        assert(v0 == local);
+                        selected = shared;
+                        kept = selected;
+                    }}
+                    result = kept;
+                }}
+                return result;
+            }}
+            fn main() {{ println(run("ok")); }}
+        """)
+        self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
+                         b"frame-ok\n")
+
+    def test_a_shared_cycle_can_keep_borrowing_across_tail_calls(self):
+        consumers = "".join(f"var v{i}=local;" for i in range(24))
+        writes = "".join(f"v{i}=a;" for i in range(24))
+        cycle = "a=pick(b,b); b=pick(a,a);" * 16
+        binary, _ = self.build(f"""
+            fn pick(a:str,b:str) -> str {{ if len(a)>0 {{ return a; }} return b; }}
+            fn walk(seed:str,n:i64) -> str {{
+                if n == 0 {{ return seed; }}
+                let local = concat(seed, "!");
+                for i in 0..1 {{
+                    let scratch = buf(4096+n%2);
+                    scratch[0] = n;
+                    {consumers}
+                    var next = seed;
+                    var a = seed;
+                    var b = seed;
+                    {cycle}
+                    {writes}
+                    next = a;
+                    assert(v0 == next);
+                    return walk(next,n-1);
+                }}
+                return "missed";
+            }}
+            fn main() {{ println(walk("ok",2048)); }}
+        """)
+        self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5), b"ok\n")
+
+    def test_shared_payload_needs_a_distinct_bound_in_each_enclosing_loop(self):
+        consumers = "".join(f"var v{i}=base;" for i in range(12))
+        writes = "".join(f"v{i}=selected;" for i in range(12))
+        expr = "r"
+        for _ in range(30):
+            expr = f"pick({expr},r,r,r,r,r,r,r)"
+        binary, _ = self.build(f"""
+            enum Entry[T] {{ Some(T) }}
+            fn pick(a:str,b:str,c:str,d:str,e:str,f:str,g:str,h:str) -> str {{ return a; }}
+            fn run(base:str) -> str {{
+                {consumers}
+                var last = base;
+                for i in 0..2 {{
+                    var middle = base;
+                    for j in 0..2 {{
+                        let row = Some(concat(base,str_int(10*i+j)));
+                        var inner = base;
+                        for k in 0..2048 {{
+                            let scratch = buf(4096+k%2);
+                            scratch[0] = k;
+                            var selected = base;
+                            match row {{ Some(r) => {{ selected = {expr}; }} }}
+                            {writes}
+                            last = selected;
+                            middle = selected;
+                            inner = selected;
+                        }}
+                        assert(last == inner && inner == middle && v0 == last);
+                    }}
+                }}
+                let after = concat("xx","22");
+                return concat(last,after);
+            }}
+            fn main() {{ println(run("id")); }}
+        """)
+        self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
+                         b"id11xx22\n")
+
+    def test_writes_in_reverse_order_keep_the_outer_value_after_the_loop(self):
+        self.check_both("""
+            fn last(seed:str) -> str {
+                var result = seed;
+                for i in 0..100 {
+                    let item = concat("row",str_int(i));
+                    for k in 0..2 {
+                        var first = seed;
+                        var second = seed;
+                        var a = seed;
+                        var b = seed;
+                        var c = seed;
+                        var d = seed;
+                        d = item;
+                        c = d;
+                        b = c;
+                        a = b;
+                        first = if k == 0 { a } else { d };
+                        second = a;
+                        assert(first == item);
+                        result = second;
+                    }
+                }
+                let after = concat("new","99");
+                return concat(result,after);
+            }
+            fn main() { println(last("initial")); }
+        """, b"row99new99\n")
