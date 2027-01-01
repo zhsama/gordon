@@ -454,6 +454,99 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 101)
         self.assertIn(b"write failed", result.stderr)
 
+    def test_retained_root_replace_and_spare_drain_under_limit(self):
+        # Allocate a 4 MiB root block, rewind to 0 (retaining 4 MiB), then allocate
+        # 12 MiB so .replace must unmap the full 4 MiB (not just 256 KiB) to fit 16 MiB.
+        exe = self.build("""
+            call rt_mark
+            mov r12, rax
+            mov edi, 4 << 20
+            call rt_buf
+            mov byte ptr [rax + (4 << 20) + 7], 99
+            mov rdi, r12
+            call rt_reset
+            mov edi, (12 << 20)
+            call rt_buf
+            cmp byte ptr [rax + 8], 0
+            jne failed
+            mov byte ptr [rax + (12 << 20) + 7], 77
+            mov rdi, r12
+            call rt_reset
+            # Retain a 4 MiB spare above a live root object, then drain spare on OOM retry.
+            mov edi, 64
+            call rt_buf
+            call rt_mark
+            mov r13, rax
+            mov edi, 4 << 20
+            call rt_buf
+            mov byte ptr [rax + (4 << 20) + 7], 55
+            mov rdi, r13
+            call rt_reset
+            mov edi, 11 << 20
+            call rt_buf
+            cmp byte ptr [rax + (11 << 20) + 7], 0
+            jne failed
+            mov rdi, r13
+            call rt_reset
+        """)
+        self.run_program(exe, preexec_fn=limit_memory)
+
+    def test_uninit_array_checks_and_mod_fill_modes(self):
+        for stmt in (
+            "mov rdi, -1; call rt_vec_uninit",
+            "mov rdi, 0x1000000000000000; call rt_vec_uninit",
+            "mov rdi, -1; call rt_vec32_uninit",
+            "mov rdi, 0x2000000000000000; call rt_vec32_uninit",
+            "mov rdi, -1; call rt_buf_uninit",
+        ):
+            with self.subTest(stmt=stmt):
+                self.run_program(self.build(stmt), status=101)
+        # Exercise AVX-512 (flags=0x18/0x14), AVX2 (0x08/0x04), and forced SSE2.
+        for sse2_force, flags, width in ((0, 0x18, 8), (0, 0x08, 8), (1, 0x08, 8),
+                                         (0, 0x14, 4), (0, 0x04, 4), (1, 0x04, 4)):
+            exe = self.build(f"""
+                mov byte ptr [r15 + 48], {sse2_force}
+                mov edi, 1
+                call rt_arg
+                mov rdi, rax
+                call rt_parse_int
+                mov r12, rax
+                mov rdi, r12
+                call {"rt_vec_uninit" if width == 8 else "rt_vec32_uninit"}
+                mov rbx, rax
+                mov rdi, rbx
+                mov rsi, r12
+                mov edx, 37
+                mov ecx, 17
+                mov r8d, 997
+                mov r9d, {flags}
+                call rt_mod_fill
+                cmp rax, r12
+                jne failed
+                mov r13, rdx
+                xor r14d, r14d
+                xor ecx, ecx
+            check:
+                cmp rcx, r12
+                jae done
+                {"mov rax, [rbx + rcx * 8 + 8]" if width == 8 else "mov eax, [rbx + rcx * 4 + 8]"}
+                add r14, rax
+                inc rcx
+                jmp check
+            done:
+                cmp r13, r14
+                jne failed
+                mov rdi, r13
+                mov esi, 1
+                mov edx, 1
+                call rt_print_int
+            """)
+            for n in (0, 1, 7, 8, 15, 16, 31, 32, 33, 100, 1025):
+                expected = sum((i * 17 + 37) % 997 for i in range(n))
+                with self.subTest(sse2=sse2_force, flags=flags, n=n):
+                    out = self.run_program(exe, str(n)).stdout
+                    self.assertEqual(out, f"{expected}\n".encode())
+
 
 if __name__ == "__main__":
     unittest.main()

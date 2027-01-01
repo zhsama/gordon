@@ -129,3 +129,98 @@ class Recursion(unittest.TestCase):
             fn main() { f(1); }
         """)
         self.assertIn("recursive call", self.invoke(CLI, "verify", self.source, status=1))
+
+    def test_trma_and_fast_tree_recursion_match_scalar_and_bounds(self):
+        self.source.write_text("""
+            const NONE: i64 = 0xffff_ffff;
+            enum Node { Leaf, Branch(Node, Node) }
+
+            fn sum_down(n: i64) -> i64 {
+                if n <= 0 { return 0; }
+                return n + sum_down(n - 1);
+            }
+
+            fn sum_right(n: i64, k: i64) -> i64 {
+                if n <= 0 { return k; }
+                return sum_right(n - 1, k) + n;
+            }
+
+            fn build_flat(nodes: vec32, cursor: vec, depth: i64) -> i64 {
+                if depth == 0 {
+                    let idx = cursor[0];
+                    cursor[0] = idx + 1;
+                    let off = idx << 1;
+                    nodes[off] = NONE;
+                    nodes[off + 1] = NONE;
+                    return idx;
+                }
+                let d = depth - 1;
+                let left = build_flat(nodes, cursor, d);
+                let right = build_flat(nodes, cursor, d);
+                let idx = cursor[0];
+                cursor[0] = idx + 1;
+                let off = idx << 1;
+                nodes[off] = left;
+                nodes[off + 1] = right;
+                return idx;
+            }
+
+            fn check_flat(nodes: vec32, idx: i64) -> i64 {
+                let off = idx << 1;
+                let left = nodes[off];
+                if left == NONE { return 1; }
+                return 1 + check_flat(nodes, left) + check_flat(nodes, nodes[off + 1]);
+            }
+
+            fn build_enum(depth: i64) -> Node {
+                if depth == 0 { return Leaf(); }
+                let d = depth - 1;
+                return Branch(build_enum(d), build_enum(d));
+            }
+
+            fn check_enum(t: Node) -> i64 {
+                match t {
+                    Leaf => { return 1; }
+                    Branch(l, r) => { return 1 + check_enum(l) + check_enum(r); }
+                }
+            }
+
+            fn main() {
+                let depth = parse_int(arg(1));
+                let cap = parse_int(arg(2));
+                let cur_len = parse_int(arg(3));
+                println(sum_down(100000));
+                println(sum_right(100000, 7));
+                let nodes = vec32(cap);
+                let cursor = vec(cur_len);
+                let root = build_flat(nodes, cursor, depth);
+                println(root);
+                println(check_flat(nodes, root));
+                println(check_enum(build_enum(depth)));
+            }
+        """)
+        scalar = self.program.with_name("scalar")
+        subprocess.run([ROOT / "bin/gordonc", self.source, "-o", self.program], check=True, timeout=10)
+        subprocess.run([ROOT / "bin/gordonc", "--scalar", self.source, "-o", scalar], check=True, timeout=10)
+        for args, status in [
+            (["0", "2", "1"], 0),
+            (["1", "6", "1"], 0),
+            (["2", "14", "1"], 0),
+            (["7", "510", "1"], 0),
+            (["0", "1", "1"], 101),
+            (["1", "5", "1"], 101),
+            (["1", "4", "1"], 101),
+            (["1", "0", "1"], 101),
+            (["0", "2", "0"], 101),
+            (["1", "6", "0"], 101),
+            (["2", "14", "0"], 101),
+        ]:
+            with self.subTest(args=args):
+                ref = subprocess.run([scalar, *args], capture_output=True, timeout=5)
+                got = subprocess.run([self.program, *args], capture_output=True, timeout=5)
+                self.assertEqual(got.returncode, status)
+                self.assertEqual(got.returncode, ref.returncode)
+                if status == 0:
+                    self.assertEqual(got.stdout, ref.stdout)
+                else:
+                    self.assertIn(b"index out of bounds", got.stderr)

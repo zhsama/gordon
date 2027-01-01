@@ -44,7 +44,7 @@ RELEASE_INPUTS = {
         extern.gd histogram.gd inline.gd ir.gd library.gd link.gd liveness.gd llvm.gd llvm_control.gd llvm_expr.gd llvm_extern.gd llvm_math.gd llvm_module.gd llvm_parallel.gd loop_opts.gd loop_promo.gd macho.gd madd.gd main.gd masks.gd names.gd output.gd
         packed.gd parallel.gd parallel_x86.gd parse.gd patterns.gd pe.gd periods.gd portable.gd portable_control.gd portable_expr.gd portable_parallel.gd predicates.gd quantifiers.gd quotients.gd range.gd
         records.gd recursion.gd reductions.gd regions.gd registers.gd reroll.gd rows.gd scan.gd search.gd search_avx.gd select.gd series.gd specialize.gd statements.gd
-        streams.gd strides.gd suite.gd tree.gd types.gd unsigned.gd wasm.gd wasm_control.gd wasm_effects.gd wasm_expr.gd wasm_library.gd wasm_math.gd wasm_module.gd a64_frame.gd x64_encode.gd x64_math.gd word_search.gd x86.gd
+        streams.gd strides.gd suite.gd tree.gd types.gd unsigned.gd wasm.gd wasm_control.gd wasm_effects.gd wasm_expr.gd wasm_library.gd wasm_math.gd wasm_module.gd a64_frame.gd x64_encode.gd x64_math.gd word_search.gd x86.gd zero_elim.gd
     """,
     "runtime": """
         arena.s array_loops.s decimal.gd uint_io.gd uint_math.gd direct.c direct.ld direct.py embed.py freeze.py linux.json LICENSE-Zig flag_queue.s flags.s float_io.gd float_text.gd io.s library.h llvm.c macos.json macos.py madd.s parallel.c parallel.s partition.s parallel_linux.h reduce.h schedule.c schedule.h spawn_legacy.h spawn_mainframe.h spawn_risc.h portable_core.h portable_io.h rows.s runtime.s scan.s snapshots.s streams.s strides.s strings.s wasm.c wasm.json wasm.py wasm_alloc.h wasm_io.h windows.c windows.json windows.py x86.py x86.json
