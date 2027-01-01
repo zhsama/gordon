@@ -446,8 +446,9 @@ static inline G g_concat(G a, G b) {
 }
 
 static inline G g_equal(G a, G b) {
-    G n = g_len(a);
-    return n == g_len(b) && memcmp(g_data(a), g_data(b), (size_t)n) == 0;
+    size_t n = (size_t)g_len(a);
+    if (n != (size_t)g_len(b)) return 0;
+    return g_data(a) == g_data(b) || memcmp(g_data(a), g_data(b), n) == 0;
 }
 
 static inline G g_parse_int(G s) {

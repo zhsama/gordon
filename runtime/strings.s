@@ -59,14 +59,16 @@ rt_concat:
 
 part rt_eq
 rt_eq:
-    mov rcx, [rdi]
     xor eax, eax
+    cmp rdi, rsi
+    je 2f
+    mov rcx, [rdi]
     cmp rcx, [rsi]
     jne 1f
     lea rdi, [rdi + 8]
     lea rsi, [rsi + 8]
     repe cmpsb
-    sete al
+2:  sete al
 1:  ret
 
 part rt_parse_int

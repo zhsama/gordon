@@ -158,7 +158,12 @@ class RuntimeTests(unittest.TestCase):
             call rt_text
             mov dword ptr [rbx + 8], 0
             mov rbx, rax
-            mov rdi, rax
+            mov rdi, rbx
+            mov rsi, rbx
+            call rt_eq
+            cmp rax, 1
+            jne failed
+            mov rdi, rbx
             mov esi, 1
             mov edx, 3
             call rt_slice
