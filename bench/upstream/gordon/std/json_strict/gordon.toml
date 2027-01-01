@@ -3,4 +3,4 @@ name = "bench_json_strict"
 version = "0.1.0"
 
 [dependencies]
-json_lib = { path = "../json_lib" }
+std = { path = "../../../../../std" }

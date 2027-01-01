@@ -412,7 +412,7 @@ fn generate_call(n: i64) {
             byte(0xe8);
             runtime_ref(kernel);
         } else {
-            call_fn(binding[n], slot[n]);
+            codec_call(n);
         }
     } else if number_io(id) {
         call_fn(items[number_io_entry(id)], 0);

@@ -6,15 +6,7 @@ name = "bench_json_strict"
 version = "0.1.0"
 kind = "bin"
 path = "."
-dependencies = ["json_lib"]
-
-[[package]]
-name = "json_lib"
-version = "0.1.0"
-kind = "lib"
-path = "../json_lib"
 dependencies = ["std"]
-checksum = "sha256:f97f48f3f2a7a6f0aa912f9993863b8a3520b147d4eadca116b739e432a37cc0"
 
 [[package]]
 name = "std"
@@ -22,4 +14,4 @@ version = "0.1.0"
 kind = "lib"
 path = "../../../../../std"
 dependencies = []
-checksum = "sha256:1780c44bd469251b98cd89caf93e3f15bc47a84957804f255e6842d67dd10536"
+checksum = "sha256:189413a62294fa6cefd269874f9abe3c9862e4d7527319c987a91f4897d36b75"
