@@ -147,7 +147,7 @@ fn parse_match(at: i64, kind: i64) -> i64 {
     return basic_node(kind, at, 0, subject, first);
 }
 
-fn bind_variant(arm: i64, t: i64, seen: buf) {
+fn bind_variant(arm: i64, t: i64, match_id: i64) {
     let id = val[arm];
     let base = base_name(t);
     if base != 0 && is_template(id) && id != base && template_of[id] == template_of[base] {
@@ -159,12 +159,13 @@ fn bind_variant(arm: i64, t: i64, seen: buf) {
     if tag[v] != D_VARIANT || ty[v] != t {
         named_error(arm, "unexpected variant: ", val[arm]);
     }
-    if len(seen) != 0 {
-        if seen[slot[v]] != 0 {
-            named_error(arm, "duplicate match arm: ", val[arm]);
-        }
-        seen[slot[v]] = 1;
+    // A variant's binding records the last match that named it. The subject
+    // is checked before coverage and arm bodies afterwards, so nested matches
+    // cannot overwrite these marks during the scan.
+    if binding[v] == match_id {
+        named_error(arm, "duplicate match arm: ", val[arm]);
     }
+    binding[v] = match_id;
     binding[arm] = v;
 }
 
@@ -185,9 +186,6 @@ fn prepare_match(n: i64) {
     if slot[d] == 1 && (val[n] == K_IF || val[n] == K_WHILE) {
         link[right[n]] = 0;
     }
-    let second = link[right[n]];
-    // One named arm followed by else cannot contain a duplicate or a gap.
-    let seen = buf(if val[second] == K_ELSE { 0 } else { slot[d] });
     var remaining = slot[d];
     binding[n] = d;
     var arm = right[n];
@@ -198,7 +196,7 @@ fn prepare_match(n: i64) {
             }
             remaining = 0;
         } else {
-            bind_variant(arm, t, seen);
+            bind_variant(arm, t, n);
             remaining = remaining - 1;
         }
         var p = left[arm];
@@ -218,7 +216,7 @@ fn prepare_match(n: i64) {
     }
     var v = left[d];
     while remaining > 0 && v != 0 {
-        if seen[slot[v]] == 0 {
+        if binding[v] != n {
             named_error(n, "non-exhaustive match, missing ", val[v]);
         }
         v = link[v];

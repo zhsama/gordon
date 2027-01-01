@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -165,6 +166,31 @@ class Patterns(unittest.TestCase):
                 }
             }
         """, "escape its arena")
+
+    @unittest.skipUnless(sys.platform == "linux", "requires Linux address space limits")
+    def test_sparse_matches_use_space_proportional_to_source_size(self):
+        import resource
+
+        def limit_memory():
+            resource.setrlimit(resource.RLIMIT_AS, (32 << 20, 32 << 20))
+
+        # A byte per variant at each site would require 64 MiB just for coverage.
+        variants = ",".join(f"V{i}" for i in range(16384))
+        stmt = "match x { V0=>{n=n-1;} V16383=>{n=n+1;} else=>{} }\n"
+        self.file.write_text(f"enum E {{ {variants} }} fn main() {{ let x=V16383(); var n=0;\n"
+                             + stmt * 4096 + "println(n); }")
+        subprocess.run([CC, self.file, "-o", self.binary], preexec_fn=limit_memory,
+                       check=True, timeout=10)
+        self.assertEqual(subprocess.check_output([self.binary], timeout=5), b"4096\n")
+
+    def test_coverage_is_local_to_each_match_on_the_same_generic_enum(self):
+        self.reject("""
+            enum Reply[T] { Value(T), Empty, Waiting }
+            fn f(x:Reply[i64]) {
+                match x { Value(v)=>{} Empty=>{} else=>{} }
+                match x { Empty=>{} Waiting=>{} }
+            }
+        """, "non-exhaustive match, missing Value")
 
     def test_long_guard_chain_preserves_bindings_and_respects_the_nesting_limit(self):
         def program(n):
