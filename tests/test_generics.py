@@ -395,6 +395,13 @@ class Generics(unittest.TestCase):
     def test_type_identity_arity_scopes_and_unbounded_specialization_diagnostics(self):
         for source, message in (
             ("fn f[T,T](){}", "duplicate type parameter"),
+            ("fn f[" + ",".join(f"T{i}" for i in range(1024)) + ",T0](){}", "duplicate type parameter"),
+            ("struct Q[T]{x:T,x:T}", "duplicate name: x"),
+            ("fn unused[T](a:T,a:T){}", "duplicate name: a"),
+            ("fn unused[T](){id[T]();} fn id[A](x:A){}", "wrong number of arguments to id[T]"),
+            ("struct Q[T]{x:T} fn unused[T](){Q[T]();}", "wrong number of arguments to Q[T]"),
+            ("enum M[T]{Some(T),None} fn unused[T](){None[T](1);}", "wrong number of arguments to None[T]"),
+            ("fn unused[T](){plain();} fn plain(x:i64){}", "wrong number of arguments to plain"),
             ("fn f[](){}", "nonempty type argument"),
             ("fn f[T](a:Missing)->T{return a;}", "unknown type"),
             ("fn f[T](){} fn main(){f[Missing]();}", "unknown type"),
@@ -420,7 +427,7 @@ class Generics(unittest.TestCase):
 
     def test_deferred_tables_survive_specialization_growth_and_contract_erasure(self):
         # Allocate every deferred table (region_of, publishes, contract_reads,
-        # array_borrows, parameter_owner) before 280 inferred specializations
+        # array_borrows) before 280 inferred specializations
         # grow both the name and node arenas.
         params = ", ".join(f"p{i}: i64" for i in range(18))
         psum = " + ".join(f"p{i}" for i in range(18))

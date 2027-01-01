@@ -33,6 +33,25 @@ fn index_templates() {
     }
 }
 
+fn check_template_call(n: i64, params: i64) {
+    let id = val[n];
+    if is_template(id) {
+        infer_arguments(n, template_of[id], false, 0);
+        return;
+    }
+    var decl = items[id];
+    if base_name(id) != 0 {
+        let target = template_for(id, location(n));
+        check_type_args(supplied[id], params);
+        decl = template_declaration(n, target);
+    } else if !callable(decl) {
+        named_error(n, "unknown function or constructor: ", id);
+    }
+    if list_size(left[decl]) != list_size(left[n]) {
+        arity_error(n);
+    }
+}
+
 // Check names even in signatures for which the package needs no code.
 // Operations on a type parameter are checked at each concrete instantiation.
 fn check_template(t: i64) {
@@ -44,16 +63,8 @@ fn check_template(t: i64) {
             }
             check_type_arg(ty[n], left[t], location(n));
         }
-        if tag[n] == E_CALL {
-            let id = val[n];
-            if base_name(id) != 0 {
-                template_for(id, location(n));
-                check_type_args(supplied[id], left[t]);
-            } else if is_template(id) {
-                infer_arguments(n, template_of[id], false, 0);
-            } else if id >= USER_NAME && items[id] == 0 {
-                named_error(n, "unknown function or constructor: ", id);
-            }
+        if tag[n] == E_CALL && val[n] >= USER_NAME {
+            check_template_call(n, left[t]);
         }
         n = n + 1;
     }

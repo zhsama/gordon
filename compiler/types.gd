@@ -230,6 +230,10 @@ fn check_builtin(n: i64) -> i64 {
     return 0;
 }
 
+fn callable(d: i64) -> bool {
+    return tag[d] == D_FN || tag[d] == D_EXTERN || tag[d] == D_STRUCT || tag[d] == D_VARIANT;
+}
+
 fn check_call(n: i64, expected: i64) -> i64 {
     var id = val[n];
     if id == K_IF {
@@ -298,7 +302,7 @@ fn check_call(n: i64, expected: i64) -> i64 {
         val[n] = id;
         d = items[id];
     }
-    if tag[d] != D_FN && tag[d] != D_EXTERN && tag[d] != D_STRUCT && tag[d] != D_VARIANT {
+    if !callable(d) {
         named_error(n, "unknown function or constructor: ", id);
     }
     binding[n] = d;
@@ -437,18 +441,10 @@ fn check_projection_or_unary(n: i64, k: i64, expected: i64) -> i64 {
         }
         consume_fields(current_fn, a);
         // Derived comparisons already know the declaration of each field.
-        if binding[n] != 0 {
-            return ty[binding[n]];
+        if binding[n] == 0 {
+            binding[n] = struct_field(items[t], n);
         }
-        var field = left[items[t]];
-        while field != 0 {
-            if val[field] == val[n] {
-                binding[n] = field;
-                return ty[field];
-            }
-            field = link[field];
-        }
-        named_error(n, "unknown field: ", val[n]);
+        return ty[binding[n]];
     }
     panic("internal error: invalid expression");
 }

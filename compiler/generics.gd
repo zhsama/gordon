@@ -176,13 +176,6 @@ fn parse_type_list(formals: bool) -> i64 {
                 fail(at, "expected a type parameter name");
             }
             id = local_name();
-            var other = first;
-            while other != 0 {
-                if val[other] == id {
-                    fail(at, "duplicate type parameter");
-                }
-                other = link[other];
-            }
         } else {
             id = type_name();
             if id == VOID {
@@ -208,6 +201,7 @@ fn parse_type_list(formals: bool) -> i64 {
 fn parse_formals() {
     if token == '[' {
         type_params = parse_type_list(true);
+        index_parameters(0, type_params);
     }
 }
 
@@ -232,6 +226,9 @@ fn append_decl(d: i64) {
 }
 
 fn finish_decl(d: i64, start: i64) {
+    if tag[d] == D_STRUCT || tag[d] == D_FN || tag[d] == D_EXTERN {
+        index_parameters(d, left[d]);
+    }
     if type_params == 0 {
         append_decl(d);
         return;

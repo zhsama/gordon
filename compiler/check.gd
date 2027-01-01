@@ -1,5 +1,4 @@
 var visible: vec32 = vec32(0);
-var parameter_owner: vec32 = vec32(0);
 var active: i64 = 0;
 var frame: i64 = 0;
 var loops: i64 = 0;
@@ -348,40 +347,9 @@ fn signature(d: i64) {
     }
     if tag[d] == D_FN || tag[d] == D_EXTERN || tag[d] == D_STRUCT {
         var index = 0;
-        let first = left[d];
-        var p = first;
+        var p = left[d];
         while p != 0 {
             valid_type(p, ty[p]);
-            if index > 0 {
-                if index < 16 {
-                    var prev = first;
-                    while prev != p {
-                        if val[prev] == val[p] {
-                            named_error(p, "duplicate name: ", val[p]);
-                        }
-                        prev = link[prev];
-                    }
-                } else {
-                    if index == 16 {
-                        if len(parameter_owner) < len(items) {
-                            parameter_owner = resize_ids(
-                                parameter_owner,
-                                len(parameter_owner),
-                                len(items)
-                            );
-                        }
-                        var prev = first;
-                        while prev != p {
-                            parameter_owner[val[prev]] = d;
-                            prev = link[prev];
-                        }
-                    }
-                    if parameter_owner[val[p]] == d {
-                        named_error(p, "duplicate name: ", val[p]);
-                    }
-                    parameter_owner[val[p]] = d;
-                }
-            }
             if tag[d] == D_STRUCT {
                 slot[p] = index;
             }
@@ -410,9 +378,6 @@ fn checker_tables(names: i64, capacity: i64) {
     if next_name > len(items) {
         items = resize_ids(items, len(items), names);
         incoming = resize_ids(incoming, len(incoming), names);
-        if len(parameter_owner) != 0 {
-            parameter_owner = resize_ids(parameter_owner, len(parameter_owner), names);
-        }
         if emit_code {
             last_local = resize_ids(last_local, len(last_local), names);
             frame_sizes = resize_ids(frame_sizes, len(frame_sizes), names);

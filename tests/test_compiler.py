@@ -905,10 +905,12 @@ class Native(unittest.TestCase):
         self.invoke(self.binary, env={})
 
     def test_wide_signatures_deep_scopes_and_dense_call_tables(self):
-        # Cross parameter_owner 16-param threshold with shared param names,
+        # Cross the 16-parameter index threshold with shared names,
         # visible 64-binding doubling, call_site growth and value_node growth.
         p15 = ", ".join(f"a{i}: i64" for i in range(15))
         p20 = ", ".join(f"a{i}: i64" for i in range(20))
+        reverse = ", ".join(f"a{i}: CellOf[T]" for i in reversed(range(20)))
+        wrapped = ", ".join(f"CellOf({i})" for i in range(20))
         s20 = " + ".join(f"a{i}" for i in range(20))
         args20 = ", ".join(str(i + 1) for i in range(20))
         nested_open = "".join(f"if true {{ let v{i} = {i}; " for i in range(72))
@@ -919,6 +921,8 @@ class Native(unittest.TestCase):
         program = self.compile(f"""
             struct Cell {{ x: i64 }}
             struct Wide {{ {p20} }}
+            struct CellOf[T] {{ x: T }}
+            struct Reverse[T] {{ {reverse} }}
             fn f15({p15}) -> i64 {{ return a0 + a14; }}
             fn f20a({p20}) -> i64 {{ return {s20}; }}
             fn f20b({p20}) -> i64 {{ return a0 + a19; }}
@@ -930,6 +934,8 @@ class Native(unittest.TestCase):
             }}
             fn main() {{
                 let w = Wide({args20});
+                let r = Reverse({wrapped});
+                assert(r.a0.x == 19 && r.a19.x == 0 && r.a12.x == 7);
                 var total = f15({", ".join(str(i) for i in range(15))}) + f20a({args20}) + f20b({args20});
                 total = total + w.a0 + w.a19 + deep();
                 {calls}
