@@ -1,6 +1,5 @@
 var ll_return_block: i64 = 0;
 var ll_tail_block: i64 = 0;
-var ll_rewind_tail: bool = false;
 
 fn ll_check(first: i64, kind: i64, code: i64) {
     var rule = first;
@@ -269,7 +268,7 @@ fn ll_match(n: i64, stop: i64, back: i64) -> i64 {
 fn ll_return(a: i64) {
     if ll_tail_block != 0 && arena_top == 0 && tag[a] == E_CALL && binding[a] == current_fn {
         ll_evaluate_args(left[a]);
-        if ll_rewind_tail {
+        if tail_mark != 0 {
             ll_reset(current_fn);
         }
         var p = left[current_fn];

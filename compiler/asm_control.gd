@@ -1,6 +1,5 @@
 var asm_again: i64 = 0;
 var asm_return_label: i64 = 0;
-var asm_rewind: bool = false;
 
 fn asm_check(n: i64, kind: i64, code: i64) {
     var r = extra[n];
@@ -341,7 +340,7 @@ fn asm_return(a: i64) {
             p = link[p];
         }
         asm_stack(size);
-        if asm_rewind {
+        if tail_mark != 0 {
             asm_reset();
         }
         // The measure slot still holds this invocation's limit for the next one.
@@ -421,17 +420,16 @@ fn asm_function(f: i64) {
     current_fn = f;
     var worker = parallel_loops;
     asm_begin(f);
-    let mark = plan_scopes(f);
-    asm_prologue(f);
     let effect = find_rule(f, S_MODIFIES);
+    let mark = plan_scopes(f, effect);
+    asm_prologue(f);
     let measure = measure_rule(f);
     asm_return_label = asm_label();
     asm_again = 0;
-    asm_rewind = mark != 0 && borrows_tail_inputs(f);
     if mark != 0 {
         asm_mark();
     }
-    if effect == 0 && find_rule(f, S_ENSURES) == 0 {
+    if allow_tail_calls {
         asm_again = asm_label();
         asm_place(asm_again);
     }
@@ -453,8 +451,10 @@ fn asm_function(f: i64) {
     if effect != 0 {
         leave_effects(effect, DISTINCT_ASM);
     }
-    if mark != 0 {
+    if rewind_on_return {
         asm_reset();
+    }
+    if mark != 0 {
         asm_stack(16);
     }
     if ty[f] == VOID {

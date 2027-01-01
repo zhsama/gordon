@@ -4,7 +4,6 @@ var continue_jumps: i64 = 0;
 var arena_top: i64 = 0;
 var loop_region: i64 = 0;
 var tail_entry: i64 = 0;
-var tail_mark: i64 = 0;
 
 fn emit_rules(first: i64, kind: i64, handler: i64) {
     var rule = first;
@@ -491,15 +490,12 @@ fn generate_fn(f: i64) {
     sort_dispatch(f);
     return_jumps = 0;
     slot[f] = frame_sizes[val[f]];
-    let mark = plan_scopes(f);
+    let effect = find_rule(f, S_MODIFIES);
+    let mark = plan_scopes(f, effect);
     prologue(f);
     let param = left[f];
     if extra[param] == 0 {
         frame_mark(mark);
-    }
-    tail_mark = 0;
-    if mark != 0 && borrows_tail_inputs(f) {
-        tail_mark = mark;
     }
     trma_reg = 0;
     trma_bp = false;
@@ -517,17 +513,8 @@ fn generate_fn(f: i64) {
             imm(trma_reg, 0);
         }
     }
-    tail_entry = offset;
-    var rule = extra[f];
-    while rule != 0 {
-        // Each pending postcondition must see its own original parameters.
-        if tag[rule] == S_ENSURES || tag[rule] == S_MODIFIES {
-            tail_entry = 0;
-        }
-        rule = link[rule];
-    }
+    tail_entry = if allow_tail_calls { offset } else { 0 };
     emit_rules(extra[f], S_REQUIRES, RT_REQUIRE);
-    let effect = find_rule(f, S_MODIFIES);
     if effect != 0 {
         enter_effects(f, effect, BACKEND_ELF);
     }
@@ -572,7 +559,7 @@ fn generate_fn(f: i64) {
             read_value(f, AX);
         }
     }
-    if mark != 0 {
+    if rewind_on_return {
         push(AX);
         load(DI, BP, slot_offset(mark));
         runtime_call(RT_RESET);

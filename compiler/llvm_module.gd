@@ -126,13 +126,12 @@ fn ll_signature(f: i64, slots: bool) {
 fn ll_function(f: i64) {
     current_fn = f;
     let effect = find_rule(f, S_MODIFIES);
-    let tail = effect == 0 && find_rule(f, S_ENSURES) == 0 && ll_recursive(f);
+    let mark = plan_scopes(f, effect);
+    let tail = allow_tail_calls && ll_recursive(f);
     ll_signature(f, tail || effect != 0);
     let measure = measure_rule(f);
-    let mark = plan_scopes(f);
     ll_return_block = ll_fresh();
     ll_tail_block = 0;
-    ll_rewind_tail = tail && mark != 0 && borrows_tail_inputs(f);
     if mark != 0 {
         ll_mark(f);
     }
@@ -158,7 +157,7 @@ fn ll_function(f: i64) {
     if effect != 0 {
         leave_effects(effect, BACKEND_LLVM);
     }
-    if mark != 0 {
+    if rewind_on_return {
         ll_reset(f);
     }
     ll_close(if ty[f] == VOID { 0 } else { ll_read(f) });

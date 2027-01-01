@@ -268,7 +268,28 @@ fn borrowed_input(f: i64, n: i64) -> bool {
         return tag[n] == E_STR;
     }
     let d = binding[n];
+    if tag[d] == S_LET {
+        return region_of[d] != 0;
+    }
     return tag[d] == D_GLOBAL || (tag[d] == D_PARAM && binding[d] < region_of[f]);
+}
+
+var allow_tail_calls: bool = false;
+const SCOPE_ALLOC: i64 = 1;
+const TAIL_BORROWS: i64 = 2;
+const TAIL_CARRIES: i64 = 4;
+
+// All tail jumps reuse the same mark. A parameter forwarded at one site
+// may still carry an allocation made at another site.
+fn tail_effect(f: i64, call: i64) -> i64 {
+    var a = left[call];
+    while a != 0 {
+        if ty[a] >= STR && !borrowed_input(f, a) {
+            return TAIL_CARRIES;
+        }
+        a = link[a];
+    }
+    return TAIL_BORROWS;
 }
 
 fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
@@ -283,7 +304,7 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
         } else if k == S_WHILE {
             region_of[n] = loop;
             let body = scope_effects(f, a, n) | scope_effects(f, right[n], n);
-            if body != 0 && slot[n] == 0 {
+            if (body & SCOPE_ALLOC) != 0 && slot[n] == 0 {
                 slot[n] = mark_slot(f);
             } else {
                 slot[n] = 0;
@@ -293,22 +314,29 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
             if k == S_VAR && ty[n] >= STR {
                 // Lexical arena checking is complete. Record the owning loop.
                 region_of[n] = loop;
+            } else if k == S_LET && ty[n] >= STR {
+                // Classify aliases once in declaration order, even for long chains.
+                region_of[n] = bit(borrowed_input(f, a));
             } else if k == S_SET && tag[a] == E_NAME && ty[a] >= STR {
                 let b = right[n];
                 if !borrowed_input(f, b) && !(tag[b] == E_NAME && binding[b] == binding[a]) {
                     retain_through(loop, region_of[binding[a]]);
                 }
-            } else if k == S_RETURN && (
-                (ty[f] >= STR && !borrowed_input(f, a)) || (tag[a] == E_CALL && binding[a] == f)
-            ) {
-                // A result or the next tail activation can use loop storage.
-                retain_through(loop, 0);
+            } else if k == S_RETURN {
+                if allow_tail_calls && tag[a] == E_CALL && binding[a] == f && region_of[a] == 0 {
+                    // A loop mark would block the jump. Ordinary recursive
+                    // calls have their own frame and do not rebind parameters.
+                    retain_through(loop, 0);
+                    effects = effects | tail_effect(f, a);
+                } else if ty[f] >= STR && !borrowed_input(f, a) {
+                    retain_through(loop, 0);
+                }
             } else if k == E_CALL {
                 if loop != 0 && tag[binding[n]] == D_FN && function_publishes(binding[n]) {
                     retain_through(loop, 0);
                 }
                 if ty[n] >= STR && allocates(n) {
-                    effects = 1;
+                    effects = effects | SCOPE_ALLOC;
                 }
             }
             if k == S_IF {
@@ -321,27 +349,16 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
     return effects;
 }
 
-// Reusing a frame can carry a freshly allocated reference across several
-// tail sites. One site forwarding a parameter cannot prove by itself that
-// the parameter still refers to an object from before the original mark.
-fn borrows_tail_inputs(f: i64) -> bool {
-    var edge = incoming[val[f]];
-    while edge != 0 {
-        if caller[edge] == f {
-            var a = left[call_site[edge]];
-            while a != 0 {
-                if ty[a] >= STR && !borrowed_input(f, a) {
-                    return false;
-                }
-                a = link[a];
-            }
-        }
-        edge = prev_call[edge];
-    }
-    return true;
-}
+// Entry needs a single mark even when both exits can rewind. A reference
+// result can outlive the frame even if every tail jump borrows its inputs.
+var tail_mark: i64 = 0;
+var rewind_on_return: bool = false;
 
-fn plan_scopes(f: i64) -> i64 {
+fn plan_scopes(f: i64, effect: i64) -> i64 {
+    // Each pending postcondition must see its own original parameters.
+    allow_tail_calls = effect == 0 && find_rule(f, S_ENSURES) == 0;
+    tail_mark = 0;
+    rewind_on_return = false;
     if scalar_only || allocations[val[f]] == 0 {
         return 0;
     }
@@ -355,9 +372,16 @@ fn plan_scopes(f: i64) -> i64 {
         // The caller opened the stream. Start after its storage is released.
         first = link[stream];
     }
-    // A reference result can outlive this frame even when all loops rewind.
     let effects = scope_effects(f, first, 0);
-    if effects != 0 && ty[f] < STR && incoming[val[f]] != 0 && !function_publishes(f) {
+    if (effects & SCOPE_ALLOC) == 0 || incoming[val[f]] == 0 || function_publishes(f) {
+        return 0;
+    }
+    rewind_on_return = ty[f] < STR;
+    if (effects & (TAIL_BORROWS | TAIL_CARRIES)) == TAIL_BORROWS {
+        tail_mark = mark_slot(f);
+        return tail_mark;
+    }
+    if rewind_on_return {
         return mark_slot(f);
     }
     return 0;

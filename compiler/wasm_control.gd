@@ -3,7 +3,6 @@
 const WM_MAX_PARAMS: i64 = 64;
 var wm_return_label: i64 = 0;
 var wm_tail_label: i64 = 0;
-var wm_rewind: bool = false;
 
 fn wm_arity(f: i64) -> i64 {
     return list_size(left[f]) + bit(measure_rule(f) != 0);
@@ -240,7 +239,7 @@ fn wm_match(n: i64, stop: i64, back: i64) {
 fn wm_return(a: i64) {
     if wm_tail_label != 0 && arena_top == 0 && tag[a] == E_CALL && binding[a] == current_fn {
         wm_arguments(left[a]);
-        if wm_rewind {
+        if tail_mark != 0 {
             wm_reset(current_fn);
         }
         // Locals for source parameters are consecutive even with an
@@ -322,15 +321,14 @@ fn wm_function(f: i64) {
     current_fn = f;
     wm_parameters(f);
     let effect = find_rule(f, S_MODIFIES);
-    let mark = plan_scopes(f);
+    let mark = plan_scopes(f, effect);
     let measure = measure_rule(f);
-    wm_rewind = mark != 0 && borrows_tail_inputs(f);
     if mark != 0 {
         wm_mark(f);
     }
     wm_return_label = wm_control(0x02);
     wm_tail_label = 0;
-    if effect == 0 && find_rule(f, S_ENSURES) == 0 {
+    if allow_tail_calls {
         wm_tail_label = wm_control(0x03);
     }
     wm_check(extra[f], S_REQUIRES, 6);
@@ -358,7 +356,7 @@ fn wm_function(f: i64) {
     if effect != 0 {
         leave_effects(effect, BACKEND_WASM);
     }
-    if mark != 0 {
+    if rewind_on_return {
         wm_reset(f);
     }
     if ty[f] != VOID {

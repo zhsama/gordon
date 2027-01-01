@@ -222,17 +222,14 @@ fn c_assignment(n: i64) {
     append(");\n");
 }
 
-var c_tail: bool = false;
-var c_rewind_tail: bool = false;
-
 fn c_return(a: i64) {
-    if c_tail && arena_top == 0 && tag[a] == E_CALL && binding[a] == current_fn {
+    if allow_tail_calls && arena_top == 0 && tag[a] == E_CALL && binding[a] == current_fn {
         var arg_node = left[a];
         while arg_node != 0 {
             c_eval(arg_node);
             arg_node = link[arg_node];
         }
-        if c_rewind_tail {
+        if tail_mark != 0 {
             c_reset(current_fn);
         }
         var param = left[current_fn];

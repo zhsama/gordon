@@ -153,9 +153,7 @@ fn c_function(f: i64) {
     append("=0;\n");
     let effect = find_rule(f, S_MODIFIES);
     let measure = measure_rule(f);
-    let mark = plan_scopes(f);
-    c_tail = effect == 0 && find_rule(f, S_ENSURES) == 0;
-    c_rewind_tail = mark != 0 && borrows_tail_inputs(f);
+    let mark = plan_scopes(f, effect);
     if mark != 0 {
         c_mark(f);
     }
@@ -179,7 +177,7 @@ fn c_function(f: i64) {
     if effect != 0 {
         leave_effects(effect, BACKEND_C);
     }
-    if mark != 0 {
+    if rewind_on_return {
         c_reset(f);
     }
     append("return ");

@@ -326,6 +326,10 @@ class LocalValues(unittest.TestCase):
         binary, _ = self.build("""
             fn sum(n:i64, s:str, acc:i64)->i64 requires 0<=n; decreases n; {
                 if n==0 { return acc; }
+                if n==2 {
+                    let extra = sum(0,str_int(n),n);
+                    assert(extra==n);
+                }
                 let data = buf(4096+n%3);
                 assert(data[0]==0);
                 data[0]=n;
@@ -333,7 +337,10 @@ class LocalValues(unittest.TestCase):
             }
             fn forward(n:i64, s:str)->i64 {
                 if n==0 { return parse_int(s); }
-                if n==2 { return forward(n-1,str_int(n)); }
+                if n==3 {
+                    let fresh = str_int(n);
+                    return forward(n-1,fresh);
+                }
                 let other = str_int(n+6);
                 assert(len(other)>0);
                 return forward(n-1,s);
@@ -345,7 +352,28 @@ class LocalValues(unittest.TestCase):
         """)
         expected = sum((i & 255) + ord("a") for i in range(1, 32769))
         self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
-                         f"{expected}\n2\n".encode())
+                         f"{expected}\n3\n".encode())
+
+    def test_tail_jumps_reclaim_scratch_but_preserve_the_final_string(self):
+        binary, _ = self.build("""
+            fn label(n:i64, s:str, total:i64) -> str {
+                if n==0 { return concat(s,str_int(total)); }
+                let data = vec32(1024 + n%2);
+                data[0] = n;
+                let saved = s;
+                let alias = saved;
+                if n%2==0 { return label(n-1,alias,total+data[0]); }
+                return label(n-1,s,total+data[0]);
+            }
+            fn main() {
+                let first = label(16000,concat("a","a"),0);
+                let second = label(16001,"b",0);
+                println(first);
+                println(second);
+            }
+        """)
+        self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
+                         b"aa128008000\nb128024001\n")
 
     def test_reuse_across_loops_generic_matches_and_calls(self):
         source = """
