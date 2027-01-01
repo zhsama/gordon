@@ -402,6 +402,12 @@ static inline void g_store(void *p, G value, unsigned width) {
 static inline G g_snapshot(G a, G width) {
     size_t n = g_array_size(g_len(a), width);
     void *copy = g_new_snapshot(n);
+#ifdef G_HAS_SPARE
+    if (!copy && g_spare) {
+        g_drain_spare();
+        copy = g_new_snapshot(n);
+    }
+#endif
     if (!copy) g_fail("out of memory");
     memcpy(copy, (const void *)(uintptr_t)a, n);
     return (G)(uintptr_t)copy;

@@ -262,7 +262,7 @@ fn trma_pure(n: i64) -> bool {
     }
     let k = tag[n];
     if k <= E_NAME {
-        return true;
+        return k != E_NAME || tag[binding[n]] != D_GLOBAL;
     }
     if k == E_UNARY || k == E_FIELD {
         return trma_pure(left[n]);

@@ -110,23 +110,6 @@ rt_alloc:
     mov [r15 + CURSOR], rdi
     ret
 
-.drain_spare:
-    mov rdx, [r15 + SPARE]
-    mov qword ptr [r15 + SPARE], 0
-    mov qword ptr [r15 + SPARE_BYTES], 0
-1:  test rdx, rdx
-    jz 2f
-    mov rdi, rdx
-    mov rsi, [rdx + END_PTR]
-    sub rsi, rdx
-    mov rdx, [rdx + PREV]
-    mov eax, SYS_munmap
-    syscall
-    test eax, eax
-    jnz .oom
-    jmp 1b
-2:  ret
-
 .replace:
     # An empty cached block has no live address marks. Drop it before
     # mapping a larger first object so both need not fit simultaneously.
@@ -143,6 +126,24 @@ rt_alloc:
     pop rsi
     pop rdi
     jmp .try_spare
+
+part .drain_spare
+.drain_spare:
+    mov rdx, [r15 + SPARE]
+    mov qword ptr [r15 + SPARE], 0
+    mov qword ptr [r15 + SPARE_BYTES], 0
+1:  test rdx, rdx
+    jz 2f
+    mov rdi, rdx
+    mov rsi, [rdx + END_PTR]
+    sub rsi, rdx
+    mov rdx, [rdx + PREV]
+    mov eax, SYS_munmap
+    syscall
+    test eax, eax
+    jnz .oom
+    jmp 1b
+2:  ret
 
 part rt_mark
 rt_mark:

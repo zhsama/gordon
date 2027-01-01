@@ -37,14 +37,14 @@ fn hm_resolve_abi() {
     var d = first_decl;
     while d != 0 {
         if tag[d] == D_CONST && sizes[val[d]] == 19 && spelling(val[d]) == "_HASH_MAP_SWISS_ABI" {
-            if tag[left[d]] == E_INT && val[left[d]] == HM_ABI_MARKER {
+            if tag[left[d]] == E_INT && val[left[d]] == HM_ABI_MARKER && std_source(d, "hashmap.gd") {
                 abi_file = location(d) >> 48;
                 break;
             }
         }
         d = link[d];
     }
-    if abi_file < 0 {
+    if abi_file < 0 || !std_decl_from(D_CONST, "I64_MAX", "lib.gd") {
         return;
     }
     d = first_decl;
@@ -58,7 +58,9 @@ fn hm_resolve_abi() {
             let f3 = link[f2];
             if f0 != 0 && f1 != 0 && f2 != 0 && f3 != 0 && link[f3] == 0 && ty[f0] == BUF && ty[f1] == VEC && ty[
                 f2
-            ] == I64 && ty[f3] == I64 {
+            ] == I64 && ty[f3] == I64 && spelling(val[f0]) == "ctrl" && spelling(val[f1]) == "kv" && spelling(
+                val[f2]
+            ) == "groups" && spelling(val[f3]) == "cap" {
                 hm_struct_ty = val[d];
                 hm_struct_decl = d;
                 break;
@@ -95,16 +97,23 @@ fn hm_resolve_abi() {
         d = link[d];
     }
     // Whole-program encapsulation check: HashMap invariants hold automatically
-    // whenever no code outside std/src/hashmap.gd constructs HashMap(...) or
-    // accesses its private fields (.ctrl, .kv, .groups, .cap).
+    // whenever no code outside std/src/hashmap.gd constructs HashMap(...),
+    // accesses its private fields (.ctrl, .kv, .groups, .cap), calls internal
+    // _hm_* helpers, or imports an extern HashMap. Unsealed maps fall back to
+    // the ordinary verified Gordon implementation.
     hm_sealed = true;
     var i = 1;
     while i <= nodes {
         if (location(i) >> 48) != abi_file {
             let t = tag[i];
-            if (t == E_CALL && binding[i] == hm_struct_decl) || (
-                t == E_FIELD && ty[left[i]] == hm_struct_ty
-            ) || (t == D_EXTERN && ty[i] == hm_struct_ty) {
+            let callee = if t == E_CALL { binding[i] } else { 0 };
+            if (t == E_CALL && callee == hm_struct_decl) || (
+                callee != 0 && tag[callee] == D_FN && (location(callee) >> 48) == abi_file && sizes[
+                    val[callee]
+                ] > 0 && spelling(val[callee])[0] == '_'
+            ) || (t == E_FIELD && ty[left[i]] == hm_struct_ty) || (
+                t == D_EXTERN && ty[i] == hm_struct_ty
+            ) {
                 hm_sealed = false;
                 break;
             }
@@ -275,7 +284,7 @@ fn hm_accel_call(n: i64) -> bool {
     if !hm_abi_checked {
         hm_resolve_abi();
     }
-    if hm_struct_ty == 0 {
+    if hm_struct_ty == 0 || !hm_sealed {
         return false;
     }
     let f = binding[n];
@@ -292,30 +301,16 @@ fn hm_accel_call(n: i64) -> bool {
         return false;
     }
     save_volatile();
-    if hm_sealed {
-        if kind == 1 {
-            hm_emit_inline_put(left[n]);
-        } else if kind == 2 {
-            hm_emit_inline_get_or(left[n]);
-        } else if kind == 3 {
-            hm_pass_args(left[n]);
-            hm_emit_inline_contains();
-        } else {
-            hm_pass_args(left[n]);
-            hm_emit_inline_remove();
-        }
+    if kind == 1 {
+        hm_emit_inline_put(left[n]);
+    } else if kind == 2 {
+        hm_emit_inline_get_or(left[n]);
+    } else if kind == 3 {
+        hm_pass_args(left[n]);
+        hm_emit_inline_contains();
     } else {
         hm_pass_args(left[n]);
-        var target = RT_HM_PUT;
-        if kind == 2 {
-            target = RT_HM_GET_OR;
-        } else if kind == 3 {
-            target = RT_HM_CONTAINS;
-        } else if kind == 4 {
-            target = RT_HM_REMOVE;
-        }
-        byte(0xe8);
-        runtime_ref(target);
+        hm_emit_inline_remove();
     }
     restore_volatile();
     return true;

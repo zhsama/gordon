@@ -224,3 +224,47 @@ class Recursion(unittest.TestCase):
                     self.assertEqual(got.stdout, ref.stdout)
                 else:
                     self.assertIn(b"index out of bounds", got.stderr)
+
+    def test_trma_does_not_reorder_global_reads(self):
+        self.source.write_text("""
+            var g: i64 = 1;
+
+            fn right_global(n: i64) -> i64 {
+                if n == 0 {
+                    g = 10;
+                    return 0;
+                }
+                return right_global(n - 1) + g;
+            }
+
+            fn left_global(n: i64) -> i64 {
+                if n == 0 {
+                    g = 10;
+                    return 0;
+                }
+                return g + left_global(n - 1);
+            }
+
+            fn nested_global(n: i64) -> i64 {
+                if n == 0 {
+                    g = 7;
+                    return 0;
+                }
+                return nested_global(n - 1) + (g + n);
+            }
+
+            fn main() {
+                g = 1;
+                println(right_global(3));
+                g = 1;
+                println(left_global(3));
+                g = 1;
+                println(nested_global(3));
+            }
+        """)
+        scalar = self.program.with_name("trma_scalar")
+        subprocess.run([ROOT / "bin/gordonc", self.source, "-o", self.program], check=True, timeout=10)
+        subprocess.run([ROOT / "bin/gordonc", "--scalar", self.source, "-o", scalar], check=True, timeout=10)
+        expected = b"30\n3\n27\n"
+        self.assertEqual(subprocess.check_output([scalar], timeout=5), expected)
+        self.assertEqual(subprocess.check_output([self.program], timeout=5), expected)

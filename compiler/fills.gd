@@ -248,14 +248,9 @@ fn fuse_mod_fill_sum(wrapper: i64) -> i64 {
         return wrapper;
     }
 
-    // Emit intervening scalar declarations (e.g. `var s = 0;`) before the fused call.
-    cur = link[wrapper];
-    while cur != consumer {
-        dbg_note(cur);
-        assign_value(cur, left[cur]);
-        keep_register(cur);
-        cur = link[cur];
-    }
+    // Evaluate the fused fill before intervening declarations so those
+    // declarations cannot clobber `hi` or `bias` (dead after `wrapper`),
+    // and so the fallback path never runs `wrapper` after `s` is initialized.
     let hi = left[limit];
     save_volatile();
     read_value(arr_decl, DI);
@@ -273,22 +268,38 @@ fn fuse_mod_fill_sum(wrapper: i64) -> i64 {
     imm(CX, slope);
     imm(8, modulus);
     imm(9, storage_width(ty[data]) | (bit(!avx2_limit) << 4));
+    push(SI);
     byte(0xe8);
     runtime_ref(RT_MOD_FILL);
+    pop(CX);
     restore_volatile();
-    if tag[hi] == E_CALL && val[hi] == B_LEN {
-        read_value(binding[left[hi]], CX);
-        load(CX, CX, 0);
-    } else {
-        atom(hi, CX);
-    }
     pair(0x39, AX, CX);
     let fallback = branch(CC_NE, 0);
+    let mask_before = live_registers;
+    if link[wrapper] != consumer {
+        push(DX);
+        cur = link[wrapper];
+        while cur != consumer {
+            dbg_note(cur);
+            assign_value(cur, left[cur]);
+            keep_register(cur);
+            cur = link[cur];
+        }
+        pop(DX);
+    }
     accumulate(sum_decl, DX);
     let done = branch(ALWAYS, 0);
     resolve(fallback, offset);
+    live_registers = mask_before;
     mod_fallback = true;
     generate_if(wrapper);
+    cur = link[wrapper];
+    while cur != consumer {
+        dbg_note(cur);
+        assign_value(cur, left[cur]);
+        keep_register(cur);
+        cur = link[cur];
+    }
     generate_if(consumer);
     mod_fallback = false;
     resolve(done, offset);

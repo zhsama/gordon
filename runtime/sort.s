@@ -28,6 +28,7 @@ rt_radix_sort:
     push rdi
     push rsi
     call rt_avx2
+.sort_mmap_try:
     xor edi, edi
     mov esi, SORT_BYTES
     mov edx, 3
@@ -37,7 +38,12 @@ rt_radix_sort:
     mov eax, SYS_mmap
     syscall
     test rax, rax
-    js .oom
+    jns .sort_mmap_ok
+    cmp qword ptr [r15 + SPARE], 0
+    je .oom
+    call .drain_spare
+    jmp .sort_mmap_try
+.sort_mmap_ok:
     mov rbp, rax
     pop rsi
     pop rdi
@@ -615,11 +621,11 @@ rt_radix_sort:
 .sort_expand:
     mov rdi, r9
     mov rsi, r10
-    vmovq xmm2, r14
-    vpbroadcastq ymm2, xmm2
     lea rcx, [r11 - 16]
     cmp rsi, rcx
     ja 2f
+    vmovq xmm2, r14
+    vpbroadcastq ymm2, xmm2
 1:  vpmovzxdq ymm0, [rsi]
     vpaddq ymm0, ymm0, ymm2
     vmovdqu [rdi], ymm0

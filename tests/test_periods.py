@@ -191,3 +191,58 @@ class PeriodicBytes(unittest.TestCase):
             res = subprocess.run([out], capture_output=True, timeout=5)
             self.assertEqual(res.returncode, 101)
             self.assertIn(b"index out of bounds", res.stderr)
+
+    def test_fused_mod_fill_sum_register_pressure_and_fallback(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        directory = Path(folder.name)
+        src = directory / "fuse_reg.gd"
+        src.write_text("""
+            fn fused_case(n: i64, bias_in: i64, init_s: i64, extra_k: i64) -> i64 {
+                let v = vec(if n < 0 { 0 } else { n });
+                let b = bias_in + 1;
+                for i in 0..n {
+                    v[i] = (i * 17 + b) % 997;
+                }
+                let tag = extra_k * 3 + 5;
+                var s = init_s + tag;
+                for i in 0..n {
+                    s = s + v[i];
+                }
+                var check = s;
+                if n > 0 {
+                    check = check + v[0] * 7 + v[n - 1] * 11;
+                }
+                return check;
+            }
+            fn main() {
+                let n = parse_int(arg(1));
+                let bias = parse_int(arg(2));
+                let init_s = parse_int(arg(3));
+                let extra_k = parse_int(arg(4));
+                println(fused_case(n, bias, init_s, extra_k));
+            }
+        """)
+        bins = {}
+        for name, extra in (("native", []), ("avx2", ["--avx2"]), ("sse2", ["--sse2"]), ("scalar", ["--scalar"])):
+            out = directory / name
+            subprocess.run([ROOT / "bin/gordonc", *extra, src, "-o", out], check=True, timeout=10)
+            bins[name] = out
+        cases = [
+            (-1, 5, 10, 2),
+            (0, 5, 10, 2),
+            (1, 0, 0, 0),
+            (1, 37, 100, 9),
+            (1, -5, 100, 9),
+            (1, 0x7ffffffffffffffe, 100, 9),
+            (2, 0x7ffffffffffffff0, 100, 9),
+            (3, -10, 77, -4),
+            (33, 995, -13, 6),
+            (65, -2, 12345, 7),
+        ]
+        for n, bias, init_s, extra_k in cases:
+            args = [str(n), str(bias), str(init_s), str(extra_k)]
+            ref = subprocess.check_output([bins["scalar"], *args], timeout=5)
+            for name in ("native", "avx2", "sse2"):
+                with self.subTest(mode=name, args=args):
+                    self.assertEqual(subprocess.check_output([bins[name], *args], timeout=5), ref)

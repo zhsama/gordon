@@ -6,6 +6,7 @@ rt_snapshot:
     add rsi, 8
     push rdi
     push rsi
+.snap_try:
     xor edi, edi
     mov edx, 3
     mov r10d, 0x22
@@ -14,7 +15,13 @@ rt_snapshot:
     mov eax, SYS_mmap
     syscall
     test rax, rax
-    js .oom
+    jns .snap_ok
+    cmp qword ptr [r15 + SPARE], 0
+    je .oom
+    call .drain_spare
+    mov rsi, [rsp]
+    jmp .snap_try
+.snap_ok:
     pop rcx
     pop rsi
     mov rdi, rax

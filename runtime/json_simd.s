@@ -517,6 +517,16 @@ rt_json_at_get_i64:
     sub ecx, '0'
     cmp ecx, 9
     ja .jg_retry
+    test ecx, ecx
+    jnz 2f
+    inc rsi
+    cmp rsi, r8
+    jae .jg_retry
+    movzx ecx, byte ptr [rsi]
+    sub ecx, '0'
+    cmp ecx, 9
+    jbe .jg_retry
+    jmp 4f
 2:  imul rax, rax, 10
     jo .jg_missing
     sub rax, rcx
@@ -528,7 +538,7 @@ rt_json_at_get_i64:
     sub ecx, '0'
     cmp ecx, 9
     jbe 2b
-    cmp ecx, ',' - '0'
+4:  cmp ecx, ',' - '0'
     je 3f
     cmp ecx, '}' - '0'
     jne .jg_retry

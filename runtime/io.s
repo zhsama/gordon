@@ -417,11 +417,23 @@ part .read_stream
     # Only this string occupies the block. No mark or earlier reference moves.
     sub rsi, rdi
     lea rdx, [rsi * 2]
+.extend_try:
     mov r10d, 1                     # MREMAP_MAYMOVE
     mov eax, SYS_mremap
     syscall
     test rax, rax
-    js .oom
+    jns .extend_ok
+    cmp qword ptr [r15 + SPARE], 0
+    je .oom
+    push rdi
+    push rsi
+    push rdx
+    call .drain_spare
+    pop rdx
+    pop rsi
+    pop rdi
+    jmp .extend_try
+.extend_ok:
     mov [r15 + BLOCK], rax
     # A reused root can have a dirty end in the old address range.
     # The old mapping may contain input bytes, the extension is fresh.

@@ -4,7 +4,6 @@
 # ctrl+16 = 16-byte aligned control groups (length = groups*16 + 8).
 # kv+8 = size, kv+16 = tombstones, kv+24 = pad, kv+32 = 16-byte aligned [key, val] pairs.
 
-.equ HM_MAX_GROUPS, 36000000000000
 .equ HM_HASH_MUL, 0xbf58476d1ce4e5b9
 
 # Compute 1-mul hash and xor-folded 7-bit tag, plus Lemire group byte offset.
@@ -28,79 +27,7 @@
     shl rdx, 4
 .endm
 
-# Shared structural validator matching hash_map_valid(map).
-# Preserves rdi, rsi, rdx. Clobbers rax, rcx, r8, r9, r10, r11.
-part .hm_validate
-.hm_validate:
-    mov r8, [rdi]
-    mov r9, [rdi + 8]
-    mov rcx, [rdi + 16]
-    mov r10, [rdi + 24]
-    lea rax, [rcx - 1]
-    movabs r11, HM_MAX_GROUPS - 1
-    cmp rax, r11
-    ja .hm_val_fail
-    mov rax, rcx
-    shl rax, 4
-    add rax, 8
-    cmp [r8], rax
-    jne .hm_val_fail
-    mov rax, rcx
-    shl rax, 5
-    add rax, 3
-    cmp [r9], rax
-    jne .hm_val_fail
-    mov rax, rcx
-    shl rax, 4
-    lea r11, [rcx + rcx]
-    sub rax, r11
-    cmp r10, rax
-    ja .hm_val_fail
-    mov r11, [r9 + 8]
-    cmp r11, r10
-    ja .hm_val_fail
-    mov rax, [r9 + 16]
-    test rax, rax
-    jz .hm_val_ok
-    mov r10, rcx
-    shl r10, 4
-    sub r10, rcx
-    sub r10, r11
-    cmp rax, r10
-    ja .hm_val_fail
-.hm_val_ok:
-    ret
-.hm_val_fail:
-    add rsp, 8
-    jmp rt_require
-
-# Validating entry wrappers (used when HashMap is not statically sealed).
-part rt_hm_get_or
-rt_hm_get_or:
-    call .hm_validate
-    jmp rt_hm_get_or_fast
-
-part rt_hm_contains
-rt_hm_contains:
-    call .hm_validate
-    jmp rt_hm_contains_fast
-
-part rt_hm_remove
-rt_hm_remove:
-    call .hm_validate
-    mov rax, [rdi + 8]
-    cmp qword ptr [rax + 8], 0
-    je 1f
-    jmp rt_hm_remove_fast
-1:  xor eax, eax
-    ret
-
-part rt_hm_put
-rt_hm_put:
-    call .hm_validate
-    jmp rt_hm_put_fast
-
-# Fast entry points (valid HashMap guaranteed by .hm_validate or static sealing).
+# Fast entry points (valid HashMap guaranteed by static sealing).
 # rt_hm_get_or_fast(rdi=map, rsi=key, rdx=fallback) -> rax
 part rt_hm_get_or_fast
 rt_hm_get_or_fast:
