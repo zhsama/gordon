@@ -203,21 +203,21 @@ class Program:
         with log as stream:
             for attempt in range(2):
                 with Solver(self.timeout_ms, stream, floating_point=floating_point) as solver:
-                    solver.require_replayable = stream is not None
+                    # Retry a transient timeout in a fresh context. On the last
+                    # attempt, let fallbacks report any real counterexample.
+                    solver.restart_on_unknown = stream is not None and attempt == 0
                     solver.replay_models = self.replay_models.get(name)
                     solver.allow_compact = self.compact_models
                     solver.allow_sparse_folds = self.sparse_folds
                     solver.allow_pinned_divisions = self.pinned_divisions
                     try:
                         report = Function(self, fn, solver, group).run()
-                    except IncompleteTrace as exc:
-                        # A fallback would change the script. Retry the whole
-                        # function once with a fresh solver and the same budget.
-                        if attempt:
-                            raise VerificationError(f"{name}: cannot record SMT trace: {exc}") from exc
+                    except IncompleteTrace:
                         stream.seek(0)
                         stream.truncate()
                         continue
+                    if solver.incomplete_trace is not None:
+                        raise VerificationError(f"{name}: cannot record SMT trace: {solver.incomplete_trace}")
                     report.models = solver.models
                     report.compact_models = solver.used_compact
                     report.sparse_folds = solver.used_sparse_folds

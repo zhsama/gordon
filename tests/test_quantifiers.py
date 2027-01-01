@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from gordon.verify import main as verify_main
 from gordon.verify.quantifiers import bind
-from gordon.verify.solver import Solver, Unknown
+from gordon.verify.solver import Solver
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "bin/gordon"
@@ -313,23 +313,45 @@ class Quantifiers(QuantifiedProgram):
         query = Solver.query
 
         def interrupt(solver, formula, witness, label, *args, **kwargs):
-            nonlocal interrupted
-            if label.endswith("(least instances)"):
-                interrupted = True
-                raise Unknown("timeout")
-            return query(solver, formula, witness, label, *args, **kwargs)
+            nonlocal hits
+            if not label.endswith("(least instances)"):
+                return query(solver, formula, witness, label, *args, **kwargs)
+            hits += 1
+            evaluate = solver._eval
 
-        # A failed induction trial must neither lose the heap proof nor
-        # certify a heap whose first child can exceed the root.
-        for program, status in ((source, 0), (missing_child, 1)):
-            interrupted = False
+            def timeout(commands):
+                if "(check-sat" in commands:
+                    # Keep declarations and the push/pop pair in the real solver.
+                    evaluate(commands.split("(check-sat", 1)[0])
+                    return "unknown"
+                if commands == "(get-info :reason-unknown)":
+                    return "timeout"
+                return evaluate(commands)
+
+            with patch.object(solver, "_eval", timeout):
+                return query(solver, formula, witness, label, *args, **kwargs)
+
+        # A fallback may prove the valid heap, but a trace containing an
+        # unknown is unusable. Neither mode may hide a counterexample.
+        for program, record, failure in (
+            (source, False, ""),
+            (missing_child, False, "counterexample"),
+            (source, True, "cannot record SMT trace"),
+            (missing_child, True, "counterexample"),
+        ):
+            hits = 0
             self.file.write_text(program)
+            args = [str(self.file), "--total"]
+            trace = self.directory / ("heap" if program == source else "missing-child")
+            if record:
+                args.extend(("--emit-smt", str(trace)))
             with (patch.object(Solver, "query", interrupt), redirect_stdout(StringIO()),
                   redirect_stderr(StringIO()) as err):
-                self.assertEqual(verify_main([str(self.file), "--total"]), status, err.getvalue())
-            self.assertTrue(interrupted)
-            if status:
-                self.assertIn("counterexample", err.getvalue())
+                self.assertEqual(verify_main(args), int(bool(failure)), err.getvalue())
+            self.assertEqual(hits, 2 if record else 1)
+            if failure:
+                self.assertIn(failure, err.getvalue())
+            self.assertFalse((trace / "report.json").exists())
 
         self.check_failure("""
             fn signed()

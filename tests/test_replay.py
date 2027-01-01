@@ -461,7 +461,7 @@ class ReplayTests(unittest.TestCase):
         self.assertIn("source matched", self.cli(*args))
 
     def test_transient_timeout_cannot_change_successful_evidence(self):
-        self.emit("""
+        data = self.emit("""
             fn scalar(n: i64) { assert(n == n); }
             fn lemma(n: i64) requires forall(i in 0..n, i >= 0); {
                 assert(forall(j in 0..n, j >= 0));
@@ -489,6 +489,14 @@ class ReplayTests(unittest.TestCase):
                 replay_with_timeouts(query, 1)
                 with self.assertRaisesRegex(VerificationError, "unknown.*timeout"):
                     replay_with_timeouts(query, 2)
+
+        # An inconclusive trial cannot mask a counterexample on the final pass.
+        ir = json.loads(self.ir.read_bytes())
+        ir["functions"][1]["body"][0]["value"]["args"][0]["body"]["op"] = ">"
+        self.ir.write_text(json.dumps(ir))
+        self.update_report(dict(data, program_sha256=hashlib.sha256(self.ir.read_bytes()).hexdigest()))
+        with self.assertRaisesRegex(VerificationError, "cannot prove assertion; counterexample"):
+            replay_with_timeouts("(check-sat-using qfaufbv)", 2)
 
     def test_erasure_requires_an_executable_record_and_an_explicit_boolean(self):
         data = self.emit()
