@@ -1,6 +1,6 @@
-// Inline small expression-only leaves. A leaf cannot call another function,
+// Inline small call-free leaves. A leaf cannot call another function,
 // so only one set of parameter bindings needs to be saved at a time.
-var inline_save: vec = vec(6);
+var inline_save: vec = vec(8);
 var inlined_calls: i64 = 0;
 
 fn inline_budget(n: i64, remaining: i64, repeated: bool) -> i64 {
@@ -82,18 +82,27 @@ fn inline_leaf(call: i64, cc: i64, head: i64) -> i64 {
     if scalar_only || tag[f] != D_FN || extra[f] != 0 {
         return -1;
     }
-    if tag[body] != S_RETURN || link[body] != 0 {
-        if cc == 0 && inline_parity(call, f) {
-            return 0;
-        }
-        return -1;
-    }
-    let e = left[body];
-    if e == 0 {
-        return -1;
+    if tag[body] == S_VAR && cc == 0 && inline_parity(call, f) {
+        return 0;
     }
     let repeated = prev_call[incoming[val[f]]] != 0;
+    var ret = body;
     var budget = 32;
+    // A single-use leaf can capture up to two intermediate words in the
+    // same scratch registers normally used for non-register arguments.
+    var temps = 0;
+    while tag[ret] == S_LET {
+        if repeated || temps == 2 || (!word_type(ty[ret]) && ty[ret] != BOOL) {
+            return -1;
+        }
+        budget = inline_budget(left[ret], budget - 1, false);
+        temps = temps + 1;
+        ret = link[ret];
+    }
+    let e = left[ret];
+    if tag[ret] != S_RETURN || link[ret] != 0 || e == 0 {
+        return -1;
+    }
     if repeated {
         // A direct branch saves both boolean materialization and a second test.
         budget = if cc == 0 { 6 } else { 12 };
@@ -108,7 +117,7 @@ fn inline_leaf(call: i64, cc: i64, head: i64) -> i64 {
     var a = left[call];
     var i = 0;
     while a != 0 {
-        if i >= len(inline_save) {
+        if i >= len(ARG_REG) {
             return -1;
         }
         if local_register(a) == 0 {
@@ -122,6 +131,9 @@ fn inline_leaf(call: i64, cc: i64, head: i64) -> i64 {
         }
         a = link[a];
         i = i + 1;
+    }
+    if temps + bit(first != 0) + bit(second != 0) > 2 {
+        return -1;
     }
     // Evaluate once in source order, even for unused parameters. Nested
     // calls can reuse inline_save until we start binding the outer leaf.
@@ -147,6 +159,16 @@ fn inline_leaf(call: i64, cc: i64, head: i64) -> i64 {
         p = link[p];
         i = i + 1;
     }
+    var temp = body;
+    var reg = if first == 0 { DI } else { SI };
+    while temp != ret {
+        inline_save[i] = registers[temp];
+        emit_argument(left[temp], reg);
+        registers[temp] = reg;
+        temp = link[temp];
+        i = i + 1;
+        reg = SI;
+    }
     var result_head = 0;
     if cc == 0 {
         generate(e);
@@ -158,6 +180,12 @@ fn inline_leaf(call: i64, cc: i64, head: i64) -> i64 {
     while p != 0 {
         registers[p] = inline_save[i];
         p = link[p];
+        i = i + 1;
+    }
+    temp = body;
+    while temp != ret {
+        registers[temp] = inline_save[i];
+        temp = link[temp];
         i = i + 1;
     }
     inlined_calls = inlined_calls + 1;

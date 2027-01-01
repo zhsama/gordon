@@ -453,6 +453,33 @@ class Native(unittest.TestCase):
                 self.assertEqual(failed.stdout, b"!10\n!5\n")
                 self.assertIn(trap, failed.stderr)
 
+    def test_inline_intermediates_preserve_traps_and_argument_order(self):
+        self.main.write_text("""
+            fn reads(a: vec, i: i64) -> i64 {
+                let first = a[i];
+                let second = a[i + 1];
+                return first * 3 + second;
+            }
+            fn check(x: i64, i: i64) -> bool {
+                let unused = 10 / (i - 1);
+                return x % 2 != 0;
+            }
+            fn main() {
+                let a = vec(3);
+                a[0] = 5; a[1] = 2;
+                let i = parse_int(arg(1));
+                let n = reads(a, i);
+                if check(n + 2, i) { println(n); }
+            }
+        """)
+        for flags in ((), ("--scalar",)):
+            result = self.invoke(GORDONC, *flags, "--stats", self.main, "-o", self.binary)
+            stats = dict(item.split(b"=") for item in result.stderr.split())
+            self.assertEqual(int(stats[b"inlined"]), 0 if flags else 2)
+            self.assertEqual(self.invoke(self.binary, "0").stdout, b"17\n")
+            self.assertIn(b"division by zero", self.invoke(self.binary, "1", status=101).stderr)
+            self.assertIn(b"index out of bounds", self.invoke(self.binary, "2", status=101).stderr)
+
     def test_leaf_predicate_short_circuits_on_both_branch_edges(self):
         self.main.write_text("""
             fn starts(s:str) -> bool { return len(s) > 0 && s[0] == 'x'; }
