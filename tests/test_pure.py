@@ -87,6 +87,19 @@ class PureFunctions(unittest.TestCase):
         self.assertEqual(self.app.read_bytes(), baseline)
         self.assertEqual(subprocess.check_output([self.app], timeout=5), b"3\n")
 
+    def test_shared_and_recursive_return_types_check_every_payload(self):
+        parts = "".join(f"struct Part{i} {{ n:i64 }}\n" for i in range(128))
+        fields = ",".join(f"p{i}:Part{i}" for i in range(128))
+        source = parts + f"""
+            enum Tree[T] {{ More(Tree[T]), Leaf(T) }}
+            struct Group[T] {{ {fields}, tail:Tree[T] }}
+            pure fn keep(x:Group[i64])->Group[i64] {{ return x; }}
+            pure fn copy(x:Group[str])->Group[str] {{ return x; }}
+        """
+        self.compile(source, "--check", "--lib")
+        source += "pure fn reject(x:Group[vec])->Group[vec] { return x; }"
+        self.assertIn("immutable value", self.compile(source, "--check", "--lib", status=1))
+
     def test_no_effects_or_recursive_specifications(self):
         bad = [
             ("pure fn a()->i64{return a();}", "recursive"),

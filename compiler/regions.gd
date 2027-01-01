@@ -11,6 +11,7 @@ var publishes: buf = buf(0);
 var pure_count: i64 = 0;
 var allocations: vec32 = vec32(0);
 var immutable_types: buf = buf(0);
+var immutable_work: vec32 = vec32(16);
 
 // For a function, binding is zero for ordinary code and one plus the
 // number of unresolved outgoing calls for a pure expression.
@@ -30,43 +31,42 @@ fn immutable_result(t: i64) -> bool {
     if immutable_types[t] != 0 {
         return true;
     }
-    arena {
-        let seen = buf(next_name);
-        let work = vec32(next_name);
-        work[0] = t;
-        seen[t] = 1;
-        var end = 1;
-        var i = 0;
-        while i < end {
-            let d = items[work[i]];
-            var part = if tag[d] == D_ENUM { left[d] } else { d };
-            while part != 0 {
-                var p = left[part];
-                while p != 0 {
-                    let child = ty[p];
-                    if array_type(child) {
-                        return false;
+    // This walk is non-reentrant. Its queue records exactly the provisional
+    // cache entries to roll back if any sibling of a cycle contains an array.
+    immutable_work[0] = t;
+    immutable_types[t] = 1;
+    var end = 1;
+    var i = 0;
+    while i < end {
+        let d = items[immutable_work[i]];
+        var part = if tag[d] == D_ENUM { left[d] } else { d };
+        while part != 0 {
+            var p = left[part];
+            while p != 0 {
+                let child = ty[p];
+                if array_type(child) {
+                    while end > 0 {
+                        end = end - 1;
+                        immutable_types[immutable_work[end]] = 0;
                     }
-                    if child >= USER_NAME && immutable_types[child] == 0 && seen[child] == 0 {
-                        seen[child] = 1;
-                        work[end] = child;
-                        end = end + 1;
+                    return false;
+                }
+                if child >= USER_NAME && immutable_types[child] == 0 {
+                    if end == len(immutable_work) {
+                        immutable_work = resize_ids(immutable_work, end, end * 2);
                     }
-                    p = link[p];
+                    immutable_types[child] = 1;
+                    immutable_work[end] = child;
+                    end = end + 1;
                 }
-                if part == d {
-                    break;
-                }
-                part = link[part];
+                p = link[p];
             }
-            i = i + 1;
+            if part == d {
+                break;
+            }
+            part = link[part];
         }
-        // A back edge does not prove immutability. Commit the entire graph
-        // only after checking all payloads, including siblings of the cycle.
-        while i > 0 {
-            i = i - 1;
-            immutable_types[work[i]] = 1;
-        }
+        i = i + 1;
     }
     return true;
 }
