@@ -176,6 +176,16 @@ class GhostContracts(unittest.TestCase):
                 self.source.write_text(prefix + use + "}")
                 self.assertIn("ghost binding", self.run_command(CC, "--lib", "--check", self.source, code=1))
 
+    def test_immutability_is_specific_to_the_full_recursive_instantiation(self):
+        source = """
+            enum Tree[T] { Empty, Branch(Tree[T], Tree[T]), Leaf(T) }
+            fn read(x:Tree[i64]) { ghost let a=x; ghost let b=x; }
+        """
+        self.source.write_text(source)
+        self.run_command(CC, "--lib", "--check", self.source)
+        self.source.write_text(source + "fn reject(x:Tree[buf]) { ghost let bad=x; }")
+        self.assertIn("immutable value", self.run_command(CC, "--lib", "--check", self.source, code=1))
+
     def test_ghost_scopes_immutability_purity_and_definedness(self):
         for statement in (
             "ghost var k=0;", "ghost assert();", "ghost assert(true,false);", "ghost assert(1);",

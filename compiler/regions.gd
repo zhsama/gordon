@@ -10,6 +10,7 @@ var caller: vec32 = vec32(0);
 var publishes: buf = buf(0);
 var pure_count: i64 = 0;
 var allocations: vec32 = vec32(0);
+var immutable_types: buf = buf(0);
 
 // For a function, binding is zero for ordinary code and one plus the
 // number of unresolved outgoing calls for a pure expression.
@@ -22,6 +23,12 @@ fn pure_function(d: i64) -> bool {
 fn immutable_result(t: i64) -> bool {
     if t < USER_NAME {
         return word_type(t) || t == F64 || t == BOOL || t == STR;
+    }
+    if len(immutable_types) < next_name {
+        immutable_types = resize_buf(immutable_types, len(items));
+    }
+    if immutable_types[t] != 0 {
+        return true;
     }
     arena {
         let seen = buf(next_name);
@@ -40,7 +47,7 @@ fn immutable_result(t: i64) -> bool {
                     if array_type(child) {
                         return false;
                     }
-                    if child >= USER_NAME && seen[child] == 0 {
+                    if child >= USER_NAME && immutable_types[child] == 0 && seen[child] == 0 {
                         seen[child] = 1;
                         work[end] = child;
                         end = end + 1;
@@ -53,6 +60,12 @@ fn immutable_result(t: i64) -> bool {
                 part = link[part];
             }
             i = i + 1;
+        }
+        // A back edge does not prove immutability. Commit the entire graph
+        // only after checking all payloads, including siblings of the cycle.
+        while i > 0 {
+            i = i - 1;
+            immutable_types[work[i]] = 1;
         }
     }
     return true;
