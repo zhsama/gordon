@@ -116,8 +116,9 @@ class IntContracts(unittest.TestCase):
                 capture_output=True, text=True, timeout=90,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            subprocess.run([CLI, "replay", trace, "--binary", binary], check=True,
-                           capture_output=True, timeout=90)
+            result = subprocess.run([CLI, "replay", trace, "--binary", binary],
+                                    capture_output=True, text=True, timeout=90)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             subprocess.run([binary], check=True, timeout=3)
 
     def test_format_parse_round_trip_for_arbitrary_i64(self):

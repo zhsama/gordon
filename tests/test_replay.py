@@ -460,8 +460,9 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(old, lock.read_bytes())
         self.assertIn("source matched", self.cli(*args))
 
-    def test_quantifier_precheck_timeout_cannot_change_successful_evidence(self):
+    def test_transient_timeout_cannot_change_successful_evidence(self):
         self.emit("""
+            fn scalar(n: i64) { assert(n == n); }
             fn lemma(n: i64) requires forall(i in 0..n, i >= 0); {
                 assert(forall(j in 0..n, j >= 0));
             }
@@ -473,7 +474,7 @@ class ReplayTests(unittest.TestCase):
                 nonlocal count
                 if count and trial in commands:
                     count -= 1
-                    evaluate(solver, commands.split("(check-sat-using")[0])
+                    evaluate(solver, commands.split("(check-sat", 1)[0])
                     return "unknown"
                 if commands == "(get-info :reason-unknown)":
                     return "timeout"
@@ -483,10 +484,11 @@ class ReplayTests(unittest.TestCase):
                 _replay(self.trace, None)
             self.assertEqual(count, 0)
 
-        replay_with_timeouts("(check-sat-using (then", 1)
-        replay_with_timeouts("(check-sat-using qfaufbv)", 1)
-        with self.assertRaisesRegex(VerificationError, "unknown.*timeout"):
-            replay_with_timeouts("(check-sat-using qfaufbv)", 2)
+        for query in ("(check-sat)", "(check-sat-using (then", "(check-sat-using qfaufbv)"):
+            with self.subTest(query=query):
+                replay_with_timeouts(query, 1)
+                with self.assertRaisesRegex(VerificationError, "unknown.*timeout"):
+                    replay_with_timeouts(query, 2)
 
     def test_erasure_requires_an_executable_record_and_an_explicit_boolean(self):
         data = self.emit()

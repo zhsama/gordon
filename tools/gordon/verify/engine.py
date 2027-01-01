@@ -7,7 +7,7 @@ from . import floats
 from .errors import VerificationError, fail
 from .function import Function, Report
 from .recursion import proof_groups
-from .solver import Solver, library
+from .solver import IncompleteTrace, Solver, library
 from .values import Types
 
 
@@ -203,23 +203,26 @@ class Program:
         with log as stream:
             for attempt in range(2):
                 with Solver(self.timeout_ms, stream, floating_point=floating_point) as solver:
+                    solver.require_replayable = stream is not None
                     solver.replay_models = self.replay_models.get(name)
                     solver.allow_compact = self.compact_models
                     solver.allow_sparse_folds = self.sparse_folds
                     solver.allow_pinned_divisions = self.pinned_divisions
-                    report = Function(self, fn, solver, group).run()
+                    try:
+                        report = Function(self, fn, solver, group).run()
+                    except IncompleteTrace as exc:
+                        # A fallback would change the script. Retry the whole
+                        # function once with a fresh solver and the same budget.
+                        if attempt:
+                            raise VerificationError(f"{name}: cannot record SMT trace: {exc}") from exc
+                        stream.seek(0)
+                        stream.truncate()
+                        continue
                     report.models = solver.models
                     report.compact_models = solver.used_compact
                     report.sparse_folds = solver.used_sparse_folds
                     report.pinned_divisions = solver.used_pinned_divisions
-                if stream is None or solver.inconclusive is None:
                     return report
-                # An exact fallback can prove the goal, but a timed-out trial
-                # changes the replay script. Retry the entire session once.
-                if attempt:
-                    raise VerificationError(f"{name}: cannot record SMT trace: {solver.inconclusive}")
-                stream.seek(0)
-                stream.truncate()
 
 
 def verify(ir: dict, function: str | None = None, timeout_ms: int = 5000, *,

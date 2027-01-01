@@ -19,6 +19,10 @@ class Unknown(SolverError):
     """An inconclusive optimization query may fall back to exact reasoning."""
 
 
+class IncompleteTrace(Exception):
+    """A replayable proof cannot include an inconclusive query, even in a trial."""
+
+
 def library():
     try:
         return _library(find_z3())
@@ -91,7 +95,7 @@ class Solver:
         self.models = []
         self.replay_models = None
         self.trace = trace
-        self.inconclusive = None
+        self.require_replayable = False
         self.bindings = None
         self.depth = 0
         self.count_scope = None
@@ -375,7 +379,8 @@ class Solver:
         try:
             if status == "unknown":
                 reason = "Z3 returned unknown " + self._eval("(get-info :reason-unknown)")
-                self.inconclusive = f"{label}: {reason}"
+                if self.require_replayable:
+                    raise IncompleteTrace(f"{label}: {reason}")
                 raise Unknown(reason)
             if status == "unsat":
                 return None
