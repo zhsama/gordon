@@ -20,6 +20,7 @@ from .solver import SORT, Unknown, integer
 
 # Both None (UNSAT) and the empty string (SAT without a witness) are decisions.
 _UNDECIDED = object()
+_SIMPLIFIED_ARRAYS = "(then propagate-values simplify solve-eqs qfaufbv)"
 
 
 def _legacy_sparse_folds(solver, prefixes):
@@ -269,7 +270,7 @@ class QuantifiedQuery:
             # Only UNSAT transfers from arbitrary functions to IEEE arithmetic.
             weak = f"(and {formula} {necessary(active, solver.reads)})"
             if solver.query(weak, False, label + " (float congruence)",
-                          "(then propagate-values simplify solve-eqs qfaufbv)",
+                          _SIMPLIFIED_ARRAYS,
                           abstract_fp=True) is None:
                 return None
             if all(q.bounds for q in active):
@@ -305,7 +306,7 @@ class QuantifiedQuery:
             trial = f"(and {facts} {formula})"
             if solver.bound_remainders:
                 trial = solver.congruent_remainders(trial)
-                tactic = ("(then propagate-values simplify solve-eqs qfaufbv)" if kind in ("matching", "dual choice")
+                tactic = (_SIMPLIFIED_ARRAYS if kind in ("matching", "dual choice")
                           else "(then propagate-values simplify solve-eqs smt)")
                 if kind == "matching" and solver.indices and solver.used_compact:
                     # Split the counterexample at recent array accesses.
@@ -317,8 +318,17 @@ class QuantifiedQuery:
                         rest = " ".join(f"(not {x})" for x in cases)
                         trial = f"(and (or {' '.join(cases)} (and {rest})) {trial})"
                         tactic = "(then split-clause propagate-values simplify solve-eqs qfaufbv)"
-            if solver.query(trial, False, f"{label} ({kind} instances)", tactic,
-                          abstract_rem=solver.bound_remainders) is None:
+            try:
+                answer = solver.query(trial, False, f"{label} ({kind} instances)", tactic,
+                                      abstract_rem=solver.bound_remainders)
+            except Unknown:
+                if kind != "least" or tactic != "qfaufbv":
+                    raise
+                # Preserve the induction step before falling back to full
+                # quantification. Simplify the same ground facts first.
+                answer = solver.query(trial, False, f"{label} (simplified least instances)",
+                                      _SIMPLIFIED_ARRAYS, abstract_rem=solver.bound_remainders)
+            if answer is None:
                 return None
         for kind, facts in pair_trials(active, solver.reads):
             trial = f"(and {formula} {facts})"

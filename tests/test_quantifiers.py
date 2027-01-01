@@ -1,5 +1,6 @@
 """Cross-check bounded quantifiers in the native compiler, verifier and SMT trace."""
 
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 import re
@@ -8,8 +9,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from gordon.verify import main as verify_main
 from gordon.verify.quantifiers import bind
-from gordon.verify.solver import Solver
+from gordon.verify.solver import Solver, Unknown
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "bin/gordon"
@@ -305,7 +307,30 @@ class Quantifiers(QuantifiedProgram):
         """
         self.file.write_text(source)
         self.cli("verify", self.file, "--total")
-        self.check_failure(source.replace("1..len(a)", "2..len(a)"), "counterexample")
+        missing_child = source.replace("1..len(a)", "2..len(a)")
+        self.check_failure(missing_child, "counterexample")
+
+        query = Solver.query
+
+        def interrupt(solver, formula, witness, label, *args, **kwargs):
+            nonlocal interrupted
+            if label.endswith("(least instances)"):
+                interrupted = True
+                raise Unknown("timeout")
+            return query(solver, formula, witness, label, *args, **kwargs)
+
+        # A failed induction trial must neither lose the heap proof nor
+        # certify a heap whose first child can exceed the root.
+        for program, status in ((source, 0), (missing_child, 1)):
+            interrupted = False
+            self.file.write_text(program)
+            with (patch.object(Solver, "query", interrupt), redirect_stdout(StringIO()),
+                  redirect_stderr(StringIO()) as err):
+                self.assertEqual(verify_main([str(self.file), "--total"]), status, err.getvalue())
+            self.assertTrue(interrupted)
+            if status:
+                self.assertIn("counterexample", err.getvalue())
+
         self.check_failure("""
             fn signed()
                 requires forall(i in -2..0, i<0);
