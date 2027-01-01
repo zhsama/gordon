@@ -12,6 +12,7 @@ var stack_values: i64 = 0;
 var stack_arrays: i64 = 0;
 var array_borrows: buf = buf(0);
 const LOCAL_WORDS: i64 = 32;
+const LOCAL_ARRAY_BYTES: i64 = (LOCAL_WORDS - 1) * 8;
 
 fn init_values() {
     if !scalar_only && len(value_head) == 0 {
@@ -81,7 +82,7 @@ fn local_array_size(d: i64) -> i64 {
     }
     let length = left[left[d]];
     let unit = element_size(ty[d]);
-    if tag[length] != E_INT || val[length] < 0 || val[length] > (LOCAL_WORDS - 1) * 8 / unit {
+    if tag[length] != E_INT || val[length] < 0 || val[length] > LOCAL_ARRAY_BYTES / unit {
         return 0;
     }
     return 1 + (val[length] * unit + 7) / 8;

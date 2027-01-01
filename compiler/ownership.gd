@@ -158,3 +158,75 @@ fn should_reset_on_return(a: i64) -> bool {
     let source = reference_owner(current_fn, a, arena_top);
     return source == current_fn || source == 0;
 }
+
+// Only simple expressions keep every evaluated child in left/right/link.
+fn may_read_reference(first: i64, d: i64) -> bool {
+    var n = first;
+    while n != 0 {
+        if tag[n] > E_FIELD || refers(n, d) {
+            return true;
+        }
+        if tag[n] > E_NAME && (may_read_reference(left[n], d) || may_read_reference(right[n], d)) {
+            return true;
+        }
+        n = link[n];
+    }
+    return false;
+}
+
+// A counted range tests only its private cursor and bound. If the body
+// always replaces its sole escaping reference and never reads the old
+// value, entering another iteration kills everything from the last one.
+fn replaced_reference(f: i64, loop: i64) -> i64 {
+    if val[loop] == 0 || extra[loop] != 0 || function_publishes(f) {
+        return 0;
+    }
+    let first = link[link[right[loop]]];
+    // Mark/reset overhead dominates tiny replacements. Only enable it
+    // for a known array larger than the entire stack allocation budget.
+    var large_array = false;
+    var write = 0;
+    var n = first;
+    while n != 0 {
+        let k = tag[n];
+        let value = if k == S_SET { right[n] } else { left[n] };
+        if tag[value] == E_CALL && array_type(val[value]) {
+            let size = left[value];
+            if tag[size] == E_INT && val[size] > LOCAL_ARRAY_BYTES / element_size(val[value]) {
+                large_array = true;
+            }
+        }
+        if k == S_SET && tag[left[n]] == E_NAME && ty[left[n]] >= STR {
+            if write != 0 {
+                return 0;
+            }
+            write = n;
+        } else if k != S_LET && k != S_VAR && k != S_SET && k != S_EXPR {
+            return 0;
+        }
+        n = link[n];
+    }
+    if !large_array || write == 0 {
+        return 0;
+    }
+    let d = binding[left[write]];
+    if tag[d] != S_VAR || may_read_reference(right[write], d) {
+        return 0;
+    }
+    // Subsequent reads see the replacement. No other statement can
+    // publish it, skip the assignment or carry an alias across iterations.
+    n = first;
+    while n != write {
+        if may_read_reference(left[n], d) || may_read_reference(right[n], d) {
+            return 0;
+        }
+        n = link[n];
+    }
+    return d;
+}
+
+// A range's binding names the local overwritten by every iteration.
+// Reset only after a successful test so the last result survives the exit.
+fn reset_at_entry(n: i64) -> bool {
+    return binding[n] != 0;
+}

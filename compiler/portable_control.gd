@@ -118,11 +118,15 @@ fn c_loop(n: i64) {
         append(")<0) g_fail(\"loop decreases check failed\");\n");
     }
     append("{\n");
+    let keep_last = reset_at_entry(n);
+    if keep_last {
+        c_reset(n);
+    }
     c_block(right[n], n);
     append("}\n");
     c_id('n', n);
     append(": ;\n");
-    if slot[n] != 0 {
+    if slot[n] != 0 && !keep_last {
         c_reset(n);
     }
     if measure != 0 {
@@ -139,7 +143,9 @@ fn c_loop(n: i64) {
     c_id('d', n);
     append(": ;\n");
     if slot[n] != 0 {
-        c_reset(n);
+        if !keep_last {
+            c_reset(n);
+        }
         arena_top = region_of[n];
     }
     loop_region = outer;

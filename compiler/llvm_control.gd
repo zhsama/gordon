@@ -77,9 +77,13 @@ fn ll_loop(n: i64) {
         before = ll_eval(left[measure]);
         ll_guard(ll_operand("icmp sge i64 ", before, ", 0"), 9);
     }
+    let keep_last = reset_at_entry(n);
+    if keep_last {
+        ll_reset(n);
+    }
     ll_to(right[n], done, back, back);
     ll_start(back);
-    if slot[n] != 0 {
+    if slot[n] != 0 && !keep_last {
         ll_reset(n);
     }
     if measure != 0 {
@@ -88,7 +92,9 @@ fn ll_loop(n: i64) {
     ll_jump(head);
     ll_start(done);
     if slot[n] != 0 {
-        ll_reset(n);
+        if !keep_last {
+            ll_reset(n);
+        }
         arena_top = region_of[n];
     }
     loop_region = outer;

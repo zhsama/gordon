@@ -267,6 +267,88 @@ class LoopRegions(ValueCases):
             fn main() { println(carry(6,Some("initial"),"seed")); }
         """, b"item3\n")
 
+    def test_counted_ranges_keep_the_last_replacement_under_a_memory_limit(self):
+        source = """
+            struct Row { name:str, data:buf }
+            fn last(n:i64, initial:Row) -> Row {
+                var saved = initial;
+                for i in 0..n {
+                    let data = buf(4096);
+                    assert(data[4095] == 0);
+                    data[4095] = i;
+                    saved = Row(concat("row",str_int(i)), data);
+                    assert(saved.data[4095] == i%256);
+                }
+                return saved;
+            }
+            fn main() {
+                let first = Row("empty",buf(1));
+                let a = last(0,first);
+                let b = last(1,first);
+                let c = last(16000,first);
+                let d = last(3,first);
+                println(a.name);
+                println(b.name);
+                println(c.name);
+                println(c.data[4095]);
+                println(d.name);
+            }
+        """
+        binary, _ = self.build(source)
+        self.assertEqual(subprocess.check_output([binary], preexec_fn=limit_memory, timeout=5),
+                         b"empty\nrow0\nrow15999\n127\nrow2\n")
+
+    def test_counted_ranges_observe_carried_and_published_results(self):
+        self.check_both("""
+            var published:str = "";
+            fn save(i:i64, text:str) { if i == 1 { published = text; } }
+            fn forward(i:i64, text:str) { save(i,text); }
+            fn publish() -> str {
+                var saved = "";
+                for i in 0..4 {
+                    let temp = buf(4096);
+                    temp[0] = i;
+                    let word = concat("word",str_int(temp[0]));
+                    forward(i, word);
+                    saved = word;
+                }
+                return saved;
+            }
+            fn accumulate() -> str {
+                var result = "";
+                for i in 0..4 {
+                    let temp = buf(4096);
+                    temp[0] = i;
+                    let word = concat("k",str_int(temp[0]));
+                    result = concat(result,word);
+                }
+                return result;
+            }
+            fn main() {
+                let saved = publish();
+                println(accumulate());
+                println(published);
+                println(saved);
+            }
+        """, b"k0k1k2k3\nword1\nword3\n")
+
+    def test_small_replacements_avoid_per_iteration_arena_work(self):
+        binary, marks = self.build("""
+            fn main() {
+                var text = "";
+                var data = buf(1);
+                for i in 0..4 { text = concat("item",str_int(i)); }
+                for i in 0..3 {
+                    data = buf(8);
+                    data[0] = i;
+                }
+                println(text);
+                println(data[0]);
+            }
+        """, metric="local_arenas")
+        self.assertEqual(marks, 0)
+        self.assertEqual(subprocess.check_output([binary], timeout=5), b"item3\n2\n")
+
     def test_loop_results_and_pattern_payloads_survive_later_allocations(self):
         self.check_both("""
             enum Item { Some(str), None }

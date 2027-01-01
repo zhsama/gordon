@@ -78,6 +78,11 @@ fn emit_loop(n: i64, entered: bool) {
     let outer_breaks = break_jumps;
     let outer_continues = continue_jumps;
     let outer_region = loop_region;
+    let keep_last = reset_at_entry(n);
+    var empty = 0;
+    if keep_last && !entered {
+        empty = condition(left[n], false, 0);
+    }
     if slot[n] != 0 {
         enter_scope(n);
     }
@@ -89,7 +94,7 @@ fn emit_loop(n: i64, entered: bool) {
     let once = filter != 0 && complete_byte_search(n, filter);
     let body_first = if !scalar_only && val[n] != 0 { link[link[right[n]]] } else { right[n] };
     let promoted = begin_loop_promotion(n, body_first, entered, filter);
-    if !entered {
+    if !entered && !keep_last {
         if once {
             break_jumps = condition(left[n], false, break_jumps);
         } else {
@@ -125,12 +130,19 @@ fn emit_loop(n: i64, entered: bool) {
     if !entered && !promoted {
         loop_registers(first, false, true);
     }
+    if keep_last {
+        // The first iteration already starts at the saved cursor.
+        let start = branch(ALWAYS, 0);
+        body = offset;
+        unwind_to(region_of[n]);
+        resolve(start, offset);
+    }
     generate_block(first);
     resolve(continue_jumps, offset);
     if step != 0 {
         assign_value(binding[left[step]], right[step]);
     }
-    if slot[n] != 0 {
+    if slot[n] != 0 && !keep_last {
         // Reuse one mark across iterations, including allocations in the test.
         unwind_to(region_of[n]);
     }
@@ -149,11 +161,14 @@ fn emit_loop(n: i64, entered: bool) {
     let repeat = condition(left[n], true, 0);
     resolve(repeat, body);
     resolve(break_jumps, offset);
+    resolve(empty, offset);
     if promoted {
         end_loop_promotion();
     }
     if slot[n] != 0 {
-        unwind_to(region_of[n]);
+        if !keep_last {
+            unwind_to(region_of[n]);
+        }
         arena_top = region_of[n];
     }
     if histogram_call != 0 {

@@ -300,6 +300,12 @@ fn scope_effects(f: i64, first: i64, loop: i64) -> i64 {
                 }
             } else {
                 slot[n] = 0;
+                if (body & SCOPE_ALLOC) != 0 {
+                    binding[n] = replaced_reference(f, n);
+                    if reset_at_entry(n) {
+                        slot[n] = mark_slot(f);
+                    }
+                }
                 effects = effects | body;
             }
         } else if k == S_MATCH || k == E_MATCH {

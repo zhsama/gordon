@@ -171,9 +171,13 @@ fn wm_loop(n: i64) {
     }
     // Continue transfers to the backedge checks, not the next test.
     let back = wm_control(0x02);
+    let keep_last = reset_at_entry(n);
+    if keep_last {
+        wm_reset(n);
+    }
     wm_block(right[n], done, back);
     wm_end();
-    if slot[n] != 0 {
+    if slot[n] != 0 && !keep_last {
         wm_reset(n);
     }
     if measure != 0 {
@@ -186,7 +190,9 @@ fn wm_loop(n: i64) {
     wm_end();
     wm_end();
     if slot[n] != 0 {
-        wm_reset(n);
+        if !keep_last {
+            wm_reset(n);
+        }
         arena_top = region_of[n];
     }
     loop_region = outer;

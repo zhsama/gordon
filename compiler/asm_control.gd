@@ -123,8 +123,8 @@ fn asm_unwind(stop: i64, reclaim: bool) {
     }
 }
 
-fn asm_leave(n: i64) {
-    asm_unwind(region_of[n], true);
+fn asm_leave(n: i64, reclaim: bool) {
+    asm_unwind(region_of[n], reclaim);
     arena_top = region_of[n];
 }
 
@@ -220,9 +220,13 @@ fn asm_loop(n: i64) {
         asm_guard(T_GE, 0, ASM_ZERO, 9);
         asm_write(measure, 0);
     }
+    let keep_last = reset_at_entry(n);
+    if keep_last {
+        asm_reset();
+    }
     asm_block(right[n], step, done);
     asm_place(step);
-    if slot[n] != 0 {
+    if slot[n] != 0 && !keep_last {
         asm_reset();
     }
     if measure != 0 {
@@ -234,7 +238,7 @@ fn asm_loop(n: i64) {
     asm_jump(test);
     asm_place(done);
     if slot[n] != 0 {
-        asm_leave(n);
+        asm_leave(n, !keep_last);
     }
     loop_region = outer;
 }
@@ -406,7 +410,7 @@ fn asm_block(first: i64, step: i64, stop: i64) {
         } else if k == S_ARENA {
             asm_enter(n);
             asm_block(a, step, stop);
-            asm_leave(n);
+            asm_leave(n, true);
         } else if k == S_BREAK || k == S_CONTINUE {
             asm_unwind(loop_region, true);
             if k == S_BREAK {
