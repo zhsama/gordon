@@ -11,41 +11,25 @@ fn read_u32(s: str, off: i64) -> i64 {
 struct Graph {
     n_nodes: i64,
     n_edges: i64,
-    offsets: vec32,
-    targets: vec32,
-    weights: vec32,
+    tgt_base: i64,
+    wgt_base: i64,
+    raw: str,
 }
 
 fn load_graph(path: str) -> Graph {
     let raw = read_file(path);
+    assert(len(raw) >= 16);
     let magic = read_u32(raw, 0);
     assert(magic == 0x31465247);
     let n_nodes = read_u32(raw, 4);
     let n_edges = read_u32(raw, 8);
-    let offsets = vec32(n_nodes + 1);
-    let targets = vec32(n_edges);
-    let weights = vec32(n_edges);
-
-    var off = 16;
-    var i = 0;
-    while i <= n_nodes {
-        offsets[i] = raw[off] | (raw[off + 1] << 8) | (raw[off + 2] << 16) | (raw[off + 3] << 24);
-        off = off + 4;
-        i = i + 1;
-    }
-    i = 0;
-    while i < n_edges {
-        targets[i] = raw[off] | (raw[off + 1] << 8) | (raw[off + 2] << 16) | (raw[off + 3] << 24);
-        off = off + 4;
-        i = i + 1;
-    }
-    i = 0;
-    while i < n_edges {
-        weights[i] = raw[off] | (raw[off + 1] << 8) | (raw[off + 2] << 16) | (raw[off + 3] << 24);
-        off = off + 4;
-        i = i + 1;
-    }
-    return Graph(n_nodes, n_edges, offsets, targets, weights);
+    let flags = read_u32(raw, 12);
+    assert(flags == 0);
+    let tgt_base = 16 + (n_nodes + 1) * 4;
+    let wgt_base = tgt_base + n_edges * 4;
+    let expected = wgt_base + n_edges * 4;
+    assert(len(raw) >= expected);
+    return Graph(n_nodes, n_edges, tgt_base, wgt_base, raw);
 }
 
 fn grow_heap(old_h: vec, n: i64) -> vec {
@@ -73,9 +57,9 @@ fn solve_dijkstra(
     cp_times: vec
 ) {
     let n = g.n_nodes;
-    let offsets = g.offsets;
-    let targets = g.targets;
-    let weights = g.weights;
+    let raw = g.raw;
+    let tgt_base = g.tgt_base;
+    let wgt_delta = g.wgt_base - tgt_base;
     var heap = init_heap;
     var hcap = len(heap);
 
@@ -146,11 +130,15 @@ fn solve_dijkstra(
             break;
         }
 
-        var e = offsets[u];
-        let e_end = offsets[u + 1];
-        while e < e_end {
-            let v = targets[e];
-            let nd = d + weights[e];
+        let uo = 16 + (u << 2);
+        let e_start = raw[uo] | (raw[uo + 1] << 8) | (raw[uo + 2] << 16) | (raw[uo + 3] << 24);
+        let e_end = raw[uo + 4] | (raw[uo + 5] << 8) | (raw[uo + 6] << 16) | (raw[uo + 7] << 24);
+        var to = tgt_base + (e_start << 2);
+        let to_end = tgt_base + (e_end << 2);
+        while to < to_end {
+            let v = raw[to] | (raw[to + 1] << 8) | (raw[to + 2] << 16) | (raw[to + 3] << 24);
+            let wo = to + wgt_delta;
+            let nd = d + (raw[wo] | (raw[wo + 1] << 8) | (raw[wo + 2] << 16) | (raw[wo + 3] << 24));
             let cur = dist[v];
             if cur == 0 || nd < cur {
                 dist[v] = nd;
@@ -173,7 +161,7 @@ fn solve_dijkstra(
                 }
                 heap[pos] = key;
             }
-            e = e + 1;
+            to = to + 4;
         }
     }
 
@@ -200,9 +188,9 @@ fn solve_dijkstra(
 
 fn dump_trace(g: Graph, src: i64, dst: i64, out_path: str) {
     let n = g.n_nodes;
-    let offsets = g.offsets;
-    let targets = g.targets;
-    let weights = g.weights;
+    let raw = g.raw;
+    let tgt_base = g.tgt_base;
+    let wgt_delta = g.wgt_base - tgt_base;
 
     let dist = vec32(n);
     let prev = vec32(n);
@@ -259,11 +247,15 @@ fn dump_trace(g: Graph, src: i64, dst: i64, out_path: str) {
             break;
         }
 
-        var e = offsets[u];
-        let e_end = offsets[u + 1];
-        while e < e_end {
-            let v = targets[e];
-            let nd = d + weights[e];
+        let uo = 16 + (u << 2);
+        let e_start = raw[uo] | (raw[uo + 1] << 8) | (raw[uo + 2] << 16) | (raw[uo + 3] << 24);
+        let e_end = raw[uo + 4] | (raw[uo + 5] << 8) | (raw[uo + 6] << 16) | (raw[uo + 7] << 24);
+        var to = tgt_base + (e_start << 2);
+        let to_end = tgt_base + (e_end << 2);
+        while to < to_end {
+            let v = raw[to] | (raw[to + 1] << 8) | (raw[to + 2] << 16) | (raw[to + 3] << 24);
+            let wo = to + wgt_delta;
+            let nd = d + (raw[wo] | (raw[wo + 1] << 8) | (raw[wo + 2] << 16) | (raw[wo + 3] << 24));
             let cur = dist[v];
             if cur == 0 || nd < cur {
                 dist[v] = nd;
@@ -286,7 +278,7 @@ fn dump_trace(g: Graph, src: i64, dst: i64, out_path: str) {
                 }
                 heap[pos] = key;
             }
-            e = e + 1;
+            to = to + 4;
         }
     }
 
