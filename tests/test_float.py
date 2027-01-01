@@ -381,6 +381,7 @@ class Binary64(unittest.TestCase):
         fn main() {
             let x = parse_float(arg(1));
             println(str_float(x));
+            println(f64_bits(x) < 0);
             eprint(-0.0);
             eprintln(1e+2);
             print(A);
@@ -401,13 +402,15 @@ class Binary64(unittest.TestCase):
         self.assertEqual([f["name"] for f in ir["functions"]], ["decimal_bits", "float_text", "main"])
         self.assertEqual(ir["globals"][0]["value"]["bits"], bits(3.5))
         for arg, value in (("+1_2.5e-2", "0.125"), ("-0.00e99999", "-0.0"),
-                           ("-inf", "-inf"), ("nan", "nan"), ("1.25", "1.25")):
+                           ("-inf", "-inf"), ("nan", "nan"), ("1.25", "1.25"),
+                           ("+nan", "nan"), ("-nan", "nan"), ("-1e3", "-1000.0"), ("1.0", "1.0")):
             r = subprocess.run([self.exe, arg], text=True, capture_output=True, timeout=5, check=True)
             self.assertEqual(r.stderr, "-0.0100.0\n")
             self.assertEqual(r.stdout.splitlines(), [
-                value, "3.5true", str(-SIGN), "1.25", repr(float("123456789012345678901234567890")),
+                value, str(arg.startswith("-")).lower(), "3.5true", str(-SIGN), "1.25",
+                repr(float("123456789012345678901234567890")),
                 "5e-324", "0.0", "1.7976931348623157e+308", "7", "ok", "123"])
-        for arg in ("", ".", "2_", "3_e1", "1.2.3", "-+1", " 42", "1e9999"):
+        for arg in ("", ".", "2_", "3_e1", "1.2.3", "-+1", " 42", "1e9999", "+ina", "-nax", "1e-"):
             r = subprocess.run([self.exe, arg], capture_output=True, timeout=5)
             self.assertEqual(r.returncode, 101, arg)
             self.assertIn(b"invalid floating-point", r.stderr)
