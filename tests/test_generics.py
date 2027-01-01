@@ -429,6 +429,18 @@ class Generics(unittest.TestCase):
             self.source.write_text(program)
             self.assertEqual(self.invoke(CLI, "run", self.source), f"{sum(range(len(names)))}\n")
 
+    def test_inferred_application_reuses_a_name_already_interned_as_the_entry(self):
+        self.source.write_text("""
+            fn answer[T]()->T { println("answer"); return 0; }
+            fn main() {
+                let a:i64 = answer();
+                let b:i64 = answer();
+                println(a + b);
+            }
+        """)
+        self.invoke(COMPILER, self.source, "--entry", "answer[i64]", "-o", self.binary)
+        self.assertEqual(self.invoke(self.binary), "answer\n")
+
     def test_wide_formals_resolve_by_position_across_nested_arguments_and_projections(self):
         names = [f"T{i}" for i in range(17)]
         fields = ",".join(f"f{i}:{name}" for i, name in enumerate(names))

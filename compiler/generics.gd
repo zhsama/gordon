@@ -35,16 +35,61 @@ fn push_arg_slots(count: i64) -> i64 {
     return start;
 }
 
+// Appending an argument's spelling advances the rolling hash by its byte
+// length. Use its existing hash without copying a potentially large name.
+fn append_type_hash(prefix: i64, id: i64) -> i64 {
+    var n = sizes[id];
+    var hash = prefix;
+    var radix = NAME_RADIX;
+    while n != 0 {
+        if (n & 1) != 0 {
+            hash = hash * radix;
+        }
+        n = n >> 1;
+        radix = radix * radix;
+    }
+    return hash + hashes[id];
+}
+
+fn same_application(id: i64, base: i64, start: i64, count: i64) -> bool {
+    if base_name(id) != base {
+        return false;
+    }
+    var arg = supplied[id];
+    var i = 0;
+    while arg != 0 {
+        if i >= count || val[arg] != arg_scratch[start + i] {
+            return false;
+        }
+        i = i + 1;
+        arg = link[arg];
+    }
+    return i == count;
+}
+
 fn applied_name_slice(base: i64, start: i64, count: i64, at: i64) -> i64 {
     var size = sizes[base] + 1;
+    var key = hashes[base] * NAME_RADIX + '[';
     var i = 0;
     while i < count {
-        size = size + sizes[arg_scratch[start + i]] + 1;
+        let arg = arg_scratch[start + i];
+        size = size + sizes[arg] + 1;
+        key = append_type_hash(key, arg) * NAME_RADIX + ',';
         i = i + 1;
     }
     if size > 65535 {
         fail(at, "specialized type or function name too long");
     }
+    // The final separator is a closing bracket, just as in the spelling below.
+    key = key - ',' + ']';
+    var prev = buckets[key & (len(buckets) - 1)];
+    while prev != 0 {
+        if hashes[prev] == key && same_application(prev, base, start, count) {
+            return prev;
+        }
+        prev = chains[prev];
+    }
+    // A raw name such as --entry may already occupy this spelling without a family.
     reserve_spelling(size);
     let out = bytes;
     var end = copy_spelling(out, used_bytes, base);
