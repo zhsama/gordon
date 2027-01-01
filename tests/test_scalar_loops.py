@@ -160,13 +160,51 @@ class ScalarLoops(unittest.TestCase):
                 println(n); println(s);
             }
             fn main() {
-                for i in 1..513 { println(steps(i)); }
+                // The first odd update wraps from a negative input to 2.
+                for i in 0..513 { println(steps(if i == 0 { -6148914691236517205 } else { i })); }
                 stop(-9223372036854775807 - 1); stop(-7); stop(0); stop(1); stop(27);
                 stop(3074457345618258603); stop(6148914691236517205);
                 stop(6148914691236517207);
             }
         """)
         self.assert_all_match(built, ())
+
+    def test_adjacent_checked_stores_and_forwarded_loop_exit(self):
+        built = self.build_modes("""
+            fn main() {
+                let n = parse_int(arg(1));
+                let m = parse_int(arg(2));
+                let a = vec(n);
+                let b = vec(n);
+                let c = vec32(m);
+                var k = n - 1;
+                b[k] = -9223372036854775807 - 1;
+                while k >= 0 {
+                    a[k] = 9;
+                    b[k] = b[k] - 1;
+                    if b[k] > 0 { break; }
+                    k = k - 1;
+                }
+                println(k);
+                for i in 0..n {
+                    a[i] = 1;
+                    c[i] = c[i] - 1;
+                    if c[i] > 0 { continue; }
+                    println(i);
+                }
+                println(c[k]);
+            }
+        """)
+        for sizes in [(4, 4), (4, 5), (4, 3), (0, 0)]:
+            self.assert_all_match(built, sizes)
+
+    def test_fannkuch_small_permutations(self):
+        source = ROOT / "bench/upstream/gordon/clbg/fannkuch-redux/main.gd"
+        if not source.is_file():
+            self.skipTest("upstream ports are excluded from the release archive")
+        built = self.build_modes(source.read_text(encoding="utf-8"))
+        for n in (0, 1, 2, 5, 7, 8):
+            self.assert_all_match(built, (n,))
 
     def test_prefix_swaps_copy_and_shift_boundaries(self):
         source = """

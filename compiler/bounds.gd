@@ -876,3 +876,26 @@ fn version_range(loop: i64) -> bool {
     versioned_ranges = versioned_ranges + 1;
     return true;
 }
+
+// A completed store proves its local index valid for any immutable array
+// with at least the same captured length. A call on the RHS cannot rebind
+// either local. Do not reuse an index read through an alias or a global.
+fn prior_store_covers(previous: i64, array: i64, key: i64) -> bool {
+    let index = local_binding(key);
+    if previous == 0 || index == 0 || !refers(right[previous], index) {
+        return false;
+    }
+    let a = local_binding(left[previous]);
+    let b = local_binding(array);
+    if a == b && a != 0 {
+        return true;
+    }
+    if tag[a] != S_LET || tag[b] != S_LET {
+        return false;
+    }
+    let first = left[a];
+    let second = left[b];
+    return tag[first] == E_CALL && array_type(val[first]) && tag[second] == E_CALL && array_type(
+        val[second]
+    ) && covered_by_size(left[first], left[second]);
+}
