@@ -99,6 +99,34 @@ class Binary64(unittest.TestCase):
             for i, value in enumerate(want):
                 self.assertEqual(got[i], value, (flags, i // 26, i % 26))
 
+    def test_intermediate_nan_observers_and_doubling(self):
+        source = """
+            fn bits_of(x:f64)->i64 { return f64_bits(x); }
+            fn main() {
+                let x=f64_from_bits(parse_int(arg(1)));
+                var y=x;
+                var z=0.0;
+                for i in 0..3 {
+                    z=sqrt(z-1.0);
+                    y=y*2.0;
+                }
+                let a=vecf(1);
+                a[0]=-(z*2.0);
+                println(f64_bits(y));
+                println(f64_bits(2.0*x));
+                println(bits_of(z));
+                println(f64_bits(a[0]));
+                println(f64_bits(-x));
+                println(z<=x);
+            }
+        """
+        for flags in ((), ("--scalar",)):
+            self.compile(source, *flags)
+            for value in (0, SIGN, 1, SIGN+1, 0x7fefffffffffffff, 0xfff000000000002a):
+                x = floating(value)
+                self.assertEqual(self.run_values(signed(value)), display([
+                    bits(x*8), bits(x*2), NAN, signed(NAN | SIGN), signed(value ^ SIGN), False]))
+
     def test_independent_lanes_preserve_bits_and_rounding_before_each_store(self):
         source = """
             fn transform(a:vecf, b:vecf, c:vecf, d:vecf, e:vecf, z:vecf) {

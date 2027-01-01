@@ -437,7 +437,11 @@ fn generate_into(n: i64, dest: i64) {
     } else if k == E_BINARY {
         generate_binary(n, dest);
     } else if k == E_CALL {
-        generate_call(n);
+        if val[n] == B_SQRT && !scalar_only && xmm_tree(n, 0) {
+            float_binary(n);
+        } else {
+            generate_call(n);
+        }
         mov(dest, AX);
     } else if k == E_INDEX {
         access_into(n, 0, false, dest);

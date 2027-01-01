@@ -149,7 +149,7 @@ fn amd64_float_result() {
 
 fn amd64_float_intrinsic(id: i64) {
     if id == B_TO_F64 {
-        append("cvtsi2sdq %rax, %xmm0\nmovq %xmm0, %rax\n");
+        append("xorps %xmm0, %xmm0\ncvtsi2sdq %rax, %xmm0\nmovq %xmm0, %rax\n");
     } else if id == B_SQRT {
         append("movq %rax, %xmm0\nsqrtsd %xmm0, %xmm0\n");
         amd64_float_result();

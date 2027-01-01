@@ -31,7 +31,151 @@ fn float_operand(xmm: i64, src: i64) {
     byte(0xc0 | (xmm << 3) | (src & 7));
 }
 
+// Each expression has one parent. Mark operands whose consumer cannot
+// distinguish NaN payloads, then extend this to local variables only when
+// every read is such an operand. A single ordinary read (including a
+// return, negation, argument or copy) keeps every definition canonical.
+var float_internal: buf = buf(0);
+
+fn analyze_float_uses() {
+    float_internal = buf(nodes + 1);
+    var i = 1;
+    while i <= nodes {
+        let a = left[i];
+        if tag[i] == E_BINARY && ty[a] == F64 {
+            float_internal[a] = 1;
+            float_internal[right[i]] = 1;
+        } else if (tag[i] == E_CALL && (val[i] == B_SQRT || val[i] == B_TO_I64)) || (
+            tag[i] == S_SET && tag[a] == E_NAME
+        ) {
+            float_internal[a] = 1;
+        } else if tag[i] == S_VAR && ty[i] == F64 {
+            float_internal[i] = 1;
+        }
+        i = i + 1;
+    }
+    i = 1;
+    while i <= nodes {
+        if tag[i] == E_NAME && float_internal[i] == 0 && tag[binding[i]] == S_VAR {
+            float_internal[binding[i]] = 0;
+        }
+        i = i + 1;
+    }
+    i = 1;
+    while i <= nodes {
+        if tag[i] == S_VAR && float_internal[i] != 0 {
+            float_internal[left[i]] = 1;
+        } else if tag[i] == S_SET && tag[left[i]] == E_NAME && float_internal[binding[left[i]]] != 0 {
+            float_internal[right[i]] = 1;
+        }
+        i = i + 1;
+    }
+}
+
+fn observable_float(n: i64) -> bool {
+    if scalar_only || n == 0 {
+        return true;
+    }
+    if len(float_internal) == 0 {
+        analyze_float_uses();
+    }
+    return float_internal[n] == 0;
+}
+
+fn float_opcode(op: i64) -> i64 {
+    if op == '+' {
+        return 0x58;
+    }
+    if op == '-' {
+        return 0x5c;
+    }
+    if op == '*' {
+        return 0x59;
+    }
+    if op == B_SQRT {
+        return 0x51;
+    }
+    assert(op == '/');
+    return 0x5e;
+}
+
+// Reserve XMM[dst..7] until the end of this call-free subtree. Index
+// checks retain their evaluation order and use only integer scratch.
+fn xmm_tree(n: i64, dst: i64) -> bool {
+    if dst >= 8 {
+        return false;
+    }
+    let k = tag[n];
+    if k == E_BINARY {
+        return xmm_tree(left[n], dst) && xmm_tree(right[n], dst + 1);
+    }
+    if k == E_CALL {
+        return (val[n] == B_TO_F64 && tag[left[n]] <= E_NAME) || (
+            val[n] == B_SQRT && xmm_tree(left[n], dst)
+        );
+    }
+    return k <= E_NAME || (k == E_INDEX && tag[left[n]] == E_NAME && tag[right[n]] <= E_NAME);
+}
+
+fn xmm_op(op: i64, dst: i64, src: i64) {
+    append("\xf2\x0f");
+    byte(float_opcode(op));
+    byte(0xc0 | (dst << 3) | src);
+}
+
+fn float_twice(n: i64) -> i64 {
+    if val[n] == '*' {
+        if tag[left[n]] == E_FLOAT && val[left[n]] == 0x4000000000000000 {
+            return right[n];
+        }
+        if tag[right[n]] == E_FLOAT && val[right[n]] == 0x4000000000000000 {
+            return left[n];
+        }
+    }
+    return 0;
+}
+
+fn xmm_eval(n: i64, dst: i64) {
+    if tag[n] == E_BINARY {
+        let twice = float_twice(n);
+        if twice != 0 {
+            xmm_eval(twice, dst);
+            xmm_op('+', dst, dst);
+        } else {
+            xmm_eval(left[n], dst);
+            if tag[left[n]] == E_NAME && refers(right[n], binding[left[n]]) {
+                xmm_op(val[n], dst, dst);
+            } else {
+                xmm_eval(right[n], dst + 1);
+                xmm_op(val[n], dst, dst + 1);
+            }
+        }
+    } else if tag[n] == E_CALL {
+        if val[n] == B_SQRT {
+            xmm_eval(left[n], dst);
+            xmm_op(B_SQRT, dst, dst);
+        } else {
+            atom(left[n], AX);
+            append("\x0f\x57");
+            byte(0xc0 | (dst * 9));
+            append("\xf2\x48\x0f\x2a");
+            byte(0xc0 | (dst << 3));
+        }
+    } else {
+        let reg = local_register(n);
+        if reg == 0 {
+            generate(n);
+        }
+        float_operand(dst, reg);
+    }
+}
+
 fn float_pair(n: i64) {
+    if !scalar_only && xmm_tree(n, 0) {
+        xmm_eval(left[n], 0);
+        xmm_eval(right[n], 1);
+        return;
+    }
     let rhs = operands(left[n], right[n]);
     float_operand(0, AX);
     float_operand(1, rhs);
@@ -67,25 +211,22 @@ fn float_result() {
 }
 
 fn float_binary(n: i64) {
-    float_pair(n);
-    let op = val[n];
-    append("\xf2\x0f");
-    if op == '+' {
-        byte(0x58);
-    } else if op == '-' {
-        byte(0x5c);
-    } else if op == '*' {
-        byte(0x59);
+    if !scalar_only && xmm_tree(n, 0) {
+        xmm_eval(n, 0);
     } else {
-        byte(0x5e);
+        float_pair(n);
+        xmm_op(val[n], 0, 1);
     }
-    byte(0xc1);
-    float_result();
+    if observable_float(n) {
+        float_result();
+    } else {
+        append("\x66\x48\x0f\x7e\xc0");
+    }
 }
 
 fn float_unary(id: i64) {
     if id == B_TO_F64 {
-        append("\xf2\x48\x0f\x2a\xc0\x66\x48\x0f\x7e\xc0");
+        append("\x0f\x57\xc0\xf2\x48\x0f\x2a\xc0\x66\x48\x0f\x7e\xc0");
     } else if id == B_SQRT {
         float_operand(0, AX);
         append("\xf2\x0f\x51\xc0");
