@@ -196,6 +196,43 @@ class Binary64(unittest.TestCase):
             total += i/10.0
         self.assertEqual(self.run_values(), [str(bits(total))])
 
+    def test_weighted_rows_keep_order_with_aliases_and_wide_integer_conversions(self):
+        source = """
+            fn weight(i:i64,j:i64)->f64 {
+                let d=i-j;
+                let v=d*0x4000000000000001;
+                return to_f64(v+(j>>1));
+            }
+            fn rows(a:vecf, b:vecf, m:i64, n:i64) {
+                for i in 1..m {
+                    var s=-0.0;
+                    for j in 0..n { s=s+weight(i,j)*a[j]; }
+                    b[i]=s;
+                }
+            }
+            fn main(){
+                let a=vecf(23);
+                let b=vecf(23);
+                for i in 0..23 { a[i]=to_f64(i-4)/11.0; }
+                let m=parse_int(arg(1));
+                let n=parse_int(arg(2));
+                rows(a,b,m,n);
+                rows(a,a,m,n);
+                for i in 0..23 { println(f64_bits(a[i])); println(f64_bits(b[i])); }
+            }
+        """
+        samples = [(21, n) for n in (0, 1, 7, 8, 11, 16, 23)] + [(7, 23), (9, 15)]
+        for flags in (("--scalar",), (), ("--avx2",), ("--sse2",)):
+            self.compile(source, *flags)
+            outputs = [self.run_values(m, n) for m, n in samples]
+            if flags == ("--scalar",):
+                reference = outputs
+            self.assertEqual(outputs, reference, flags)
+            for m, n in ((21, 24), (24, 11)):
+                r = subprocess.run([self.exe, str(m), str(n)], capture_output=True)
+                self.assertEqual(r.returncode, 101)
+                self.assertIn(b"index out of bounds", r.stderr)
+
     def test_casts_and_short_circuit(self):
         text = """
         fn main() {

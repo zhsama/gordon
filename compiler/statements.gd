@@ -52,7 +52,7 @@ fn generate_loop(n: i64) {
         prepare_histogram(n);
         fill_prefix(n);
         stride_prefix(n);
-        if !row_prefix(n) && !madd_prefix(n) && !mask_prefix(n) {
+        if !float_prefix(n) && !row_prefix(n) && !madd_prefix(n) && !mask_prefix(n) {
             vector_prefix(n, false);
         }
         // Searches already guard their vector loads. Keep one scalar tail.
